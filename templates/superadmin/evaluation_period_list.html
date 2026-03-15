@@ -1,0 +1,420 @@
+{% extends "superadmin/base_superadmin.html" %} {% block title %}Evaluation
+Periods | BISU TES{% endblock %} {% block content %}
+<style>
+  .edit-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.16s ease,
+      visibility 0.16s ease;
+    z-index: 1300;
+  }
+
+  .edit-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .edit-modal-card {
+    width: min(640px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
+  }
+
+  .edit-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .edit-modal-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 19px;
+  }
+
+  .edit-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .edit-modal-close:hover {
+    background: #f8fafc;
+  }
+
+  .edit-modal-hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .edit-field {
+    margin-bottom: 10px;
+  }
+
+  .edit-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+</style>
+
+<div class="card">
+  <div
+    class="row"
+    style="justify-content: space-between; align-items: flex-end"
+  >
+    <div>
+      <h2 style="margin: 0; color: var(--p)">Evaluation Periods</h2>
+      <div class="muted">
+        Define semester, academic year, and schedule for evaluations.
+      </div>
+    </div>
+    <a class="btn" href="{% url 'evaluation_period_add' %}">+ Add Period</a>
+  </div>
+
+  <form method="get" style="margin-top: 12px">
+    <input
+      name="q"
+      value="{{ q }}"
+      placeholder="Search by name, semester, or academic year..."
+    />
+  </form>
+
+  <div style="margin-top: 12px">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Semester</th>
+          <th>Academic Year</th>
+          <th>Schedule</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>
+            <b>{{ r.name }}</b>
+            {% if r.description %}
+            <div class="muted">{{ r.description|truncatechars:80 }}</div>
+            {% endif %}
+          </td>
+          <td>{{ r.get_semester_display }}</td>
+          <td>
+            {% if r.academic_year %}AY {{ r.academic_year }}{% else %}-{% endif
+            %}
+          </td>
+          <td>
+            {% if r.start_date or r.end_date %} {{ r.start_date|default:"-" }}
+            to {{ r.end_date|default:"-" }} {% else %} - {% endif %}
+          </td>
+          <td>
+            {% if r.is_open %}
+            <span class="pill">Open</span>
+            {% else %}
+            <span class="pill">Closed</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display: flex; gap: 6px; align-items: center">
+              <form
+                method="post"
+                action="{% url 'evaluation_period_toggle_open' r.pk %}"
+                style="margin: 0"
+              >
+                {% csrf_token %}
+                <button
+                  class="btn secondary"
+                  type="submit"
+                  style="padding: 6px 10px; font-size: 11px"
+                >
+                  {% if r.is_open %}Close{% else %}Open{% endif %}
+                </button>
+              </form>
+
+              <button
+                type="button"
+                class="icon-btn edit js-open-edit"
+                data-modal-target="edit-period-{{ r.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <a
+                class="icon-btn delete"
+                href="{% url 'evaluation_period_delete' r.pk %}"
+                title="Delete"
+              >
+                <i data-lucide="trash-2"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+        <tr>
+          <td colspan="6" class="muted">No evaluation periods yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% for r in rows %}
+<div class="edit-modal" id="edit-period-{{ r.pk }}" aria-hidden="true">
+  <div
+    class="edit-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="edit-period-title-{{ r.pk }}"
+  >
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="edit-period-title-{{ r.pk }}">
+        Edit Evaluation Period
+      </h3>
+      <button
+        type="button"
+        class="edit-modal-close js-modal-close"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+    <p class="edit-modal-hint">
+      Update period details for <b>{{ r.display_label }}</b>.
+    </p>
+
+    <form method="post" action="{% url 'evaluation_period_edit' r.pk %}">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label" for="period-name-{{ r.pk }}">Name</label>
+        <input
+          id="period-name-{{ r.pk }}"
+          type="text"
+          name="name"
+          value="{{ r.name }}"
+          required
+        />
+      </div>
+
+      <div class="row">
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-semester-{{ r.pk }}"
+            >Semester</label
+          >
+          <select id="period-semester-{{ r.pk }}" name="semester" required>
+            <option
+              value="1st"
+              {%
+              if
+              r.semester=""
+              ="1st"
+              %}selected{%
+              endif
+              %}
+            >
+              1st Semester
+            </option>
+            <option
+              value="2nd"
+              {%
+              if
+              r.semester=""
+              ="2nd"
+              %}selected{%
+              endif
+              %}
+            >
+              2nd Semester
+            </option>
+            <option
+              value="summer"
+              {%
+              if
+              r.semester=""
+              ="summer"
+              %}selected{%
+              endif
+              %}
+            >
+              Summer
+            </option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-ay-{{ r.pk }}"
+            >Academic Year</label
+          >
+          <input
+            id="period-ay-{{ r.pk }}"
+            type="text"
+            name="academic_year"
+            value="{{ r.academic_year }}"
+            placeholder="e.g. 2025-2026"
+          />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-start-{{ r.pk }}"
+            >Start Date</label
+          >
+          <input
+            id="period-start-{{ r.pk }}"
+            type="date"
+            name="start_date"
+            value="{{ r.start_date|date:'Y-m-d' }}"
+          />
+        </div>
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-end-{{ r.pk }}">End Date</label>
+          <input
+            id="period-end-{{ r.pk }}"
+            type="date"
+            name="end_date"
+            value="{{ r.end_date|date:'Y-m-d' }}"
+          />
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label" for="period-description-{{ r.pk }}"
+          >Description</label
+        >
+        <textarea
+          id="period-description-{{ r.pk }}"
+          name="description"
+          rows="4"
+          placeholder="Optional notes for this period"
+        >
+{{ r.description }}</textarea
+        >
+      </div>
+
+      <div class="edit-field">
+        <label
+          style="
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+          "
+        >
+          <input
+            type="checkbox"
+            name="is_open"
+            {%
+            if
+            r.is_open
+            %}checked{%
+            endif
+            %}
+          />
+          Mark this period as open
+        </label>
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">
+          Cancel
+        </button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  (function () {
+    const openButtons = Array.from(document.querySelectorAll(".js-open-edit"));
+    const modals = Array.from(document.querySelectorAll(".edit-modal"));
+    if (!openButtons.length || !modals.length) return;
+
+    const closeModal = (modal) => {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    openButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        const modalId = button.dataset.modalTarget;
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector(
+          "input, select, textarea, button",
+        );
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      });
+    });
+
+    modals.forEach((modal) => {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+
+      Array.from(modal.querySelectorAll(".js-modal-close")).forEach(
+        (button) => {
+          button.addEventListener("click", function () {
+            closeModal(modal);
+          });
+        },
+      );
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      modals.forEach((modal) => {
+        if (modal.classList.contains("show")) {
+          closeModal(modal);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

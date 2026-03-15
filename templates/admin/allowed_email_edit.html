@@ -1,0 +1,189 @@
+{% extends "admin/base_admin.html" %} {% block title %}Edit User Information | BISU TES{% endblock %} {% block content %}
+<div class="card" style="max-width: 900px">
+  <h2 style="margin: 0; color: var(--p)">Edit User Information</h2>
+  <div class="muted" style="margin-top: 6px">
+    Update authorized email access and account details (including college, department, and course).
+  </div>
+
+  {% if not registered_user %}
+  <div class="msg" style="margin-top: 12px; border-color: #fbbf24; background: #fffbeb">
+    This email is not yet registered. Only <b>Email</b> and <b>Role</b> can be edited until the user signs up.
+  </div>
+  {% endif %}
+
+  <form method="post" style="margin-top: 14px">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="muted" style="color: #b91c1c; margin-bottom: 10px">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="row">
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Email</label>
+        {{ form.email }}
+        {% if form.email.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.email.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Role</label>
+        {{ form.allowed_type }}
+        {% if form.allowed_type.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.allowed_type.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Supervisor Type</label>
+        {{ form.supervisor_type }}
+        {% if form.supervisor_type.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.supervisor_type.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 10px">
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Username</label>
+        {{ form.username }}
+        {% if form.username.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.username.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">First Name</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.first_name.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Last Name</label>
+        {{ form.last_name }}
+        {% if form.last_name.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.last_name.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 10px">
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">College</label>
+        {{ form.college }}
+        {% if form.college.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.college.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Department</label>
+        {{ form.department }}
+        {% if form.department.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.department.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Course</label>
+        {{ form.course }}
+        {% if form.course.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.course.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 14px">
+      <button class="btn" type="submit">Update</button>
+      <a class="btn secondary" href="{% url 'allowed_email_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+  (function () {
+    const collegeSelect = document.getElementById("id_college");
+    const departmentSelect = document.getElementById("id_department");
+    const courseSelect = document.getElementById("id_course");
+
+    if (!collegeSelect || !departmentSelect || !courseSelect) return;
+    if (collegeSelect.disabled || departmentSelect.disabled || courseSelect.disabled) return;
+
+    const setPlaceholder = (el, text) => {
+      el.innerHTML = "";
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = text;
+      el.appendChild(option);
+    };
+
+    const fillOptions = (el, rows, selectedValue, placeholderText) => {
+      setPlaceholder(el, placeholderText);
+      rows.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id;
+        option.textContent = row.code ? `${row.code} - ${row.name}` : row.name;
+        if (String(selectedValue || "") === String(row.id)) {
+          option.selected = true;
+        }
+        el.appendChild(option);
+      });
+    };
+
+    const loadDepartments = async (collegeId, selectedDepartmentId) => {
+      if (!collegeId) {
+        setPlaceholder(departmentSelect, "Select Department");
+        setPlaceholder(courseSelect, "Select Course");
+        return;
+      }
+      const response = await fetch(
+        `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
+      );
+      const data = await response.json();
+      fillOptions(
+        departmentSelect,
+        data.results || [],
+        selectedDepartmentId,
+        "Select Department",
+      );
+      if (!selectedDepartmentId) {
+        setPlaceholder(courseSelect, "Select Course");
+      }
+    };
+
+    const loadCourses = async (departmentId, selectedCourseId) => {
+      if (!departmentId) {
+        setPlaceholder(courseSelect, "Select Course");
+        return;
+      }
+      const response = await fetch(
+        `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
+      );
+      const data = await response.json();
+      fillOptions(
+        courseSelect,
+        data.results || [],
+        selectedCourseId,
+        "Select Course",
+      );
+    };
+
+    const initialDepartmentId = departmentSelect.value;
+    const initialCourseId = courseSelect.value;
+
+    collegeSelect.addEventListener("change", function () {
+      loadDepartments(collegeSelect.value, "");
+    });
+
+    departmentSelect.addEventListener("change", function () {
+      loadCourses(departmentSelect.value, "");
+    });
+
+    if (collegeSelect.value) {
+      loadDepartments(collegeSelect.value, initialDepartmentId).then(() => {
+        if (initialDepartmentId) {
+          loadCourses(initialDepartmentId, initialCourseId);
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}
+

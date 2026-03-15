@@ -1,0 +1,79 @@
+{% extends "admin/base_admin.html" %} {% block title %}Add Questionnaire Item | BISU TES{% endblock %} {% block content %}
+<div class="card" style="max-width: 700px">
+  <h2 style="margin: 0; color: var(--p)">Add Questionnaire Item</h2>
+  <div class="muted" style="margin-top: 6px">
+    This question will appear on the student evaluation form.
+  </div>
+
+  <form method="post" style="margin-top: 12px">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900;">
+        Instrument Type
+      </label>
+      {{ form.evaluator_type }} {% if form.evaluator_type.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.evaluator_type.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900;">
+        Section
+      </label>
+      {{ form.section }} {% if form.section.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.section.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900;">
+        Section Description
+      </label>
+      {{ form.section_description }} {% if form.section_description.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.section_description.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900;">
+        Question
+      </label>
+      {{ form.text }} {% if form.text.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.text.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900;">
+        Suggested Means for Verification (SEF)
+      </label>
+      {{ form.verification_guide }} {% if form.verification_guide.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.verification_guide.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900;">
+        Display Order
+      </label>
+      {{ form.order }} {% if form.order.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.order.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px; display: flex; gap: 8px; align-items: center">
+      {{ form.is_active }}
+      <label for="{{ form.is_active.id_for_label }}" class="muted" style="margin: 0">Active</label>
+      {% if form.is_active.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.is_active.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row">
+      <button class="btn" type="submit">Save</button>
+      <a class="btn secondary" href="{% url 'questionnaire_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

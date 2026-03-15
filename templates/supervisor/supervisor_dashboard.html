@@ -1,0 +1,250 @@
+{% extends "supervisor/base_supervisor.html" %}
+{% block title %}Supervisor Dashboard | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .teacher-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .period-mini {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: rgba(129, 0, 123, 0.07);
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .scope-note {
+    margin-top: 8px;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fafafa;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .teacher-meta {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+</style>
+
+<div{% if request.GET.view != 'history' %} class="card"{% endif %}>
+  {% if request.GET.view != 'history' %}
+  <div class="row" style="justify-content: space-between; align-items: flex-end">
+    <div>
+      <h2 style="margin: 0; color: var(--p)">Welcome, {{ request.user.username }}!</h2>
+      <div class="muted">
+        {% if supervisor_type == "dean" %}
+        Review assigned evaluations and approve reports before secretary release.
+        {% else %}
+        Evaluate your assigned faculty members using Annex B (SEF). No code entry required.
+        {% endif %}
+      </div>
+      <div class="scope-note">Assignment Scope: {{ assignment_scope }}</div>
+    </div>
+    <div class="period-mini">
+      {% if period %}
+      A.Y. {{ period.academic_year|default:"N/A" }} | {{ period.get_semester_display }}
+      {% else %}
+      No Open Period
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row" style="margin-top: 14px">
+    <div class="card" style="flex: 1; min-width: 220px">
+      <div class="muted">Assigned Faculty</div>
+      <div style="font-size: 28px; font-weight: 900">{{ assigned_count }}</div>
+      <div class="muted">Faculty members available in your panel.</div>
+    </div>
+
+    <div class="card" style="flex: 1; min-width: 220px">
+      <div class="muted">Pending Evaluations</div>
+      <div style="font-size: 28px; font-weight: 900">{{ pending_count }}</div>
+      <div class="muted">Faculty not yet evaluated this period.</div>
+    </div>
+
+    {% if supervisor_type == "dean" %}
+    <div class="card" style="flex: 1; min-width: 220px">
+      <div class="muted">Report Approvals</div>
+      <div style="font-size: 28px; font-weight: 900">{{ approval_count }}</div>
+      <div class="muted">Teachers awaiting dean approval this period.</div>
+      {% if latest_approval %}
+      <div class="muted" style="margin-top: 6px">
+        Last approved: {{ latest_approval.approved_at|date:"M d, Y h:i A" }}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card" style="flex: 1; min-width: 220px">
+      <div class="muted">Submitted Evaluations</div>
+      <div style="font-size: 28px; font-weight: 900">{{ submission_count }}</div>
+      <div class="muted">Faculty already evaluated this period.</div>
+      {% if latest_submission %}
+      <div class="muted" style="margin-top: 6px">
+        Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 16px">
+    <div class="row" style="justify-content: space-between; align-items: center">
+      <h3 style="margin: 0; color: var(--p)">Faculty for Evaluation</h3>
+      <span class="pill">{{ pending_count }} pending</span>
+    </div>
+
+    {% if rows %}
+    <div class="teacher-grid">
+      {% for row in rows %}
+      <div class="card">
+        <h4 style="margin: 0">{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+        <div class="teacher-meta">
+          <div>College: <b>{{ row.college|default:"-" }}</b></div>
+          <div>Department: <b>{{ row.department|default:"-" }}</b></div>
+          <div>Course: <b>{{ row.course|default:"-" }}</b></div>
+        </div>
+
+        <div style="margin-top: 10px">
+          {% if row.is_submitted %}
+          <span class="pill">Submitted</span>
+          {% else %}
+          <span class="pill">Pending</span>
+          {% endif %}
+        </div>
+
+        <div class="teacher-meta">
+          <div>Score: <b>{% if row.score != None %}{{ row.score }}{% else %}-{% endif %}</b></div>
+          <div>Rating: <b>{% if row.rating != None %}{{ row.rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
+        </div>
+
+        <div style="margin-top: 12px">
+          {% if period and not row.is_submitted %}
+          <a class="btn" href="{% url 'supervisor_evaluate_teacher' row.teacher.id %}">Evaluate</a>
+          {% elif row.is_submitted %}
+          <span class="muted">Already submitted</span>
+          {% else %}
+          <span class="muted">Evaluation period is closed</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="muted" style="margin-top: 12px">
+      No faculty members are currently assigned to your panel.
+      {% if not has_assignment_scope %}
+      Ask admin/superadmin to set your college/department/course assignment.
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if supervisor_type == "dean" and request.GET.view != 'history' %}
+  <div class="card" style="margin-top: 16px">
+    <div class="row" style="justify-content: space-between; align-items: center">
+      <h3 style="margin: 0; color: var(--p)">Report Approval Queue</h3>
+      <span class="pill">{{ approval_pending_count }} pending</span>
+    </div>
+
+    {% if approval_rows %}
+    <div class="teacher-grid">
+      {% for row in approval_rows %}
+      <div class="card">
+        <h4 style="margin: 0">{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+        <div class="teacher-meta">
+          <div>College: <b>{{ row.college|default:"-" }}</b></div>
+          <div>Department: <b>{{ row.department|default:"-" }}</b></div>
+          <div>Course: <b>{{ row.course|default:"-" }}</b></div>
+        </div>
+
+        <div style="margin-top: 10px">
+          {% if row.is_approved %}
+          <span class="pill">Approved</span>
+          {% else %}
+          <span class="pill">Pending Approval</span>
+          {% endif %}
+        </div>
+
+        {% if row.approval and row.approval.approved_at %}
+        <div class="teacher-meta">
+          <div>Approved at: <b>{{ row.approval.approved_at|date:"M d, Y h:i A" }}</b></div>
+        </div>
+        {% endif %}
+
+        <div style="margin-top: 12px">
+          {% if period and not row.is_approved %}
+          <form method="post" action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}" style="margin: 0">
+            {% csrf_token %}
+            <input type="hidden" name="period_id" value="{{ period.id }}" />
+            <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+            <button class="btn" type="submit">Approve Report</button>
+          </form>
+          {% elif row.is_approved %}
+          <span class="muted">Already approved</span>
+          {% else %}
+          <span class="muted">Evaluation period is closed</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="muted" style="margin-top: 12px">No report approvals pending in your scope.</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if request.GET.view == 'history' %}
+  <div class="card" id="submission-history" style="margin-top: 0">
+    <div class="row" style="justify-content: space-between; align-items: center">
+      <h3 style="margin: 0; color: var(--p)">My Previous Submissions</h3>
+      <span class="pill">{{ submission_history|length }} total</span>
+    </div>
+
+    {% if submission_history %}
+    <div style="overflow-x: auto; margin-top: 12px">
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px">
+        <thead>
+          <tr style="text-align: left; border-bottom: 1px solid var(--border)">
+            <th style="padding: 8px">Faculty</th>
+            <th style="padding: 8px">Period</th>
+            <th style="padding: 8px">Score</th>
+            <th style="padding: 8px">Rating</th>
+            <th style="padding: 8px">Submitted At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in submission_history %}
+          <tr style="border-bottom: 1px solid var(--border)">
+            <td style="padding: 8px">{{ item.teacher.get_full_name|default:item.teacher.username }}</td>
+            <td style="padding: 8px">{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
+            <td style="padding: 8px">{{ item.total_questionnaire_score|default:"-" }}</td>
+            <td style="padding: 8px">{% if item.computed_rating %}{{ item.computed_rating|floatformat:2 }}{% else %}-{% endif %}</td>
+            <td style="padding: 8px">{{ item.created_at|date:"M d, Y h:i A" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="muted" style="margin-top: 12px">No submissions yet.</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

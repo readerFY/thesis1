@@ -1,0 +1,898 @@
+import re
+
+from django import forms
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from .models import (
+    AcademicCollege,
+    AcademicCourse,
+    AcademicDepartment,
+    EvaluationPeriod,
+    Feedback,
+    AllowedEmail,
+    CourseOffering,
+    UserProfile,
+    QuestionnaireQuestion,
+)
+
+
+class AllowedEmailForm(forms.ModelForm):
+    def __init__(self, *args, allowed_type_choices=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if allowed_type_choices is not None:
+            self.fields["allowed_type"].choices = list(allowed_type_choices)
+
+    class Meta:
+        model = AllowedEmail
+        fields = ("email", "allowed_type")
+        widgets = {
+            "email": forms.EmailInput(attrs={"placeholder": "e.g. student1@bisu.edu.ph"}),
+        }
+
+
+class AllowedEmailAdminEditForm(forms.Form):
+    PROVISIONABLE_ROLES = {"teacher", "admin", "supervisor", "superadmin"}
+    ACADEMIC_ASSIGNABLE_ROLES = {"student", "teacher", "admin", "supervisor"}
+    SUPERVISOR_TYPE_CHOICES = [("", "Select Supervisor Type")] + list(UserProfile.SUPERVISOR_TYPE_CHOICES)
+
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={"placeholder": "e.g. user@bisu.edu.ph"}),
+    )
+    allowed_type = forms.ChoiceField(
+        choices=AllowedEmail.ROLE_CHOICES,
+        required=True,
+    )
+    supervisor_type = forms.ChoiceField(
+        choices=SUPERVISOR_TYPE_CHOICES,
+        required=False,
+    )
+    username = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Username"}),
+    )
+    first_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "First name"}),
+    )
+    last_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Last name"}),
+    )
+    college = forms.ModelChoiceField(
+        queryset=AcademicCollege.objects.none(),
+        required=False,
+        empty_label="Select College",
+    )
+    department = forms.ModelChoiceField(
+        queryset=AcademicDepartment.objects.none(),
+        required=False,
+        empty_label="Select Department",
+    )
+    course = forms.ModelChoiceField(
+        queryset=AcademicCourse.objects.none(),
+        required=False,
+        empty_label="Select Course",
+    )
+
+    def __init__(
+        self,
+        *args,
+        allowed=None,
+        user=None,
+        profile=None,
+        allowed_type_choices=None,
+        restricted_college=None,
+        **kwargs,
+    ):
+        self.allowed = allowed
+        self.user = user
+        self.profile = profile
+        self.restricted_college = restricted_college
+        self.created_user = None
+
+        initial = kwargs.get("initial", {})
+        if allowed:
+            initial.setdefault("email", allowed.email)
+            initial.setdefault("allowed_type", allowed.allowed_type)
+
+        if user:
+            initial.setdefault("username", user.username)
+            initial.setdefault("first_name", user.first_name)
+            initial.setdefault("last_name", user.last_name)
+
+        selected_college = None
+        selected_department = None
+        selected_course = None
+
+        if profile:
+            selected_college = profile.college
+            selected_department = profile.department
+            selected_course = profile.course
+            initial.setdefault("supervisor_type", (profile.supervisor_type or "").strip())
+
+        if selected_college:
+            initial.setdefault("college", selected_college)
+        if selected_department:
+            initial.setdefault("department", selected_department)
+        if selected_course:
+            initial.setdefault("course", selected_course)
+
+        kwargs["initial"] = initial
+        super().__init__(*args, **kwargs)
+
+        if allowed_type_choices is not None:
+            self.fields["allowed_type"].choices = list(allowed_type_choices)
+
+        if self.restricted_college:
+            self.fields["college"].queryset = AcademicCollege.objects.filter(
+                id=self.restricted_college.id
+            ).order_by("name")
+        else:
+            self.fields["college"].queryset = AcademicCollege.objects.all().order_by("name")
+
+        college_id = (self.data.get("college") if self.is_bound else None) or (
+            str(selected_college.id) if selected_college else ""
+        )
+        if college_id and str(college_id).isdigit():
+            self.fields["department"].queryset = AcademicDepartment.objects.filter(
+                college_id=int(college_id)
+            ).order_by("name")
+        else:
+            self.fields["department"].queryset = AcademicDepartment.objects.none()
+
+        department_id = (self.data.get("department") if self.is_bound else None) or (
+            str(selected_department.id) if selected_department else ""
+        )
+        if department_id and str(department_id).isdigit():
+            self.fields["course"].queryset = AcademicCourse.objects.filter(
+                department_id=int(department_id)
+            ).order_by("name")
+        else:
+            self.fields["course"].queryset = AcademicCourse.objects.none()
+
+        requested_role = (self.data.get("allowed_type") if self.is_bound else None) or (
+            initial.get("allowed_type") or (allowed.allowed_type if allowed else "")
+        )
+        requested_role = (requested_role or "").strip().lower()
+        can_assign_supervisor_type = requested_role == "supervisor"
+        if not can_assign_supervisor_type:
+            self.fields["supervisor_type"].disabled = True
+            self.fields["supervisor_type"].required = False
+
+        can_assign_academic_fields = bool(self.user) or (requested_role in {"teacher", "admin", "supervisor"})
+        if not can_assign_academic_fields:
+            for field_name in ("college", "department", "course"):
+                self.fields[field_name].disabled = True
+                self.fields[field_name].required = False
+
+        if not self.user:
+            can_provision_account = requested_role in self.PROVISIONABLE_ROLES
+            if can_provision_account:
+                self.fields["username"].required = True
+            else:
+                for field_name in ("username", "first_name", "last_name"):
+                    self.fields[field_name].disabled = True
+                    self.fields[field_name].required = False
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+
+        if not email:
+            raise ValidationError("Email is required.")
+
+        if self.allowed and AllowedEmail.objects.exclude(id=self.allowed.id).filter(email__iexact=email).exists():
+            raise ValidationError("This email is already authorized for another record.")
+
+        if self.user:
+            if User.objects.exclude(id=self.user.id).filter(email__iexact=email).exists():
+                raise ValidationError("This email is already used by another user account.")
+        else:
+            requested_role = (self.data.get("allowed_type") or "").strip().lower()
+            if requested_role in self.PROVISIONABLE_ROLES and User.objects.filter(email__iexact=email).exists():
+                raise ValidationError("This email is already used by another user account.")
+
+        return email
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if not self.user:
+            requested_role = (self.data.get("allowed_type") or "").strip().lower()
+            if requested_role not in self.PROVISIONABLE_ROLES:
+                return username
+            if not username:
+                raise ValidationError("Username is required to create a user account.")
+            if User.objects.filter(username__iexact=username).exists():
+                raise ValidationError("This username is already used by another user.")
+            return username
+        if not username:
+            raise ValidationError("Username is required for registered accounts.")
+        if User.objects.exclude(id=self.user.id).filter(username__iexact=username).exists():
+            raise ValidationError("This username is already used by another user.")
+        return username
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        allowed_role = (cleaned_data.get("allowed_type") or "").strip().lower()
+        supervisor_type = (cleaned_data.get("supervisor_type") or "").strip().lower()
+
+        if allowed_role == "supervisor":
+            if supervisor_type not in {"chairperson", "dean"}:
+                supervisor_type = "chairperson"
+            cleaned_data["supervisor_type"] = supervisor_type
+        else:
+            cleaned_data["supervisor_type"] = ""
+
+        if not self.user:
+            if allowed_role in self.PROVISIONABLE_ROLES:
+                username = (cleaned_data.get("username") or "").strip()
+                if not username and "username" not in self.errors:
+                    self.add_error("username", "Username is required to create a user account.")
+            if allowed_role == "student":
+                return cleaned_data
+
+        college = cleaned_data.get("college")
+        department = cleaned_data.get("department")
+        course = cleaned_data.get("course")
+
+        if allowed_role == "student":
+            if not college:
+                self.add_error("college", "College is required for student accounts.")
+            if not department:
+                self.add_error("department", "Department is required for student accounts.")
+            if not course:
+                self.add_error("course", "Course is required for student accounts.")
+
+        if college and department and department.college_id != college.id:
+            self.add_error("department", "Selected department is not under the selected college.")
+        if department and course and course.department_id != department.id:
+            self.add_error("course", "Selected course is not under the selected department.")
+        if self.restricted_college and college and college.id != self.restricted_college.id:
+            self.add_error("college", "You can only assign users to your own college.")
+
+        return cleaned_data
+
+    def save(self):
+        with transaction.atomic():
+            self.allowed.email = self.cleaned_data["email"]
+            self.allowed.allowed_type = self.cleaned_data["allowed_type"]
+            self.allowed.save(update_fields=["email", "allowed_type"])
+
+            if self.user:
+                self.user.email = self.cleaned_data["email"]
+                self.user.username = self.cleaned_data["username"]
+                self.user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+                self.user.last_name = (self.cleaned_data.get("last_name") or "").strip()
+                self.user.save(update_fields=["email", "username", "first_name", "last_name"])
+
+                profile, _ = UserProfile.objects.get_or_create(user=self.user)
+                profile.role = self.cleaned_data["allowed_type"]
+                profile.supervisor_type = self.cleaned_data.get("supervisor_type", "")
+
+                if profile.role in self.ACADEMIC_ASSIGNABLE_ROLES:
+                    college = self.cleaned_data.get("college")
+                    department = self.cleaned_data.get("department")
+                    course = self.cleaned_data.get("course")
+                    profile.college = college
+                    profile.department = department
+                    profile.course = course
+                else:
+                    profile.college = None
+                    profile.department = None
+                    profile.course = None
+                profile.save(update_fields=["role", "supervisor_type", "college", "department", "course"])
+            else:
+                role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
+                if role in self.PROVISIONABLE_ROLES:
+                    new_user = User.objects.create(
+                        username=self.cleaned_data["username"],
+                        email=self.cleaned_data["email"],
+                        first_name=(self.cleaned_data.get("first_name") or "").strip(),
+                        last_name=(self.cleaned_data.get("last_name") or "").strip(),
+                    )
+                    new_user.set_unusable_password()
+                    new_user.save(update_fields=["password"])
+
+                    profile, _ = UserProfile.objects.get_or_create(user=new_user)
+                    profile.role = role
+                    profile.supervisor_type = self.cleaned_data.get("supervisor_type", "")
+                    if role in self.ACADEMIC_ASSIGNABLE_ROLES:
+                        college = self.cleaned_data.get("college")
+                        department = self.cleaned_data.get("department")
+                        course = self.cleaned_data.get("course")
+                        profile.college = college
+                        profile.department = department
+                        profile.course = course
+                    else:
+                        profile.college = None
+                        profile.department = None
+                        profile.course = None
+                    profile.save(update_fields=["role", "supervisor_type", "college", "department", "course"])
+
+                    self.allowed.is_registered = True
+                    self.allowed.save(update_fields=["is_registered"])
+                    self.user = new_user
+                    self.created_user = new_user
+
+        return self.allowed
+
+class AllowedEmailUploadForm(forms.Form):
+    file = forms.FileField()
+
+
+class AcademicCollegeForm(forms.ModelForm):
+    class Meta:
+        model = AcademicCollege
+        fields = ("name", "code")
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. College of Technology"}),
+            "code": forms.TextInput(attrs={"placeholder": "e.g. COT"}),
+        }
+
+
+class AcademicDepartmentForm(forms.ModelForm):
+    class Meta:
+        model = AcademicDepartment
+        fields = ("college", "name", "code")
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Information Technology"}),
+            "code": forms.TextInput(attrs={"placeholder": "e.g. IT"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["college"].queryset = AcademicCollege.objects.all().order_by("name")
+
+
+class AcademicCourseForm(forms.ModelForm):
+    class Meta:
+        model = AcademicCourse
+        fields = ("department", "name", "code")
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. BS Information Technology"}),
+            "code": forms.TextInput(attrs={"placeholder": "e.g. BSIT"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["department"].queryset = AcademicDepartment.objects.select_related("college").order_by(
+            "college__name",
+            "name",
+        )
+
+
+class CourseOfferingForm(forms.ModelForm):
+    YEAR_LEVEL_CHOICES = (
+        ("1", "1"),
+        ("2", "2"),
+        ("3", "3"),
+        ("4", "4"),
+    )
+    SECTION_CHOICES = (
+        ("A", "A"),
+        ("B", "B"),
+    )
+
+    college = forms.ModelChoiceField(
+        queryset=AcademicCollege.objects.all().order_by("name"),
+        required=False,
+        empty_label="Select College",
+    )
+    department = forms.ModelChoiceField(
+        queryset=AcademicDepartment.objects.none(),
+        required=False,
+        empty_label="Select Department",
+    )
+    semester = forms.ChoiceField(
+        choices=CourseOffering.SEMESTER_CHOICES,
+        required=True,
+    )
+    year_level = forms.ChoiceField(
+        choices=YEAR_LEVEL_CHOICES,
+        required=True,
+    )
+    section = forms.ChoiceField(
+        choices=SECTION_CHOICES,
+        required=True,
+    )
+
+    class Meta:
+        model = CourseOffering
+        fields = ("teacher", "course", "course_code", "course_name", "year_level", "section", "semester")
+        labels = {
+            "course": "Course",
+            "course_code": "Subject Code",
+            "course_name": "Subject Title",
+            "year_level": "Year Level",
+            "section": "Section",
+            "semester": "Semester",
+        }
+        widgets = {
+            "course_code": forms.TextInput(attrs={"placeholder": "e.g. CC101"}),
+            "course_name": forms.TextInput(attrs={"placeholder": "e.g. Introduction to Computing"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["teacher"].queryset = User.objects.filter(
+            userprofile__role__in=("teacher", "supervisor"),
+        ).order_by("last_name", "first_name", "username")
+        self.fields["course"].required = True
+        self.fields["course"].queryset = AcademicCourse.objects.none()
+
+        selected_college = None
+        selected_department = None
+        selected_course = None
+
+        if getattr(self.instance, "pk", None) and self.instance.course_id:
+            selected_course = self.instance.course
+            selected_department = selected_course.department
+            selected_college = selected_department.college
+            self.initial.setdefault("college", selected_college)
+            self.initial.setdefault("department", selected_department)
+            self.initial.setdefault("course", selected_course)
+            self.initial.setdefault("year_level", self.instance.year_level)
+            self.initial.setdefault("section", self.instance.section)
+            self.initial.setdefault("semester", self.instance.semester)
+
+        college_id = (self.data.get("college") if self.is_bound else None) or (
+            str(selected_college.id) if selected_college else ""
+        )
+        if college_id and str(college_id).isdigit():
+            self.fields["department"].queryset = AcademicDepartment.objects.filter(
+                college_id=int(college_id)
+            ).order_by("name")
+        else:
+            self.fields["department"].queryset = AcademicDepartment.objects.none()
+
+        department_id = (self.data.get("department") if self.is_bound else None) or (
+            str(selected_department.id) if selected_department else ""
+        )
+        if department_id and str(department_id).isdigit():
+            self.fields["course"].queryset = AcademicCourse.objects.filter(
+                department_id=int(department_id)
+            ).order_by("name")
+        elif selected_course:
+            self.fields["course"].queryset = AcademicCourse.objects.filter(id=selected_course.id)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        college = cleaned_data.get("college")
+        department = cleaned_data.get("department")
+        course = cleaned_data.get("course")
+
+        if not course:
+            self.add_error("course", "Course is required.")
+
+        course_code = (cleaned_data.get("course_code") or "").strip()
+        course_name = (cleaned_data.get("course_name") or "").strip()
+        year_level = (cleaned_data.get("year_level") or "").strip()
+        section = (cleaned_data.get("section") or "").strip()
+        cleaned_data["course_code"] = course_code
+        cleaned_data["course_name"] = course_name
+        cleaned_data["year_level"] = year_level
+        cleaned_data["section"] = section
+        if not course_code:
+            self.add_error("course_code", "Subject code is required.")
+        if not course_name:
+            self.add_error("course_name", "Subject title is required.")
+        if not year_level:
+            self.add_error("year_level", "Year level is required.")
+        if not section:
+            self.add_error("section", "Section is required.")
+        if year_level and year_level not in dict(self.YEAR_LEVEL_CHOICES):
+            self.add_error("year_level", "Year level must be 1, 2, 3, or 4.")
+        if section and section not in dict(self.SECTION_CHOICES):
+            self.add_error("section", "Section must be A or B.")
+
+        if department and college and department.college_id != college.id:
+            self.add_error("department", "Selected department is not under the selected college.")
+        if course and department and course.department_id != department.id:
+            self.add_error("course", "Selected course is not under the selected department.")
+
+        return cleaned_data
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.course_code = (self.cleaned_data.get("course_code") or "").strip()
+        obj.course_name = (self.cleaned_data.get("course_name") or "").strip()
+        obj.year_level = (self.cleaned_data.get("year_level") or "").strip()
+        obj.section = (self.cleaned_data.get("section") or "").strip().upper()
+        obj.semester = (self.cleaned_data.get("semester") or "").strip()
+
+        if commit:
+            obj.save()
+        return obj
+
+
+class EvaluationPeriodForm(forms.ModelForm):
+    ALLOWED_SEMESTER_CHOICES = (
+        ("1st", "1st Semester"),
+        ("2nd", "2nd Semester"),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Evaluation periods are strictly semester-end cycles.
+        self.fields["semester"].choices = self.ALLOWED_SEMESTER_CHOICES
+
+    class Meta:
+        model = EvaluationPeriod
+        fields = (
+            "name",
+            "semester",
+            "academic_year",
+            "start_date",
+            "end_date",
+            "is_open",
+            "description",
+        )
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Midterm Evaluation"}),
+            "academic_year": forms.TextInput(attrs={"placeholder": "e.g. 2025-2026"}),
+            "start_date": forms.DateInput(attrs={"type": "date"}),
+            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "description": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Optional notes for this period (coverage, reminders, etc.)",
+                }
+            ),
+        }
+
+    def clean_academic_year(self):
+        value = (self.cleaned_data.get("academic_year") or "").strip()
+        if not value:
+            return value
+
+        if not re.fullmatch(r"\d{4}-\d{4}", value):
+            raise ValidationError("Academic year must be in YYYY-YYYY format (e.g. 2025-2026).")
+
+        start_year, end_year = value.split("-")
+        if int(end_year) != int(start_year) + 1:
+            raise ValidationError("Academic year must be consecutive (e.g. 2025-2026).")
+
+        return value
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get("start_date")
+        end_date = cleaned_data.get("end_date")
+        semester = (cleaned_data.get("semester") or "").strip()
+        academic_year = (cleaned_data.get("academic_year") or "").strip()
+
+        if start_date and end_date and end_date < start_date:
+            self.add_error("end_date", "End date cannot be earlier than start date.")
+
+        if semester and semester not in dict(self.ALLOWED_SEMESTER_CHOICES):
+            self.add_error("semester", "Only 1st and 2nd semester periods are allowed.")
+
+        if not academic_year:
+            self.add_error("academic_year", "Academic year is required (e.g. 2025-2026).")
+
+        if academic_year and semester in dict(self.ALLOWED_SEMESTER_CHOICES):
+            duplicate_qs = EvaluationPeriod.objects.filter(
+                academic_year=academic_year,
+                semester=semester,
+            )
+            if self.instance and self.instance.pk:
+                duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
+            if duplicate_qs.exists():
+                semester_label = dict(self.ALLOWED_SEMESTER_CHOICES).get(semester, semester)
+                self.add_error(
+                    "semester",
+                    f"{semester_label} period for AY {academic_year} already exists.",
+                )
+
+        return cleaned_data
+
+
+class UserProfileUpdateForm(forms.Form):
+    username = forms.CharField(disabled=True, required=False)
+    role = forms.CharField(disabled=True, required=False)
+    first_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "First name"}),
+    )
+    last_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Last name"}),
+    )
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={"placeholder": "you@bisu.edu.ph"}),
+    )
+
+    def __init__(self, *args, user=None, profile=None, **kwargs):
+        self.user = user
+        self.profile = profile
+        initial = kwargs.get("initial", {})
+        if user:
+            initial.setdefault("username", user.username)
+            initial.setdefault("first_name", user.first_name)
+            initial.setdefault("last_name", user.last_name)
+            initial.setdefault("email", user.email)
+        if profile:
+            initial.setdefault("role", profile.get_role_display())
+        kwargs["initial"] = initial
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        exists = User.objects.exclude(id=getattr(self.user, "id", None)).filter(email__iexact=email).exists()
+        if exists:
+            raise ValidationError("Email is already used by another account.")
+        return email
+
+    def save(self):
+        self.user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+        self.user.last_name = (self.cleaned_data.get("last_name") or "").strip()
+        self.user.email = self.cleaned_data.get("email")
+        self.user.save(update_fields=["first_name", "last_name", "email"])
+        return self.user
+
+
+class QuestionnaireQuestionForm(forms.ModelForm):
+    class Meta:
+        model = QuestionnaireQuestion
+        fields = (
+            "evaluator_type",
+            "section",
+            "section_description",
+            "text",
+            "verification_guide",
+            "order",
+            "is_active",
+        )
+        widgets = {
+            "section": forms.TextInput(attrs={"placeholder": "Example: A. Management of Teaching and Learning"}),
+            "section_description": forms.Textarea(attrs={"rows": 4, "placeholder": "Optional section description"}),
+            "text": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Example: The teacher explained the lesson clearly.",
+                }
+            ),
+            "verification_guide": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Optional for student instrument. For supervisor, add suggested means for verification.",
+                }
+            ),
+            "order": forms.NumberInput(attrs={"min": 1}),
+        }
+
+
+class FeedbackForm(forms.Form):
+    teacher = forms.ModelChoiceField(queryset=User.objects.none())
+    text = forms.CharField(widget=forms.Textarea(attrs={"rows": 5, "placeholder": "Write your feedback here..."}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["teacher"].queryset = User.objects.filter(userprofile__role="teacher").order_by("username")
+
+
+class SignUpForm(forms.ModelForm):
+    first_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Juan"}),
+    )
+    last_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Dela Cruz"}),
+    )
+    password1 = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Create password"}),
+    )
+    password2 = forms.CharField(
+        label="Confirm Password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Confirm password"}),
+    )
+    college = forms.ModelChoiceField(
+        queryset=AcademicCollege.objects.none(),
+        required=False,
+        empty_label="Select College",
+    )
+    department = forms.ModelChoiceField(
+        queryset=AcademicDepartment.objects.none(),
+        required=False,
+        empty_label="Select Department",
+    )
+    course = forms.ModelChoiceField(
+        queryset=AcademicCourse.objects.none(),
+        required=False,
+        empty_label="Select Course",
+    )
+
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "username", "email")
+        help_texts = {"username": "", "email": ""}
+        widgets = {
+            "username": forms.TextInput(attrs={"placeholder": "Choose username"}),
+            "email": forms.EmailInput(attrs={"placeholder": "you@bisu.edu.ph"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["college"].queryset = AcademicCollege.objects.all().order_by("name")
+        self.fields["department"].queryset = AcademicDepartment.objects.none()
+        self.fields["course"].queryset = AcademicCourse.objects.none()
+
+        college_id = self.data.get("college") if hasattr(self, "data") else None
+        department_id = self.data.get("department") if hasattr(self, "data") else None
+
+        if college_id:
+            try:
+                college_pk = int(college_id)
+                self.fields["department"].queryset = AcademicDepartment.objects.filter(
+                    college_id=college_pk
+                ).order_by("name")
+            except (TypeError, ValueError):
+                self.fields["department"].queryset = AcademicDepartment.objects.none()
+
+        if department_id:
+            try:
+                department_pk = int(department_id)
+                self.fields["course"].queryset = AcademicCourse.objects.filter(
+                    department_id=department_pk
+                ).order_by("name")
+            except (TypeError, ValueError):
+                self.fields["course"].queryset = AcademicCourse.objects.none()
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+
+        allowed = AllowedEmail.objects.filter(email__iexact=email).first()
+        if not allowed:
+            raise ValidationError("This email is not authorized. Please contact the secretary.")
+        if allowed.is_registered:
+            raise ValidationError("This email is already registered. Please login instead.")
+
+        self._allowed_role = allowed.allowed_type
+        return email
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "Passwords do not match.")
+
+        allowed_role = (getattr(self, "_allowed_role", "") or "").strip().lower()
+        college = cleaned_data.get("college")
+        department = cleaned_data.get("department")
+        course = cleaned_data.get("course")
+
+        if allowed_role == "student":
+            required_student_fields = (
+                ("college", "College"),
+                ("department", "Department"),
+                ("course", "Course"),
+            )
+            for field_name, label in required_student_fields:
+                value = cleaned_data.get(field_name)
+                if not value:
+                    self.add_error(field_name, f"{label} is required for student signup.")
+        elif allowed_role == "teacher":
+            required_teacher_fields = (
+                ("college", "College"),
+                ("department", "Department"),
+                ("course", "Course"),
+            )
+            for field_name, label in required_teacher_fields:
+                value = cleaned_data.get(field_name)
+                if not value:
+                    self.add_error(field_name, f"{label} is required for teacher signup.")
+
+        if college and department and department.college_id != college.id:
+            self.add_error("department", "Selected department is not under the chosen college.")
+        if department and course and course.department_id != department.id:
+            self.add_error("course", "Selected course is not under the chosen department.")
+        return cleaned_data
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"].strip().lower()
+        user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+        user.last_name = (self.cleaned_data.get("last_name") or "").strip()
+        user.set_password(self.cleaned_data["password1"])
+
+        if commit:
+            user.save()
+
+            allowed = AllowedEmail.objects.get(email__iexact=user.email)
+
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+            profile.role = (allowed.allowed_type or "").strip().lower()  # student/teacher/admin/supervisor
+            profile.supervisor_type = ""
+            if profile.role == "student":
+                selected_college = self.cleaned_data.get("college")
+                selected_department = self.cleaned_data.get("department")
+                selected_course = self.cleaned_data.get("course")
+                profile.college = selected_college
+                profile.department = selected_department
+                profile.course = selected_course
+            elif profile.role == "teacher":
+                selected_college = self.cleaned_data.get("college")
+                selected_department = self.cleaned_data.get("department")
+                selected_course = self.cleaned_data.get("course")
+                profile.college = selected_college
+                profile.department = selected_department
+                profile.course = selected_course
+            elif profile.role in {"admin", "supervisor"}:
+                selected_college = self.cleaned_data.get("college")
+                selected_department = self.cleaned_data.get("department")
+                selected_course = self.cleaned_data.get("course")
+                profile.college = selected_college
+                profile.department = selected_department
+                profile.course = selected_course
+                if profile.role == "supervisor":
+                    profile.supervisor_type = "chairperson"
+            else:
+                profile.college = None
+                profile.department = None
+                profile.course = None
+                profile.supervisor_type = ""
+            profile.save()
+
+            allowed.is_registered = True
+            allowed.save()
+
+        return user
+
+
+
+class TeacherInviteSignUpForm(forms.ModelForm):
+    first_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Maria"}),
+    )
+    last_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Santos"}),
+    )
+    password1 = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Create password"}),
+    )
+    password2 = forms.CharField(
+        label="Confirm Password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Confirm password"}),
+    )
+
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "username", "email"]
+        help_texts = {"username": "", "email": ""}
+        widgets = {
+            "username": forms.TextInput(attrs={"placeholder": "Choose username"}),
+            "email": forms.EmailInput(attrs={"placeholder": "faculty@bisu.edu.ph"}),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "Passwords do not match.")
+        return cleaned_data
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = (self.cleaned_data.get("email") or "").strip().lower()
+        user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+        user.last_name = (self.cleaned_data.get("last_name") or "").strip()
+        user.set_password(self.cleaned_data["password1"])
+        if commit:
+            user.save()
+        return user

@@ -1,0 +1,21 @@
+{% extends "admin/base_admin.html" %} {% block title %}Delete Authorized
+Email{%endblock %} {% block content %}
+<div class="card" style="max-width: 500px">
+  <h2>Delete Confirmation</h2>
+  <p class="muted">Are you sure you want to delete:</p>
+
+  <div style="margin: 12px 0; font-weight: 900">{{ object.email }}</div>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="row">
+      <button class="btn" style="background: #dc2626" type="submit">
+        Yes, Delete
+      </button>
+      <a class="btn secondary" href="{% url 'allowed_email_list' %}">
+        Cancel
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}

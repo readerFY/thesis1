@@ -1,0 +1,35 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}Delete Course Offering | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 560px">
+  <h2 style="margin: 0; color: #b91c1c">Delete Course Offering</h2>
+  <p class="muted" style="margin-top: 8px">
+    Are you sure you want to delete this course offering?
+  </p>
+
+  <div style="margin: 12px 0">
+    <div><b>{{ offering.course_code }}</b> - {{ offering.course_name }}</div>
+    <div class="muted">Year/Section: {{ offering.year_level|default:"-" }} {{ offering.section|default:"-" }}</div>
+    <div class="muted">Semester: {{ offering.get_semester_display }}</div>
+    <div class="muted">Teacher: {{ offering.teacher.get_full_name|default:offering.teacher.username }}</div>
+  </div>
+
+  {% if not can_delete %}
+  <div class="muted" style="color: #b91c1c; margin-bottom: 12px">
+    This offering cannot be deleted because it has {{ enrollment_count }} enrollment record(s)
+    and {{ feedback_count }} evaluation response(s).
+  </div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="row">
+      <button class="btn" style="background: #dc2626" type="submit" {% if not can_delete %}disabled{% endif %}>
+        Yes, Delete
+      </button>
+      <a class="btn secondary" href="{{ cancel_url }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+

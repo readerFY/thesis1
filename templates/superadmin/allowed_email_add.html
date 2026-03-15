@@ -1,0 +1,51 @@
+﻿{% extends "superadmin/base_superadmin.html" %} {% block title %}Add Authorized Email | BISU
+TES{% endblock %} {% block content %}
+<div class="card" style="max-width: 620px">
+  <h2 style="margin: 0; color: var(--p)">Add Authorized Email</h2>
+  <div class="muted" style="margin-top: 6px">
+    Add an email and assign the role. The user can register only if listed here.
+  </div>
+
+  <form method="post" style="margin-top: 12px">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 10px">
+      <label
+        style="
+          font-size: 12px;
+          text-transform: uppercase;
+          color: var(--muted);
+          font-weight: 900;
+        "
+        >Email</label
+      >
+      {{ form.email }} {% if form.email.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.email.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label
+        style="
+          font-size: 12px;
+          text-transform: uppercase;
+          color: var(--muted);
+          font-weight: 900;
+        "
+        >Role</label
+      >
+      {{ form.allowed_type }} {% if form.allowed_type.errors %}
+      <div class="muted" style="color: #b91c1c">
+        {{ form.allowed_type.errors }}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="row">
+      <button class="btn" type="submit">Save</button>
+      <a class="btn secondary" href="{% url 'allowed_email_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+

@@ -1,0 +1,6 @@
+<h2>Teacher Sign Up (Invite)</h2>
+<p>Invite token: {{ invite.token }}</p>
+<form method="post">
+  {% csrf_token %} {{ form.as_p }}
+  <button type="submit">Create Teacher Account</button>
+</form>

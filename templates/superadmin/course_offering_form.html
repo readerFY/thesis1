@@ -1,0 +1,185 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}{{ form_title }} | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 760px">
+  <h2 style="margin: 0; color: var(--p)">{{ form_title }}</h2>
+  <div class="muted" style="margin-top: 6px">{{ form_subtitle }}</div>
+
+  {% if form.non_field_errors %}
+  <div class="muted" style="margin-top: 10px; color: #b91c1c">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <form method="post" style="margin-top: 12px">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Teacher</label>
+      {{ form.teacher }}
+      {% if form.teacher.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.teacher.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row">
+      <div style="flex: 1 1 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">College</label>
+        {{ form.college }}
+        {% if form.college.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.college.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1 1 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Department</label>
+        {{ form.department }}
+        {% if form.department.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.department.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Course</label>
+      {{ form.course }}
+      {% if form.course.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.course.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row" style="margin-top: 10px">
+      <div style="flex: 1 1 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Subject Code</label>
+        {{ form.course_code }}
+        {% if form.course_code.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.course_code.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1 1 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Subject Title</label>
+        {{ form.course_name }}
+        {% if form.course_name.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.course_name.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 10px">
+      <div style="flex: 1 1 180px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Year Level</label>
+        {{ form.year_level }}
+        {% if form.year_level.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.year_level.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1 1 180px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Section</label>
+        {{ form.section }}
+        {% if form.section.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.section.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1 1 180px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>
+        {{ form.semester }}
+        {% if form.semester.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.semester.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 14px">
+      <button class="btn" type="submit">Save</button>
+      <a class="btn secondary" href="{% url 'course_offering_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+
+<script>
+  (function () {
+    const collegeSelect = document.getElementById("id_college");
+    const departmentSelect = document.getElementById("id_department");
+    const courseSelect = document.getElementById("id_course");
+
+    if (!collegeSelect || !departmentSelect || !courseSelect) return;
+
+    const setPlaceholder = (el, text) => {
+      el.innerHTML = "";
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = text;
+      el.appendChild(option);
+    };
+
+    const fillOptions = (el, rows, selectedValue, placeholderText) => {
+      setPlaceholder(el, placeholderText);
+      rows.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id;
+        option.textContent = row.code ? `${row.code} - ${row.name}` : row.name;
+        if (String(selectedValue || "") === String(row.id)) {
+          option.selected = true;
+        }
+        el.appendChild(option);
+      });
+    };
+
+    const loadDepartments = async (collegeId, selectedDepartmentId) => {
+      if (!collegeId) {
+        setPlaceholder(departmentSelect, "Select Department");
+        setPlaceholder(courseSelect, "Select Course");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
+        );
+        const data = await response.json();
+        fillOptions(departmentSelect, data.results || [], selectedDepartmentId, "Select Department");
+        if (!selectedDepartmentId) {
+          setPlaceholder(courseSelect, "Select Course");
+        }
+      } catch (error) {
+        setPlaceholder(departmentSelect, "Select Department");
+        setPlaceholder(courseSelect, "Select Course");
+      }
+    };
+
+    const loadCourses = async (departmentId, selectedCourseId) => {
+      if (!departmentId) {
+        setPlaceholder(courseSelect, "Select Course");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
+        );
+        const data = await response.json();
+        fillOptions(courseSelect, data.results || [], selectedCourseId, "Select Course");
+      } catch (error) {
+        setPlaceholder(courseSelect, "Select Course");
+      }
+    };
+
+    const initialDepartmentId = departmentSelect.value;
+    const initialCourseId = courseSelect.value;
+
+    collegeSelect.addEventListener("change", function () {
+      loadDepartments(collegeSelect.value, "");
+    });
+
+    departmentSelect.addEventListener("change", function () {
+      loadCourses(departmentSelect.value, "");
+    });
+
+    if (collegeSelect.value) {
+      loadDepartments(collegeSelect.value, initialDepartmentId).then(() => {
+        if (initialDepartmentId) {
+          loadCourses(initialDepartmentId, initialCourseId);
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}
+

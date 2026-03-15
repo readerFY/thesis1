@@ -1,0 +1,18 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Delete {{ entity_label }} | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 520px">
+  <h2 style="margin: 0; color: #b91c1c">Delete {{ entity_label }}</h2>
+  <p class="muted" style="margin-top: 8px">Are you sure you want to delete this {{ entity_label|lower }}?</p>
+
+  <div style="margin: 12px 0; font-weight: 900">{{ object_name }}</div>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="row">
+      <button class="btn" style="background: #dc2626" type="submit">Yes, Delete</button>
+      <a class="btn secondary" href="{{ cancel_url }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

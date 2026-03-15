@@ -1,0 +1,48 @@
+{% extends "student/base_student.html" %} {% block title %}Enter Evaluation Code
+| BISU TES{% endblock %} {% block content %}
+<div class="card" style="max-width: 900px">
+  <h2 style="margin: 0; color: var(--p)">Join Evaluation</h2>
+  <div class="muted">Enter the code provided by your instructor.</div>
+
+  <form method="post" style="margin-top: 14px">
+    {% csrf_token %}
+    <input name="code" placeholder="BISU-XXXXXX" required />
+    <div style="margin-top: 12px">
+      <button class="btn" type="submit">Add Subject</button>
+    </div>
+  </form>
+</div>
+
+{% if enrollments %}
+<div style="margin-top: 20px">
+  <h3 style="color: var(--p)">Your Evaluation Subjects</h3>
+
+  <div
+    style="
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    "
+  >
+    {% for e in enrollments %}
+    <div class="card" style="cursor: pointer; transition: 0.2s">
+      <h4 style="margin: 0">{{ e.offering.course_code }}</h4>
+      <div class="muted">{{ e.offering.course_name }}</div>
+      <div class="muted" style="margin-top: 6px">
+        Teacher: <b>{{ e.offering.teacher.username }}</b>
+      </div>
+
+      <div style="margin-top: 12px">
+        <a
+          class="btn"
+          href="{% url 'student_evaluate_offering' e.offering.id %}"
+        >
+          Evaluate
+        </a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %} {% endblock %}

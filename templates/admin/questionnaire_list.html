@@ -1,0 +1,302 @@
+{% extends "admin/base_admin.html" %} {% block title %}Questionnaire | BISU TES{% endblock %} {% block content %}
+<style>
+  .edit-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+    z-index: 1300;
+  }
+
+  .edit-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .edit-modal-card {
+    width: min(720px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
+  }
+
+  .edit-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .edit-modal-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 19px;
+  }
+
+  .edit-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .edit-modal-close:hover {
+    background: #f8fafc;
+  }
+
+  .edit-modal-hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .edit-field {
+    margin-bottom: 10px;
+  }
+
+  .edit-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+</style>
+
+<div class="card">
+  <div class="row" style="justify-content: space-between; align-items: flex-end">
+    <div>
+      <h2 style="margin: 0; color: var(--p)">Questionnaire</h2>
+      <div class="muted">
+        Manage Annex A (Student SET) and Annex B (Supervisor SEF) question sets.
+      </div>
+    </div>
+    <div class="row">
+      <form method="post" action="{% url 'questionnaire_load_cmo_defaults' %}">
+        {% csrf_token %}
+        <button class="btn secondary" type="submit">Load CMO Default Set</button>
+      </form>
+      <a class="btn" href="{% url 'questionnaire_add' %}?type={{ current_type }}">+ Add Question</a>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top: 12px">
+    <a
+      class="btn {% if current_type != 'student' %}secondary{% endif %}"
+      href="{% url 'questionnaire_list' %}?type=student"
+    >
+      Student (SET)
+    </a>
+    <a
+      class="btn {% if current_type != 'supervisor' %}secondary{% endif %}"
+      href="{% url 'questionnaire_list' %}?type=supervisor"
+    >
+      Supervisor (SEF)
+    </a>
+  </div>
+
+  <div style="margin-top: 12px">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Section</th>
+          <th>Question</th>
+          <th>Verification Guide</th>
+          <th>Status</th>
+          <th>Updated</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.order }}</td>
+          <td>{{ r.section|default:"General" }}</td>
+          <td>{{ r.text }}</td>
+          <td style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
+          <td>
+            {% if r.is_active %}
+            <span class="pill">Active</span>
+            {% else %}
+            <span class="pill">Inactive</span>
+            {% endif %}
+          </td>
+          <td>{{ r.updated_at }}</td>
+          <td>
+            <div style="display: flex; gap: 6px">
+              <button
+                type="button"
+                class="icon-btn edit js-open-edit"
+                data-modal-target="edit-question-{{ r.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <a class="icon-btn delete" href="{% url 'questionnaire_delete' r.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7" class="muted">No questionnaire items yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% for r in rows %}
+<div class="edit-modal" id="edit-question-{{ r.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-question-title-{{ r.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="edit-question-title-{{ r.pk }}">Edit Questionnaire Item</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Update questionnaire details and scoring order.</p>
+
+    <form method="post" action="{% url 'questionnaire_edit' r.pk %}">
+      {% csrf_token %}
+
+      <div class="edit-field">
+        <label class="edit-label" for="question-type-{{ r.pk }}">Instrument Type</label>
+        <select id="question-type-{{ r.pk }}" name="evaluator_type" required>
+          <option value="student" {% if r.evaluator_type == "student" %}selected{% endif %}>Student (SET)</option>
+          <option value="supervisor" {% if r.evaluator_type == "supervisor" %}selected{% endif %}>
+            Supervisor (SEF)
+          </option>
+        </select>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="question-section-{{ r.pk }}">Section</label>
+        <input id="question-section-{{ r.pk }}" type="text" name="section" value="{{ r.section }}" />
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="question-section-desc-{{ r.pk }}">Section Description</label>
+        <textarea
+          id="question-section-desc-{{ r.pk }}"
+          name="section_description"
+          rows="4"
+          placeholder="Optional section description"
+        >{{ r.section_description }}</textarea>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="question-text-{{ r.pk }}">Question</label>
+        <textarea id="question-text-{{ r.pk }}" name="text" rows="3" required>{{ r.text }}</textarea>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="question-guide-{{ r.pk }}">Suggested Means for Verification (SEF)</label>
+        <textarea
+          id="question-guide-{{ r.pk }}"
+          name="verification_guide"
+          rows="4"
+          placeholder="Optional for student instrument"
+        >{{ r.verification_guide }}</textarea>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="question-order-{{ r.pk }}">Display Order</label>
+        <input id="question-order-{{ r.pk }}" type="number" name="order" min="1" value="{{ r.order }}" required />
+      </div>
+
+      <div class="edit-field">
+        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
+          <input type="checkbox" name="is_active" {% if r.is_active %}checked{% endif %} />
+          Active
+        </label>
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  (function () {
+    const openButtons = Array.from(document.querySelectorAll(".js-open-edit"));
+    const modals = Array.from(document.querySelectorAll(".edit-modal"));
+    if (!openButtons.length || !modals.length) return;
+
+    const closeModal = (modal) => {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    openButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        const modalId = button.dataset.modalTarget;
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector("input, select, textarea, button");
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      });
+    });
+
+    modals.forEach((modal) => {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+
+      Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
+        button.addEventListener("click", function () {
+          closeModal(modal);
+        });
+      });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      modals.forEach((modal) => {
+        if (modal.classList.contains("show")) {
+          closeModal(modal);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

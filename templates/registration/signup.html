@@ -1,0 +1,497 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Student Registration | Teacher Evaluation System</title>
+
+    <style>
+      :root {
+        --bisu-purple: #81007b;
+        --bisu-purple-dark: #5a0056;
+        --bisu-yellow: #f6c343;
+        --bg: #f5f6fa;
+        --text: #1f2430;
+        --muted: #6b7280;
+        --card: #ffffff;
+        --border: #e5e7eb;
+        --danger: #b91c1c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background:
+          radial-gradient(
+            1200px 600px at 50% -10%,
+            rgba(129, 0, 123, 0.12),
+            transparent 60%
+          ),
+          radial-gradient(
+            900px 500px at 80% 110%,
+            rgba(246, 195, 67, 0.18),
+            transparent 55%
+          ),
+          var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .wrap {
+        width: 100%;
+        max-width: 460px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        padding: 28px 26px;
+      }
+
+      .brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .logo {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+        background: transparent;
+        border: none;
+        padding: 0;
+        box-shadow: none;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: 0.5px;
+        color: var(--bisu-purple);
+        font-weight: 800;
+        text-transform: uppercase;
+        text-align: center;
+      }
+
+      .subtitle {
+        margin: 0 0 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .title {
+        text-align: center;
+        margin: 8px 0 10px;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .divider {
+        height: 4px;
+        width: 170px;
+        margin: 8px auto 16px;
+        border-radius: 10px;
+        background: linear-gradient(
+          90deg,
+          var(--bisu-purple),
+          var(--bisu-yellow)
+        );
+      }
+
+      .error {
+        background: rgba(220, 38, 38, 0.08);
+        border: 1px solid rgba(220, 38, 38, 0.25);
+        color: var(--danger);
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        margin-bottom: 14px;
+        text-align: center;
+      }
+
+      /* Style Django form fields */
+      form p {
+        margin: 0 0 14px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+
+      input,
+      select {
+        width: 100%;
+        border: none;
+        border-bottom: 2px solid #d7dbe3;
+        padding: 10px 4px;
+        outline: none;
+        font-size: 14px;
+        background: transparent;
+      }
+      input:focus,
+      select:focus {
+        border-bottom-color: var(--bisu-purple);
+        box-shadow: 0 6px 0 -5px rgba(129, 0, 123, 0.35);
+      }
+
+      ul.errorlist {
+        margin: 6px 0 0;
+        padding-left: 18px;
+        color: var(--danger);
+        font-size: 13px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .hint {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      @media (max-width: 560px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .btn {
+        width: 100%;
+        margin-top: 10px;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        background: linear-gradient(
+          135deg,
+          var(--bisu-purple),
+          var(--bisu-purple-dark)
+        );
+        color: white;
+        cursor: pointer;
+        box-shadow: 0 12px 22px rgba(129, 0, 123, 0.22);
+      }
+      .btn:hover {
+        filter: brightness(1.05);
+      }
+
+      .back {
+        margin-top: 12px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .back a {
+        color: var(--bisu-purple);
+        text-decoration: none;
+        font-weight: 800;
+      }
+      .back a:hover {
+        text-decoration: underline;
+      }
+
+      .footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 14px;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <div class="brand">
+          <img
+            class="logo"
+            src="{% static 'core/bisu.png' %}"
+            alt="BISU logo"
+          />
+          <h1>BISU Teacher Evaluation System</h1>
+        </div>
+
+        <p class="subtitle">
+          Teacher Evaluation System<br />
+          Bohol Island State University – Candijay Campus
+        </p>
+
+        <div class="title">Sign Up</div>
+        <div class="divider"></div>
+
+        {% if form.errors %}
+        <div class="error">Please check the form and try again.</div>
+        {% endif %}
+
+        <form method="post">
+          {% csrf_token %} {% if form.non_field_errors %}
+          <ul class="errorlist">
+            {% for error in form.non_field_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+
+          <div class="grid-2">
+            <p>
+              <label for="{{ form.first_name.id_for_label }}">First Name</label>
+              {{ form.first_name }} {{ form.first_name.errors }}
+            </p>
+            <p>
+              <label for="{{ form.last_name.id_for_label }}">Last Name</label>
+              {{ form.last_name }} {{ form.last_name.errors }}
+            </p>
+          </div>
+
+          <p>
+            <label for="{{ form.username.id_for_label }}">Username</label>
+            {{ form.username }} {{ form.username.errors }}
+          </p>
+
+          <p>
+            <label for="{{ form.email.id_for_label }}">Email</label>
+            {{ form.email }} {{ form.email.errors }}
+          </p>
+
+          <div class="grid-2">
+            <p>
+              <label for="{{ form.college.id_for_label }}">College</label>
+              {{ form.college }} {{ form.college.errors }}
+            </p>
+            <p>
+              <label for="{{ form.department.id_for_label }}">Department</label>
+              {{ form.department }} {{ form.department.errors }}
+            </p>
+          </div>
+
+          <div id="signup-course-wrap">
+            <p>
+              <label for="{{ form.course.id_for_label }}">Course</label>
+              {{ form.course }} {{ form.course.errors }}
+            </p>
+          </div>
+
+          <div class="grid-2">
+            <p>
+              <label for="{{ form.password1.id_for_label }}">Password</label>
+              {{ form.password1 }} {{ form.password1.errors }}
+            </p>
+            <p>
+              <label for="{{ form.password2.id_for_label }}"
+                >Confirm Password</label
+              >
+              {{ form.password2 }} {{ form.password2.errors }}
+            </p>
+          </div>
+
+          <div class="hint" id="signup-role-hint">
+            Role is automatically assigned based on your authorized BISU email.
+            For students, select your college, department, and course.
+          </div>
+
+          <button class="btn" type="submit">Create Account</button>
+        </form>
+
+        <div class="back">
+          Already have an account? <a href="/accounts/login/">Login</a>
+        </div>
+
+        <div class="back">
+          <a href="{% url 'home' %}">Back to Dashboard</a>
+        </div>
+
+        <div class="footer">
+          Integrated Feedback & Sentiment Analysis<br />
+          for Teacher Performance Evaluation
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const emailInput = document.getElementById("id_email");
+        const collegeSelect = document.getElementById("id_college");
+        const departmentSelect = document.getElementById("id_department");
+        const courseSelect = document.getElementById("id_course");
+        const courseWrap = document.getElementById("signup-course-wrap");
+        const roleHint = document.getElementById("signup-role-hint");
+        if (
+          !emailInput ||
+          !collegeSelect ||
+          !departmentSelect ||
+          !courseSelect ||
+          !courseWrap ||
+          !roleHint
+        ) {
+          return;
+        }
+
+        const defaultHint = roleHint.textContent.trim();
+        const roleLabels = {
+          student: "student",
+          teacher: "teacher",
+          admin: "admin",
+          supervisor: "supervisor",
+          superadmin: "superadmin",
+        };
+
+        const setAcademicFieldsByRole = (role) => {
+          const normalized = String(role || "").toLowerCase();
+          const showCourse = normalized === "student" || normalized === "teacher" || !normalized;
+
+          courseWrap.style.display = showCourse ? "" : "none";
+
+          courseSelect.disabled = !showCourse;
+
+          if (!showCourse) {
+            courseSelect.value = "";
+          }
+        };
+
+        let emailLookupToken = 0;
+        const applyRoleRules = async () => {
+          const email = (emailInput.value || "").trim();
+          if (!email) {
+            setAcademicFieldsByRole("");
+            roleHint.textContent = defaultHint;
+            return;
+          }
+
+          const token = ++emailLookupToken;
+          try {
+            const response = await fetch(
+              `{% url 'signup_email_role' %}?email=${encodeURIComponent(email)}`,
+            );
+            const data = await response.json();
+            if (token !== emailLookupToken) return;
+
+            const role = String(data.role || "").toLowerCase();
+            setAcademicFieldsByRole(role);
+
+            if (data.is_authorized && roleLabels[role]) {
+              if (role === "teacher") {
+                roleHint.textContent = "Authorized role detected: teacher. College, department, and course are required.";
+              } else if (["admin", "supervisor", "superadmin"].includes(role)) {
+                roleHint.textContent = `Authorized role detected: ${roleLabels[role]}. Course is not required.`;
+              } else {
+                roleHint.textContent = defaultHint;
+              }
+            } else {
+              roleHint.textContent = defaultHint;
+            }
+          } catch (error) {
+            if (token !== emailLookupToken) return;
+            setAcademicFieldsByRole("");
+            roleHint.textContent = defaultHint;
+          }
+        };
+
+        const setPlaceholder = (el, text) => {
+          el.innerHTML = "";
+          const option = document.createElement("option");
+          option.value = "";
+          option.textContent = text;
+          el.appendChild(option);
+        };
+
+        const fillOptions = (el, rows, selectedValue, placeholderText) => {
+          setPlaceholder(el, placeholderText);
+          rows.forEach((row) => {
+            const option = document.createElement("option");
+            option.value = row.id;
+            option.textContent = row.code
+              ? `${row.code} - ${row.name}`
+              : row.name;
+            if (String(selectedValue || "") === String(row.id)) {
+              option.selected = true;
+            }
+            el.appendChild(option);
+          });
+        };
+
+        const loadDepartments = async (collegeId, selectedDepartmentId) => {
+          if (!collegeId) {
+            setPlaceholder(departmentSelect, "Select Department");
+            setPlaceholder(courseSelect, "Select Course");
+            return;
+          }
+          const response = await fetch(
+            `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
+          );
+          const data = await response.json();
+          fillOptions(
+            departmentSelect,
+            data.results || [],
+            selectedDepartmentId,
+            "Select Department",
+          );
+          if (!selectedDepartmentId) {
+            setPlaceholder(courseSelect, "Select Course");
+          }
+        };
+
+        const loadCourses = async (departmentId, selectedCourseId) => {
+          if (!departmentId) {
+            setPlaceholder(courseSelect, "Select Course");
+            return;
+          }
+          const response = await fetch(
+            `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
+          );
+          const data = await response.json();
+          fillOptions(
+            courseSelect,
+            data.results || [],
+            selectedCourseId,
+            "Select Course",
+          );
+        };
+
+        const initialDepartmentId = departmentSelect.value;
+        const initialCourseId = courseSelect.value;
+
+        collegeSelect.addEventListener("change", function () {
+          loadDepartments(collegeSelect.value, "");
+        });
+
+        departmentSelect.addEventListener("change", function () {
+          loadCourses(departmentSelect.value, "");
+        });
+
+        if (collegeSelect.value) {
+          loadDepartments(collegeSelect.value, initialDepartmentId).then(() => {
+            if (initialDepartmentId) {
+              loadCourses(initialDepartmentId, initialCourseId);
+            }
+          });
+        }
+
+        emailInput.addEventListener("blur", applyRoleRules);
+        emailInput.addEventListener("change", applyRoleRules);
+        applyRoleRules();
+      })();
+    </script>
+  </body>
+</html>

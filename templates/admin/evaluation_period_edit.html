@@ -1,0 +1,82 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Edit Evaluation Period | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 760px">
+  <h2 style="margin: 0; color: var(--p)">Edit Evaluation Period</h2>
+  <div class="muted" style="margin-top: 6px">
+    Update period details for <b>{{ period_obj.display_label }}</b>.
+  </div>
+
+  <form method="post" style="margin-top: 12px">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Name</label>
+      {{ form.name }}
+      {% if form.name.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.name.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row">
+      <div style="flex: 1; min-width: 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>
+        {{ form.semester }}
+        {% if form.semester.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.semester.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Academic Year</label>
+        {{ form.academic_year }}
+        {% if form.academic_year.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.academic_year.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 10px">
+      <div style="flex: 1; min-width: 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Start Date</label>
+        {{ form.start_date }}
+        {% if form.start_date.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.start_date.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 220px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">End Date</label>
+        {{ form.end_date }}
+        {% if form.end_date.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.end_date.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Description</label>
+      {{ form.description }}
+      {% if form.description.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.description.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-top: 10px">
+      <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
+        {{ form.is_open }} Mark this period as open
+      </label>
+      {% if form.is_open.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.is_open.errors }}</div>
+      {% endif %}
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="muted" style="margin-top: 10px; color: #b91c1c">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="row" style="margin-top: 12px">
+      <button class="btn" type="submit">Update</button>
+      <a class="btn secondary" href="{% url 'evaluation_period_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

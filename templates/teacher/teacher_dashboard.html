@@ -1,0 +1,386 @@
+{% extends "teacher/base_teacher.html" %} {% block title %}Teacher Dashboard |
+BISU TES{% endblock %} {% block content %}
+<style>
+  .subject-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+  .subject-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+  }
+  .subject-head {
+    padding: 14px;
+    color: #fff;
+    background: linear-gradient(130deg, #81007b 0%, #650060 60%, #4a0048 100%);
+  }
+  .subject-code {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    opacity: 0.9;
+  }
+  .subject-name {
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .subject-body {
+    padding: 14px;
+  }
+  .subject-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .subject-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    padding: 8px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+  }
+  .stat-value {
+    margin-top: 4px;
+    font-size: 20px;
+    font-weight: 900;
+    color: #111827;
+    line-height: 1;
+  }
+  .code-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .code-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.26);
+    background: rgba(129, 0, 123, 0.08);
+    color: #5a0056;
+    font-weight: 900;
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .subject-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .charts-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .section-chart-card {
+    margin-top: 0;
+  }
+  .section-chart-wrap {
+    margin-top: 12px;
+    height: 260px;
+  }
+  .section-chart-wrap.compact {
+    height: 190px;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .section-chart-meta {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .section-chart-meta .code-chip {
+    border-color: var(--border);
+    background: #fff;
+    color: #1f2937;
+  }
+  .period-mini {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: rgba(129, 0, 123, 0.07);
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  @media (max-width: 1100px) {
+    .charts-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+<div class="card">
+  <div
+    class="row"
+    style="justify-content: space-between; align-items: flex-start"
+  >
+    <div>
+      <h2 class="section-title">Teacher Dashboard</h2>
+      <div class="muted section-subtitle">
+        Welcome, <b>{{ request.user.username }}</b>. Track your evaluation
+        status and view your assigned class codes.
+      </div>
+    </div>
+    <form method="get" class="period-mini" style="gap: 8px; margin: 0">
+      <span>Period:</span>
+      <select
+        name="period"
+        onchange="this.form.submit()"
+        style="
+          border: 0;
+          background: transparent;
+          color: #5a0056;
+          font-weight: 800;
+          outline: none;
+          min-width: 210px;
+        "
+      >
+        {% if period_options %}
+        {% for p in period_options %}
+        <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
+          {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
+        </option>
+        {% endfor %}
+        {% else %}
+        <option value="">No Period Selected</option>
+        {% endif %}
+      </select>
+    </form>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="label">My Offerings</div>
+      <div class="value">{{ total_offerings|default:"0" }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Students Joined (Code Entered)</div>
+      <div class="value">{{ total_joined_students|default:"0" }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Overall SET Rating</div>
+      {% if can_view_ratings %}
+      <div class="value">{{ overall_set_rating|floatformat:2 }}</div>
+      <div class="hint">From {{ set_responses }} student response(s)</div>
+      {% else %}
+      <div class="value">N/A</div>
+      <div class="hint">{{ rating_status_message }}</div>
+      {% endif %}
+    </div>
+    <div class="kpi">
+      <div class="label">Overall SEF Rating</div>
+      {% if can_view_ratings %}
+      <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
+      <div class="hint">From {{ sef_responses }} supervisor response(s)</div>
+      {% else %}
+      <div class="value">N/A</div>
+      <div class="hint">{{ rating_status_message }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="card section-chart-card">
+    <h3 class="section-title" style="font-size: 18px; margin: 0">
+      Evaluation Submissions by Class
+    </h3>
+    <div class="muted section-subtitle">
+      Each class is one bar (submitted evaluations) with a line for joined students.
+    </div>
+
+    {% if section_chart_rows %}
+    <div class="section-chart-meta">
+      <span class="code-chip">Total Joined: {{ total_joined_students|default:"0" }}</span>
+      <span class="code-chip">Total Submitted: {{ total_submitted_students|default:"0" }}</span>
+    </div>
+    <div class="section-chart-wrap {% if section_chart_rows|length <= 1 %}compact{% endif %}">
+      <canvas id="teacherSectionSubmissionChart"></canvas>
+    </div>
+    {% else %}
+    <div class="muted" style="margin-top: 10px">
+      No section data available yet for the current period.
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card section-chart-card">
+    <h3 class="section-title" style="font-size: 18px; margin: 0">
+      Average SET Rating by Class
+    </h3>
+    <div class="muted section-subtitle">
+      Average computed rating (percentage) from student evaluations per class.
+    </div>
+
+    {% if can_view_ratings and class_rating_chart_labels %}
+    <div class="section-chart-meta">
+      <span class="code-chip">Total SET Responses: {{ set_responses|default:"0" }}</span>
+      <span class="code-chip">Overall SET Rating: {{ overall_set_rating|floatformat:2 }}%</span>
+    </div>
+    <div class="section-chart-wrap {% if class_rating_chart_labels|length <= 1 %}compact{% endif %}">
+      <canvas id="teacherClassRatingChart"></canvas>
+    </div>
+    {% else %}
+    <div class="muted" style="margin-top: 10px">
+      {{ rating_status_message|default:"No rating data available yet for the current period." }}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{{ section_chart_labels|json_script:"teacher-section-chart-labels" }}
+{{ section_chart_submitted|json_script:"teacher-section-chart-submitted" }}
+{{ section_chart_joined|json_script:"teacher-section-chart-joined" }}
+{{ class_rating_chart_labels|json_script:"teacher-class-rating-labels" }}
+{{ class_rating_chart_values|json_script:"teacher-class-rating-values" }}
+{{ class_rating_chart_responses|json_script:"teacher-class-rating-responses" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  (function () {
+    const canvas = document.getElementById("teacherSectionSubmissionChart");
+    const labelsNode = document.getElementById("teacher-section-chart-labels");
+    const submittedNode = document.getElementById("teacher-section-chart-submitted");
+    const joinedNode = document.getElementById("teacher-section-chart-joined");
+
+    if (!canvas || !labelsNode || !submittedNode || !joinedNode || typeof Chart === "undefined") return;
+
+    const labels = JSON.parse(labelsNode.textContent || "[]");
+    const submitted = JSON.parse(submittedNode.textContent || "[]");
+    const joined = JSON.parse(joinedNode.textContent || "[]");
+    if (!labels.length) return;
+
+    const maxSubmissionValue = Math.max(1, ...submitted, ...joined);
+    const submissionYAxisMax = Math.max(5, maxSubmissionValue + 1);
+
+    new Chart(canvas.getContext("2d"), {
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            type: "bar",
+            label: "Submitted",
+            data: submitted,
+            backgroundColor: "rgba(129, 0, 123, 0.78)",
+            borderColor: "#81007b",
+            borderWidth: 1,
+            borderRadius: 6,
+            maxBarThickness: 72,
+          },
+          {
+            type: "line",
+            label: "Joined",
+            data: joined,
+            borderColor: "#f6c343",
+            backgroundColor: "rgba(246, 195, 67, 0.2)",
+            pointBackgroundColor: "#f6c343",
+            pointBorderColor: "#8a6b07",
+            pointRadius: 4,
+            tension: 0.25,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            max: submissionYAxisMax,
+            ticks: {
+              precision: 0,
+            },
+          },
+        },
+      },
+    });
+
+    const ratingCanvas = document.getElementById("teacherClassRatingChart");
+    const ratingLabelsNode = document.getElementById("teacher-class-rating-labels");
+    const ratingValuesNode = document.getElementById("teacher-class-rating-values");
+    const ratingResponsesNode = document.getElementById("teacher-class-rating-responses");
+
+    if (!ratingCanvas || !ratingLabelsNode || !ratingValuesNode || !ratingResponsesNode) return;
+
+    const ratingLabels = JSON.parse(ratingLabelsNode.textContent || "[]");
+    const ratingValues = JSON.parse(ratingValuesNode.textContent || "[]");
+    const ratingResponses = JSON.parse(ratingResponsesNode.textContent || "[]");
+    if (!ratingLabels.length) return;
+
+    new Chart(ratingCanvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: ratingLabels,
+        datasets: [
+          {
+            label: "Average SET Rating (%)",
+            data: ratingValues,
+            backgroundColor: "rgba(37, 99, 235, 0.78)",
+            borderColor: "#2563eb",
+            borderWidth: 1,
+            borderRadius: 6,
+            maxBarThickness: 72,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              callback: function (value) {
+                return value + "%";
+              },
+            },
+          },
+        },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                const idx = context.dataIndex;
+                const responses = ratingResponses[idx] || 0;
+                return context.parsed.y + "% | Responses: " + responses;
+              },
+            },
+          },
+        },
+      },
+    });
+  })();
+</script>
+{% endblock %}

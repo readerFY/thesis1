@@ -1,0 +1,491 @@
+import uuid
+import secrets
+import string
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+def make_code(length=6):
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+class EvaluationPeriod(models.Model):
+    SEMESTER_CHOICES = (
+        ("1st", "1st Semester"),
+        ("2nd", "2nd Semester"),
+        ("summer", "Summer"),
+    )
+
+    name = models.CharField(max_length=100, default="Midterm Evaluation")
+    semester_ref = models.ForeignKey(
+        "Semester",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="evaluation_periods",
+    )
+    semester = models.CharField(max_length=20, choices=SEMESTER_CHOICES, default="1st")
+    academic_year_ref = models.ForeignKey(
+        "AcademicYear",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="evaluation_periods",
+    )
+    academic_year = models.CharField(max_length=9, blank=True, default="")
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    is_open = models.BooleanField(default=False)
+    description = models.TextField(blank=True, default="")
+
+    @property
+    def display_label(self):
+        parts = []
+        if self.name:
+            parts.append(self.name)
+        semester_value = (self.semester or "").strip()
+        if semester_value:
+            semester_label = dict(self.SEMESTER_CHOICES).get(semester_value, semester_value)
+            if semester_label not in parts:
+                parts.append(semester_label)
+        academic_year_value = (self.academic_year or "").strip()
+        if academic_year_value:
+            parts.append(f"AY {academic_year_value}")
+        return " | ".join(parts)
+
+    def save(self, *args, **kwargs):
+        semester_value = (self.semester or "").strip()
+        if self.semester_ref_id:
+            semester_name = (self.semester_ref.semester_name or "").strip()
+            if semester_name:
+                self.semester = semester_name
+        elif semester_value:
+            semester_ref, _ = Semester.objects.get_or_create(semester_name=semester_value)
+            self.semester_ref = semester_ref
+
+        academic_year_value = (self.academic_year or "").strip()
+        if self.academic_year_ref_id:
+            ay_name = (self.academic_year_ref.ay_name or "").strip()
+            if ay_name:
+                self.academic_year = ay_name
+        elif academic_year_value:
+            academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=academic_year_value)
+            self.academic_year_ref = academic_year_ref
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        label = self.display_label or self.name
+        return f"{label} ({'OPEN' if self.is_open else 'CLOSED'})"
+
+
+class CourseOffering(models.Model):
+    SEMESTER_CHOICES = (
+        ("1st", "1st Semester"),
+        ("2nd", "2nd Semester"),
+    )
+
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="offerings")
+    course = models.ForeignKey(
+        "AcademicCourse",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="offerings",
+    )
+    course_code = models.CharField(max_length=30)
+    course_name = models.CharField(max_length=200)
+    year_level = models.CharField(max_length=30, blank=True, default="")
+    section = models.CharField(max_length=50, blank=True, default="")
+    semester_ref = models.ForeignKey(
+        "Semester",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="course_offerings",
+    )
+    semester = models.CharField(max_length=10, choices=SEMESTER_CHOICES, default="1st")
+
+    def save(self, *args, **kwargs):
+        semester_value = (self.semester or "").strip()
+        if self.semester_ref_id:
+            semester_name = (self.semester_ref.semester_name or "").strip()
+            if semester_name:
+                self.semester = semester_name
+        elif semester_value:
+            semester_ref, _ = Semester.objects.get_or_create(semester_name=semester_value)
+            self.semester_ref = semester_ref
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        class_label = " ".join(part for part in [self.year_level, self.section] if part).strip()
+        if class_label:
+            return f"{self.course_code} - {self.course_name} [{class_label}] ({self.get_semester_display()})"
+        return f"{self.course_code} - {self.course_name} ({self.get_semester_display()})"
+
+
+class EvaluationCode(models.Model):
+    offering = models.ForeignKey(CourseOffering, on_delete=models.CASCADE, related_name="codes")
+    period = models.ForeignKey(EvaluationPeriod, on_delete=models.CASCADE, related_name="codes")
+    code_value = models.CharField(max_length=20, unique=True, db_index=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="codes_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["offering", "period"],
+                name="unique_evaluation_code_per_offering_period",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.code_value:
+            self.code_value = f"BISU-{make_code()}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.code_value
+
+
+class Feedback(models.Model):
+    EVALUATOR_ROLE_CHOICES = (
+        ("student", "Student"),
+        ("supervisor", "Supervisor"),
+    )
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="feedbacks_given")
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="feedbacks_received")
+    offering = models.ForeignKey(
+        "CourseOffering",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="feedback_entries",
+    )
+    period = models.ForeignKey(
+        "EvaluationPeriod",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="feedback_entries",
+    )
+    text = models.TextField()
+    evaluator_role = models.CharField(max_length=20, choices=EVALUATOR_ROLE_CHOICES, default="student")
+    total_questionnaire_score = models.PositiveIntegerField(default=0)
+    computed_rating = models.FloatField(default=0.0)
+
+    predicted_label = models.CharField(max_length=10)  # positive/negative
+    confidence = models.FloatField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.student.username} -> {self.teacher.username} ({self.evaluator_role})"
+
+
+class EvaluationReportRelease(models.Model):
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="evaluation_report_releases",
+    )
+    period = models.ForeignKey(
+        "EvaluationPeriod",
+        on_delete=models.CASCADE,
+        related_name="evaluation_report_releases",
+    )
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="evaluation_reports_sent",
+    )
+    sent_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ("teacher", "period")
+        ordering = ("-sent_at", "-id")
+
+    def __str__(self):
+        teacher_name = getattr(self.teacher, "username", "teacher")
+        period_name = getattr(self.period, "display_label", None) or getattr(self.period, "name", "period")
+        return f"{teacher_name} | {period_name}"
+
+
+class AcademicYear(models.Model):
+    ay_id = models.AutoField(primary_key=True)
+    ay_name = models.CharField(max_length=9, unique=True)
+
+    class Meta:
+        ordering = ("ay_name",)
+
+    def __str__(self):
+        return self.ay_name
+
+
+class Semester(models.Model):
+    semester_id = models.AutoField(primary_key=True)
+    semester_name = models.CharField(max_length=20, unique=True)
+
+    class Meta:
+        ordering = ("semester_name",)
+
+    def __str__(self):
+        return self.semester_name
+
+
+class EvaluationReportApproval(models.Model):
+    STATUS_CHOICES = (
+        ("pending", "Pending"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+    )
+
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="evaluation_report_approvals",
+    )
+    period = models.ForeignKey(
+        "EvaluationPeriod",
+        on_delete=models.CASCADE,
+        related_name="evaluation_report_approvals",
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="evaluation_report_approvals_given",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    remarks = models.TextField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("teacher", "period")
+        ordering = ("-updated_at", "-id")
+
+    def __str__(self):
+        teacher_name = getattr(self.teacher, "username", "teacher")
+        period_name = getattr(self.period, "display_label", None) or getattr(self.period, "name", "period")
+        return f"{teacher_name} | {period_name} | {self.status}"
+
+
+class Invite(models.Model):
+    ROLE_CHOICES = (
+        ("teacher", "Teacher"),
+        ("admin", "Admin"),
+        ("superadmin", "Superadmin"),
+    )
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    email = models.EmailField(blank=True, null=True)
+    is_used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.role} invite - {self.token}"
+
+
+class AcademicCollege(models.Model):
+    name = models.CharField(max_length=150, unique=True)
+    code = models.CharField(max_length=30, blank=True, default="")
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self):
+        if self.code:
+            return f"{self.code} - {self.name}"
+        return self.name
+
+
+class AcademicDepartment(models.Model):
+    college = models.ForeignKey(
+        "AcademicCollege",
+        on_delete=models.CASCADE,
+        related_name="departments",
+    )
+    name = models.CharField(max_length=150)
+    code = models.CharField(max_length=30, blank=True, default="")
+
+    class Meta:
+        ordering = ("name",)
+        unique_together = ("college", "name")
+
+    def __str__(self):
+        if self.code:
+            return f"{self.code} - {self.name}"
+        return self.name
+
+
+class AcademicCourse(models.Model):
+    department = models.ForeignKey(
+        "AcademicDepartment",
+        on_delete=models.CASCADE,
+        related_name="courses",
+    )
+    name = models.CharField(max_length=150)
+    code = models.CharField(max_length=30, blank=True, default="")
+
+    class Meta:
+        ordering = ("name",)
+        unique_together = ("department", "name")
+
+    def __str__(self):
+        if self.code:
+            return f"{self.code} - {self.name}"
+        return self.name
+
+
+
+class UserProfile(models.Model):
+    ROLE_CHOICES = (
+        ("student", "Student"),
+        ("teacher", "Teacher"),
+        ("supervisor", "Supervisor"),
+        ("admin", "Admin"),
+        ("superadmin", "Superadmin"),
+    )
+    SUPERVISOR_TYPE_CHOICES = (
+        ("chairperson", "Chairperson"),
+        ("dean", "Dean"),
+    )
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="student")
+    supervisor_type = models.CharField(
+        max_length=20,
+        choices=SUPERVISOR_TYPE_CHOICES,
+        blank=True,
+        default="",
+    )
+    college = models.ForeignKey(
+        "AcademicCollege",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="user_profiles",
+    )
+    department = models.ForeignKey(
+        "AcademicDepartment",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="user_profiles",
+    )
+    course = models.ForeignKey(
+        "AcademicCourse",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="user_profiles",
+    )
+
+    def __str__(self):
+        return f"{self.user.username} - {self.role}"
+    
+
+class AllowedEmail(models.Model):
+    ROLE_CHOICES = (
+        ("student", "Student"),
+        ("teacher", "Teacher"),
+        ("admin", "Admin/Secretary"),
+        ("supervisor", "Supervisor/Dean/Chair"),
+        ("superadmin", "Superadmin"),
+    )
+
+    email = models.EmailField(unique=True)
+    allowed_type = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    is_registered = models.BooleanField(default=False)
+
+    imported_at = models.DateTimeField(auto_now_add=True)
+    imported_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="allowed_emails_imported"
+    )
+
+    def __str__(self):
+        return f"{self.email} ({self.allowed_type})"
+
+class StudentEnrollment(models.Model):
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    offering = models.ForeignKey("CourseOffering", on_delete=models.CASCADE)
+    period = models.ForeignKey("EvaluationPeriod", on_delete=models.CASCADE)
+    is_submitted = models.BooleanField(default=False)
+    enrolled_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("student", "offering", "period")
+
+    def __str__(self):
+        return f"{self.student.username} - {self.offering.course_code}"
+
+
+class QuestionnaireQuestion(models.Model):
+    EVALUATOR_TYPE_CHOICES = (
+        ("student", "Student (SET)"),
+        ("supervisor", "Supervisor (SEF)"),
+    )
+
+    evaluator_type = models.CharField(max_length=20, choices=EVALUATOR_TYPE_CHOICES, default="student")
+    section = models.CharField(max_length=120, blank=True, default="")
+    section_description = models.TextField(blank=True, default="")
+    text = models.CharField(max_length=500)
+    verification_guide = models.TextField(blank=True, default="")
+    order = models.PositiveIntegerField(default=1, db_index=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="questionnaire_questions_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("evaluator_type", "order", "id")
+
+    def __str__(self):
+        return f"{self.evaluator_type.upper()} Q{self.order}: {self.text[:60]}"
+
+
+class QuestionnaireResponse(models.Model):
+    RATING_CHOICES = (
+        (1, "1 - Strongly Disagree"),
+        (2, "2 - Disagree"),
+        (3, "3 - Neutral"),
+        (4, "4 - Agree"),
+        (5, "5 - Strongly Agree"),
+    )
+
+    feedback = models.ForeignKey(
+        "Feedback",
+        on_delete=models.CASCADE,
+        related_name="questionnaire_responses",
+    )
+    question = models.ForeignKey(
+        "QuestionnaireQuestion",
+        on_delete=models.PROTECT,
+        related_name="responses",
+    )
+    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("feedback", "question")
+
+    def __str__(self):
+        return f"{self.feedback_id} - {self.question_id}: {self.rating}"

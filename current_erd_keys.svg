@@ -1,0 +1,249 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1290" viewBox="0 0 2000 1290">
+<defs>
+<marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+<path d="M0,0 L10,4 L0,8 z" fill="#355070"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="2000" height="1290" fill="#f7f8fa"/>
+<text x="40" y="28" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#1f2937">Teacher Evaluation System - Current ERD (Keys and Connections)</text>
+<text x="40" y="52" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#374151">Legend: PK=Primary Key, FK=Foreign Key, O2O=One-to-One, UQ=Unique, UTQ=Unique Together, IDX=Indexed</text>
+<rect x="40" y="78" width="460" height="28" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+<text x="52" y="97" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#334155">Users + Access</text>
+<rect x="520" y="78" width="460" height="28" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+<text x="532" y="97" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#334155">Academic Structure</text>
+<rect x="980" y="78" width="460" height="28" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+<text x="992" y="97" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#334155">Evaluation Core</text>
+<rect x="1460" y="78" width="460" height="28" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+<text x="1472" y="97" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#334155">Questionnaire + Reporting</text>
+<path d="M 270.0,340.0 L 270.0,340.0 L 270.0,330.0 L 270.0,330.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="272.0" y="320.0" width="36" height="14" fill="#f7f8fa"/>
+<text x="274.0" y="331.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">user</text>
+<path d="M 270.0,620.0 L 270.0,620.0 L 270.0,330.0 L 270.0,330.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="272.0" y="460.0" width="85" height="14" fill="#f7f8fa"/>
+<text x="274.0" y="471.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">imported_by</text>
+<path d="M 750.0,280.0 L 750.0,280.0 L 750.0,170.0 L 750.0,170.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="752.0" y="210.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="754.0" y="221.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">college</text>
+<path d="M 750.0,540.0 L 750.0,540.0 L 750.0,450.0 L 750.0,450.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="752.0" y="480.0" width="78" height="14" fill="#f7f8fa"/>
+<text x="754.0" y="491.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">department</text>
+<path d="M 750.0,820.0 L 510.0,820.0 L 510.0,330.0 L 270.0,330.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="512.0" y="560.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="514.0" y="571.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">teacher</text>
+<path d="M 750.0,820.0 L 750.0,820.0 L 750.0,710.0 L 750.0,710.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="752.0" y="750.0" width="50" height="14" fill="#f7f8fa"/>
+<text x="754.0" y="761.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">course</text>
+<path d="M 1210.0,530.0 L 980.0,530.0 L 980.0,820.0 L 750.0,820.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="982.0" y="660.0" width="64" height="14" fill="#f7f8fa"/>
+<text x="984.0" y="671.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">offering</text>
+<path d="M 1210.0,320.0 L 1210.0,320.0 L 1210.0,270.0 L 1210.0,270.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="1212.0" y="280.0" width="50" height="14" fill="#f7f8fa"/>
+<text x="1214.0" y="291.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">period</text>
+<path d="M 980.0,425.0 L 740.0,425.0 L 740.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="742.0" y="290.0" width="78" height="14" fill="#f7f8fa"/>
+<text x="744.0" y="301.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">created_by</text>
+<path d="M 980.0,705.0 L 740.0,705.0 L 740.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="742.0" y="430.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="744.0" y="441.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">student</text>
+<path d="M 980.0,705.0 L 980.0,705.0 L 980.0,915.0 L 980.0,915.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="982.0" y="795.0" width="64" height="14" fill="#f7f8fa"/>
+<text x="984.0" y="806.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">offering</text>
+<path d="M 1210.0,600.0 L 1210.0,600.0 L 1210.0,270.0 L 1210.0,270.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="1212.0" y="420.0" width="50" height="14" fill="#f7f8fa"/>
+<text x="1214.0" y="431.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">period</text>
+<path d="M 980.0,1055.0 L 740.0,1055.0 L 740.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="742.0" y="605.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="744.0" y="616.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">student</text>
+<path d="M 980.0,1055.0 L 740.0,1055.0 L 740.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="742.0" y="605.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="744.0" y="616.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">teacher</text>
+<path d="M 980.0,1055.0 L 980.0,1055.0 L 980.0,915.0 L 980.0,915.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="982.0" y="970.0" width="64" height="14" fill="#f7f8fa"/>
+<text x="984.0" y="981.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">offering</text>
+<path d="M 1210.0,900.0 L 1210.0,900.0 L 1210.0,270.0 L 1210.0,270.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="1212.0" y="570.0" width="50" height="14" fill="#f7f8fa"/>
+<text x="1214.0" y="581.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">period</text>
+<path d="M 1460.0,345.0 L 980.0,345.0 L 980.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="982.0" y="250.0" width="78" height="14" fill="#f7f8fa"/>
+<text x="984.0" y="261.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">created_by</text>
+<path d="M 1460.0,655.0 L 1450.0,655.0 L 1450.0,1055.0 L 1440.0,1055.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="1452.0" y="840.0" width="64" height="14" fill="#f7f8fa"/>
+<text x="1454.0" y="851.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">feedback</text>
+<path d="M 1690.0,560.0 L 1690.0,560.0 L 1690.0,490.0 L 1690.0,490.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="1692.0" y="510.0" width="64" height="14" fill="#f7f8fa"/>
+<text x="1694.0" y="521.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">question</text>
+<path d="M 1460.0,1015.0 L 980.0,1015.0 L 980.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="982.0" y="585.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="984.0" y="596.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">teacher</text>
+<path d="M 1690.0,920.0 L 1450.0,920.0 L 1450.0,270.0 L 1210.0,270.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="1452.0" y="580.0" width="50" height="14" fill="#f7f8fa"/>
+<text x="1454.0" y="591.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">period</text>
+<path d="M 1460.0,1015.0 L 980.0,1015.0 L 980.0,185.0 L 500.0,185.0" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#arrow)" opacity="0.9"/>
+<rect x="982.0" y="585.0" width="57" height="14" fill="#f7f8fa"/>
+<text x="984.0" y="596.0" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#475569">sent_by</text>
+<rect x="40" y="40" width="460" height="290" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="40" y="40" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="40" y="68" width="460" height="10" fill="#355070"/>
+<text x="52" y="64" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">auth_user</text>
+<text x="52" y="96" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="52" y="116" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">username (UQ)</text>
+<text x="52" y="136" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">email</text>
+<text x="52" y="156" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">first_name</text>
+<text x="52" y="176" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">last_name</text>
+<text x="52" y="196" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">password</text>
+<text x="52" y="216" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_active</text>
+<text x="52" y="236" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_staff</text>
+<text x="52" y="256" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_superuser</text>
+<text x="52" y="276" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">last_login</text>
+<text x="52" y="296" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">date_joined</text>
+<rect x="40" y="340" width="460" height="190" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="40" y="340" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="40" y="368" width="460" height="10" fill="#355070"/>
+<text x="52" y="364" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_userprofile</text>
+<text x="52" y="396" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="52" y="416" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: user -&gt; auth_user.id (O2O,UQ)</text>
+<text x="52" y="436" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">role</text>
+<text x="52" y="456" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">college</text>
+<text x="52" y="476" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">department</text>
+<text x="52" y="496" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">course</text>
+<rect x="40" y="620" width="460" height="190" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="40" y="620" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="40" y="648" width="460" height="10" fill="#355070"/>
+<text x="52" y="644" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_allowedemail</text>
+<text x="52" y="676" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="52" y="696" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: imported_by -&gt; auth_user.id</text>
+<text x="52" y="716" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">email (UQ)</text>
+<text x="52" y="736" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">allowed_type</text>
+<text x="52" y="756" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_registered</text>
+<text x="52" y="776" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">imported_at</text>
+<rect x="40" y="860" width="460" height="190" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="40" y="860" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="40" y="888" width="460" height="10" fill="#355070"/>
+<text x="52" y="884" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_invite</text>
+<text x="52" y="916" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="52" y="936" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">token (UQ)</text>
+<text x="52" y="956" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">role</text>
+<text x="52" y="976" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">email</text>
+<text x="52" y="996" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_used</text>
+<text x="52" y="1016" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">created_at</text>
+<rect x="520" y="40" width="460" height="130" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="520" y="40" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="520" y="68" width="460" height="10" fill="#355070"/>
+<text x="532" y="64" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_academiccollege</text>
+<text x="532" y="96" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="532" y="116" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">name (UQ)</text>
+<text x="532" y="136" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">code</text>
+<rect x="520" y="280" width="460" height="170" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="520" y="280" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="520" y="308" width="460" height="10" fill="#355070"/>
+<text x="532" y="304" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_academicdepartment</text>
+<text x="532" y="336" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="532" y="356" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: college -&gt; core_academiccollege.id</text>
+<text x="532" y="376" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">name</text>
+<text x="532" y="396" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">code</text>
+<text x="532" y="416" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">UTQ: (college, name)</text>
+<rect x="520" y="540" width="460" height="170" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="520" y="540" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="520" y="568" width="460" height="10" fill="#355070"/>
+<text x="532" y="564" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_academiccourse</text>
+<text x="532" y="596" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="532" y="616" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: department -&gt; core_academicdepartment.id</text>
+<text x="532" y="636" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">name</text>
+<text x="532" y="656" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">code</text>
+<text x="532" y="676" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">UTQ: (department, name)</text>
+<rect x="520" y="820" width="460" height="190" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="520" y="820" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="520" y="848" width="460" height="10" fill="#355070"/>
+<text x="532" y="844" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_courseoffering</text>
+<text x="532" y="876" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="532" y="896" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: teacher -&gt; auth_user.id</text>
+<text x="532" y="916" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: course -&gt; core_academiccourse.id (nullable)</text>
+<text x="532" y="936" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">course_code</text>
+<text x="532" y="956" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">course_name</text>
+<text x="532" y="976" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">semester</text>
+<rect x="980" y="40" width="460" height="230" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="980" y="40" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="980" y="68" width="460" height="10" fill="#355070"/>
+<text x="992" y="64" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_evaluationperiod</text>
+<text x="992" y="96" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="992" y="116" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">name</text>
+<text x="992" y="136" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">semester</text>
+<text x="992" y="156" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">academic_year</text>
+<text x="992" y="176" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">start_date</text>
+<text x="992" y="196" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">end_date</text>
+<text x="992" y="216" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_open</text>
+<text x="992" y="236" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">description</text>
+<rect x="980" y="320" width="460" height="210" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="980" y="320" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="980" y="348" width="460" height="10" fill="#355070"/>
+<text x="992" y="344" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_evaluationcode</text>
+<text x="992" y="376" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="992" y="396" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: offering -&gt; core_courseoffering.id</text>
+<text x="992" y="416" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: period -&gt; core_evaluationperiod.id</text>
+<text x="992" y="436" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: created_by -&gt; auth_user.id</text>
+<text x="992" y="456" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">code_value (UQ)</text>
+<text x="992" y="476" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_active</text>
+<text x="992" y="496" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">created_at</text>
+<rect x="980" y="600" width="460" height="210" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="980" y="600" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="980" y="628" width="460" height="10" fill="#355070"/>
+<text x="992" y="624" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_studentenrollment</text>
+<text x="992" y="656" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="992" y="676" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: student -&gt; auth_user.id</text>
+<text x="992" y="696" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: offering -&gt; core_courseoffering.id</text>
+<text x="992" y="716" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: period -&gt; core_evaluationperiod.id</text>
+<text x="992" y="736" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_submitted</text>
+<text x="992" y="756" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">enrolled_at</text>
+<text x="992" y="776" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">UTQ: (student,offering,period)</text>
+<rect x="980" y="900" width="460" height="310" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="980" y="900" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="980" y="928" width="460" height="10" fill="#355070"/>
+<text x="992" y="924" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_feedback</text>
+<text x="992" y="956" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="992" y="976" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: student -&gt; auth_user.id</text>
+<text x="992" y="996" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: teacher -&gt; auth_user.id</text>
+<text x="992" y="1016" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: offering -&gt; core_courseoffering.id (nullable)</text>
+<text x="992" y="1036" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: period -&gt; core_evaluationperiod.id (nullable)</text>
+<text x="992" y="1056" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">text</text>
+<text x="992" y="1076" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">evaluator_role</text>
+<text x="992" y="1096" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">total_questionnaire_score</text>
+<text x="992" y="1116" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">computed_rating</text>
+<text x="992" y="1136" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">predicted_label</text>
+<text x="992" y="1156" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">confidence</text>
+<text x="992" y="1176" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">created_at</text>
+<rect x="1460" y="200" width="460" height="290" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="1460" y="200" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="1460" y="228" width="460" height="10" fill="#355070"/>
+<text x="1472" y="224" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_questionnairequestion</text>
+<text x="1472" y="256" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="1472" y="276" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: created_by -&gt; auth_user.id (nullable)</text>
+<text x="1472" y="296" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">evaluator_type</text>
+<text x="1472" y="316" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">section</text>
+<text x="1472" y="336" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">section_description</text>
+<text x="1472" y="356" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">text</text>
+<text x="1472" y="376" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">verification_guide</text>
+<text x="1472" y="396" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">order (IDX)</text>
+<text x="1472" y="416" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">is_active</text>
+<text x="1472" y="436" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">created_at</text>
+<text x="1472" y="456" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">updated_at</text>
+<rect x="1460" y="560" width="460" height="190" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="1460" y="560" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="1460" y="588" width="460" height="10" fill="#355070"/>
+<text x="1472" y="584" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_questionnaireresponse</text>
+<text x="1472" y="616" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="1472" y="636" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: feedback -&gt; core_feedback.id</text>
+<text x="1472" y="656" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: question -&gt; core_questionnairequestion.id</text>
+<text x="1472" y="676" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">rating</text>
+<text x="1472" y="696" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">created_at</text>
+<text x="1472" y="716" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">UTQ: (feedback,question)</text>
+<rect x="1460" y="920" width="460" height="190" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.2"/>
+<rect x="1460" y="920" width="460" height="38" rx="10" fill="#355070"/>
+<rect x="1460" y="948" width="460" height="10" fill="#355070"/>
+<text x="1472" y="944" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">core_evaluationreportrelease</text>
+<text x="1472" y="976" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#111827">PK: id</text>
+<text x="1472" y="996" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: teacher -&gt; auth_user.id</text>
+<text x="1472" y="1016" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: period -&gt; core_evaluationperiod.id</text>
+<text x="1472" y="1036" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#7c2d12">FK: sent_by -&gt; auth_user.id (nullable)</text>
+<text x="1472" y="1056" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">sent_at</text>
+<text x="1472" y="1076" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#374151">UTQ: (teacher,period)</text>
+</svg>

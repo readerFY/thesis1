@@ -1,0 +1,42 @@
+﻿{% extends "superadmin/base_superadmin.html" %}
+{% block title %}{{ form_title }} | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 620px">
+  <h2 style="margin: 0; color: var(--p)">{{ form_title }}</h2>
+  <div class="muted" style="margin-top: 6px">{{ form_subtitle }}</div>
+
+  <form method="post" style="margin-top: 12px">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Department</label>
+      {{ form.department }}
+      {% if form.department.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.department.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Course Name</label>
+      {{ form.name }}
+      {% if form.name.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.name.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Code (Optional)</label>
+      {{ form.code }}
+      {% if form.code.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.code.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row">
+      <button class="btn" type="submit">Save</button>
+      <a class="btn secondary" href="{% url 'academic_structure_list' %}?type=course">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+

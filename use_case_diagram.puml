@@ -1,0 +1,120 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor Guest
+actor Student
+actor Teacher
+actor Supervisor
+actor Admin
+actor Superadmin
+
+Superadmin --|> Admin
+
+rectangle "BISU Teacher Evaluation System" {
+  usecase "Login / Logout" as UC_Login
+  usecase "Sign Up with Authorized Email" as UC_Signup
+  usecase "Sign Up via Teacher Invite Token" as UC_InviteSignup
+  usecase "Manage Own Profile" as UC_Profile
+
+  usecase "View Student Dashboard" as UC_StudentDashboard
+  usecase "Enter Evaluation Code" as UC_EnterCode
+  usecase "Enroll Subject for Evaluation" as UC_EnrollSubject
+  usecase "Submit Student Evaluation (SET)" as UC_SubmitSET
+  usecase "Answer SET Questionnaire" as UC_AnswerSET
+  usecase "Add Evaluation Comment" as UC_AddComment
+  usecase "Run Sentiment Classification" as UC_Sentiment
+
+  usecase "View Teacher Dashboard" as UC_TeacherDashboard
+  usecase "Manage Evaluation Codes" as UC_ManageCodes
+  usecase "Generate Evaluation Code" as UC_GenerateCode
+  usecase "Disable Evaluation Code" as UC_DisableCode
+  usecase "View IFER / SET / SEF Reports" as UC_ViewTeacherReports
+  usecase "Export Teacher Reports (PDF / Excel)" as UC_ExportTeacherReports
+
+  usecase "View Supervisor Dashboard" as UC_SupervisorDashboard
+  usecase "Submit Supervisor Evaluation (SEF)" as UC_SubmitSEF
+  usecase "Answer SEF Questionnaire" as UC_AnswerSEF
+
+  usecase "View Admin Dashboard Analytics" as UC_AdminDashboard
+  usecase "Manage Allowed Emails" as UC_ManageAllowedEmails
+  usecase "Import Allowed Emails via CSV" as UC_ImportAllowedEmails
+  usecase "Manage Course Offerings" as UC_ManageOfferings
+  usecase "Manage Questionnaires" as UC_ManageQuestionnaires
+  usecase "Load CMO Default Questionnaires" as UC_LoadCMO
+  usecase "View Faculty Subject Reports" as UC_ViewFacultyReports
+  usecase "Export Subject Report (PDF / Excel)" as UC_ExportSubjectReports
+
+  usecase "Manage Academic Structure\n(College / Department / Course)" as UC_ManageAcademic
+  usecase "Manage Evaluation Periods\n(Create / Edit / Open / Close / Delete)" as UC_ManagePeriods
+}
+
+Guest --> UC_Login
+Guest --> UC_Signup
+Guest --> UC_InviteSignup
+
+Student --> UC_Login
+Student --> UC_Profile
+Student --> UC_StudentDashboard
+Student --> UC_EnterCode
+Student --> UC_SubmitSET
+
+Teacher --> UC_Login
+Teacher --> UC_Profile
+Teacher --> UC_TeacherDashboard
+Teacher --> UC_ManageCodes
+Teacher --> UC_ViewTeacherReports
+
+Supervisor --> UC_Login
+Supervisor --> UC_Profile
+Supervisor --> UC_SupervisorDashboard
+Supervisor --> UC_SubmitSEF
+
+Admin --> UC_Login
+Admin --> UC_Profile
+Admin --> UC_AdminDashboard
+Admin --> UC_ManageAllowedEmails
+Admin --> UC_ManageOfferings
+Admin --> UC_ManageQuestionnaires
+Admin --> UC_ViewFacultyReports
+
+Superadmin --> UC_ManageAcademic
+Superadmin --> UC_ManagePeriods
+
+UC_EnterCode .> UC_EnrollSubject : <<include>>
+
+UC_SubmitSET .> UC_AnswerSET : <<include>>
+UC_SubmitSET .> UC_AddComment : <<include>>
+UC_SubmitSET .> UC_Sentiment : <<include>>
+
+UC_SubmitSEF .> UC_AnswerSEF : <<include>>
+UC_SubmitSEF .> UC_AddComment : <<include>>
+UC_SubmitSEF .> UC_Sentiment : <<include>>
+
+UC_ManageCodes .> UC_GenerateCode : <<include>>
+UC_ManageCodes .> UC_DisableCode : <<include>>
+
+UC_ImportAllowedEmails .> UC_ManageAllowedEmails : <<extend>>
+UC_LoadCMO .> UC_ManageQuestionnaires : <<extend>>
+UC_ExportSubjectReports .> UC_ViewFacultyReports : <<extend>>
+UC_ExportTeacherReports .> UC_ViewTeacherReports : <<extend>>
+
+note right of UC_ManagePeriods
+Only one evaluation period
+can be open at a time.
+end note
+
+note right of UC_SubmitSET
+Requires:
+- open evaluation period
+- active evaluation code
+end note
+
+note right of UC_SubmitSEF
+Requires:
+- open evaluation period
+- assigned faculty scope
+end note
+
+@enduml

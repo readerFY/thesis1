@@ -1,0 +1,173 @@
+{% extends "supervisor/base_supervisor.html" %} {% block title %}Supervisor Evaluation | BISU TES{% endblock %} {% block content %}
+<style>
+  .rating-question {
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fcfcff;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .rating-question-text {
+    flex: 1;
+    min-width: 200px;
+  }
+  .rating-options {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .rating-choice {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 34px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .rating-choice input[type="radio"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border-radius: 50%;
+    border: 2px solid #c7d0dc;
+    background: #fff;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .rating-choice input[type="radio"]:checked {
+    border-color: var(--p);
+    background: radial-gradient(circle, var(--p) 0 52%, #fff 55% 100%);
+  }
+  .rating-choice:hover input[type="radio"] {
+    border-color: var(--p2);
+  }
+  .rating-legend {
+    margin-top: 8px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  @media (max-width: 760px) {
+    .rating-question {
+      padding: 10px;
+      gap: 10px;
+      flex-direction: column;
+    }
+    .rating-options {
+      width: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .rating-choice {
+      min-width: 38px;
+    }
+    .rating-choice input[type="radio"] {
+      width: 22px;
+      height: 22px;
+    }
+  }
+</style>
+<div class="card">
+  <div class="row" style="justify-content: space-between; align-items: flex-end">
+    <div>
+      <h2 style="margin: 0; color: var(--p)">Annex B - Supervisor's Evaluation of Faculty (SEF)</h2>
+      <div class="muted">Faculty: <b>{{ teacher.get_full_name|default:teacher.username }}</b></div>
+      <div class="muted">Period: <b>{{ period.display_label }}</b></div>
+    </div>
+    <span class="pill">SEF</span>
+  </div>
+
+  <form method="post" style="margin-top: 14px">
+    {% csrf_token %}
+
+    <div class="card" style="background: #fafafa; margin-bottom: 14px">
+      <div class="muted" style="font-weight: 900; margin-bottom: 8px">
+        Rating Scale
+      </div>
+      <div class="muted">
+        5 = Always manifested (91-100%), 4 = Often manifested (61-90%), 3 = Sometimes
+        manifested (31-60%), 2 = Seldom manifested (11-30%), 1 = Never/Rarely manifested (0-10%).
+      </div>
+      <div class="muted" style="margin-top: 8px">
+        Formula: Rating = (Total Score / {{ max_score }}) x 100
+      </div>
+    </div>
+
+    {% for group in grouped_questions %}
+    <div class="card" style="margin-top: 10px; background: #fff">
+      <div style="font-weight: 900; color: var(--p)">{{ group.section }}</div>
+      {% if group.section_description %}
+      <div class="muted" style="margin-top: 4px">{{ group.section_description }}</div>
+      {% endif %}
+      <div class="rating-legend">
+        <span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+      </div>
+
+      {% for q in group.items %}
+      <div class="rating-question">
+        <div class="rating-question-text">
+          <div><b>{{ q.order }}. {{ q.text }}</b></div>
+          {% if q.verification_guide %}
+          <div class="muted" style="margin-top: 6px; white-space: pre-line">
+            Suggested Means for Verification:
+            {{ q.verification_guide }}
+          </div>
+          {% endif %}
+        </div>
+        <div class="rating-options" role="radiogroup" aria-label="Question {{ q.order }} rating">
+          <label class="rating-choice" title="5 - Always manifested">
+            <input type="radio" name="q_{{ q.id }}" value="5" required />
+            <span>5</span>
+          </label>
+          <label class="rating-choice" title="4 - Often manifested">
+            <input type="radio" name="q_{{ q.id }}" value="4" />
+            <span>4</span>
+          </label>
+          <label class="rating-choice" title="3 - Sometimes manifested">
+            <input type="radio" name="q_{{ q.id }}" value="3" />
+            <span>3</span>
+          </label>
+          <label class="rating-choice" title="2 - Seldom manifested">
+            <input type="radio" name="q_{{ q.id }}" value="2" />
+            <span>2</span>
+          </label>
+          <label class="rating-choice" title="1 - Never/Rarely manifested">
+            <input type="radio" name="q_{{ q.id }}" value="1" />
+            <span>1</span>
+          </label>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+
+    <div style="margin-top: 14px">
+      <label class="muted" style="font-weight: 900">Other Comments and Suggestions (Optional)</label>
+      <textarea
+        name="text"
+        placeholder="Write your comments and suggestions..."
+        style="margin-top: 6px; min-height: 140px"
+      ></textarea>
+    </div>
+
+    <div class="row" style="margin-top: 12px">
+      <button class="btn" type="submit">Submit SEF</button>
+      <a class="btn secondary" href="{% url 'supervisor_dashboard' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

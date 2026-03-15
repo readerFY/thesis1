@@ -1,0 +1,173 @@
+{% extends "teacher/base_teacher.html" %} {% block title %}My Subjects | BISU TES{% endblock %} {% block content %}
+<style>
+  .subject-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+  .subject-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+  }
+  .subject-head {
+    padding: 14px;
+    color: #fff;
+    background: linear-gradient(130deg, #81007b 0%, #650060 60%, #4a0048 100%);
+  }
+  .subject-code {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    opacity: 0.9;
+  }
+  .subject-name {
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .subject-body {
+    padding: 14px;
+  }
+  .subject-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .subject-stats {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    padding: 8px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+  }
+  .stat-value {
+    margin-top: 4px;
+    font-size: 20px;
+    font-weight: 900;
+    color: #111827;
+    line-height: 1;
+  }
+  .code-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .code-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.26);
+    background: rgba(129, 0, 123, 0.08);
+    color: #5a0056;
+    font-weight: 900;
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .subject-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+</style>
+<div class="card">
+  <div class="row" style="justify-content: space-between; align-items: center">
+    <div>
+      <h2 class="section-title">My Subjects</h2>
+      {% if period %}
+      <div class="muted section-subtitle">Active Period: <b>{{ period.display_label }}</b></div>
+      {% else %}
+      <div class="muted section-subtitle"><b>No evaluation period is open.</b> Wait for the secretary to open one.</div>
+      {% endif %}
+    </div>
+    <a class="btn secondary" href="{% url 'teacher_dashboard' %}">Back to Dashboard</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="label">My Offerings</div>
+      <div class="value">{{ total_offerings|default:"0" }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Active Codes</div>
+      <div class="value">{{ total_codes|default:"0" }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Students Joined (Code Entered)</div>
+      <div class="value">{{ total_joined_students|default:"0" }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Students Submitted</div>
+      <div class="value">{{ total_submitted_students|default:"0" }}</div>
+    </div>
+  </div>
+
+  <div class="subject-grid">
+    {% for r in rows %}
+    <article class="subject-card">
+      <div class="subject-head">
+        <div class="subject-code">{{ r.offering.course_code }}</div>
+        <div class="subject-name">{{ r.offering.course_name }}</div>
+      </div>
+      <div class="subject-body">
+        <div class="subject-meta">
+          <span>Semester: <b>{{ r.offering.get_semester_display }}</b></span>
+        </div>
+
+        <div class="subject-stats">
+          <div class="stat-box">
+            <div class="stat-label">Joined</div>
+            <div class="stat-value">{{ r.joined_students }}</div>
+          </div>
+        </div>
+
+        {% if r.code %}
+        <div class="code-row">
+          <span class="code-chip mono">{{ r.code.code_value }}</span>
+          <a
+            class="btn secondary"
+            href="#"
+            onclick="navigator.clipboard.writeText('{{ r.code.code_value }}'); return false;"
+          >
+            Copy
+          </a>
+        </div>
+        {% else %}
+        <div class="muted" style="margin-bottom: 10px">No code yet. Ask admin/secretary to generate it.</div>
+        {% endif %}
+
+        <div class="muted">Codes are managed by admin/secretary.</div>
+      </div>
+    </article>
+    {% empty %}
+    <div class="muted">No subjects assigned yet.</div>
+    {% endfor %}
+  </div>
+
+  <p class="muted" style="margin-top: 10px">
+    Copy the assigned class code and share it with your students so they can evaluate the correct class.
+  </p>
+</div>
+{% endblock %}

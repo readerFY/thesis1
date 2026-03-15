@@ -1,0 +1,693 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Superadmin | BISU TES{% endblock %}</title>
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+      :root {
+        --p: #81007B;
+        --p2: #5a0056;
+        --bg: #f3f5ff;
+        --card: #fff;
+        --muted: #6b7280;
+        --border: #e5e7eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Poppins", Arial, sans-serif;
+        background:
+          radial-gradient(900px 420px at 0% -10%, rgba(129, 0, 123, 0.18), transparent 62%),
+          radial-gradient(840px 380px at 100% 100%, rgba(56, 130, 246, 0.14), transparent 60%),
+          var(--bg);
+        color: #111827;
+        overflow-x: hidden;
+      }
+      .topbar {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(
+          135deg,
+          #81007b 0%,
+          #690064 45%,
+          #4a0048 100%
+        );
+        color: #fff;
+        padding: 10px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 14px 30px rgba(48, 30, 98, 0.36);
+      }
+      .topbar:before {
+        content: "";
+        position: absolute;
+        width: 260px;
+        height: 260px;
+        right: -90px;
+        top: -120px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(246, 195, 67, 0.35) 0%, rgba(246, 195, 67, 0) 72%);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-size: 14px;
+        position: relative;
+        z-index: 1;
+      }
+      .logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        object-fit: contain;
+      }
+      .logout-btn {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.42);
+        color: #fff;
+        padding: 8px 14px;
+        border-radius: 999px;
+        font-weight: 800;
+        cursor: pointer;
+        position: relative;
+        z-index: 1;
+        transition: transform 0.16s ease, background 0.16s ease;
+      }
+      .logout-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+        transform: translateY(-1px);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 260px 1fr;
+        min-height: calc(100vh - 56px);
+        transition: grid-template-columns 0.22s ease;
+        overflow-x: hidden;
+      }
+      .layout.sidebar-collapsed {
+        grid-template-columns: 86px 1fr;
+      }
+      .sidebar {
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(242, 246, 255, 0.9));
+        border-right: 1px solid rgba(129, 0, 123, 0.16);
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        transition: padding 0.22s ease;
+        box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.55);
+        backdrop-filter: blur(3px);
+      }
+      .sidebar-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .sidebar-role {
+        font-size: 12px;
+        font-weight: 800;
+        color: #5a0056;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .side-title {
+        font-weight: 900;
+        color: #5a0056;
+        margin: 0;
+      }
+      .sidebar-description {
+        margin-top: 8px;
+        color: #4f5f7a;
+      }
+      .sidebar-toggle {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid rgba(129, 0, 123, 0.16);
+        background: linear-gradient(135deg, #ffffff, #edf2ff);
+        color: var(--p);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .sidebar-toggle:hover {
+        background: linear-gradient(135deg, #f9f7ff, #e3ecff);
+        transform: translateY(-1px);
+      }
+      .sidebar-toggle i,
+      .sidebar-toggle svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .nav {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .nav-footer {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(129, 0, 123, 0.16);
+      }
+      .nav-footer .nav {
+        margin-top: 0;
+      }
+      .nav a,
+      .nav .nav-logout-btn {
+        text-decoration: none;
+        padding: 10px 12px;
+        border-radius: 12px;
+        color: #111827;
+        border: 1px solid rgba(129, 0, 123, 0.16);
+        background: rgba(255, 255, 255, 0.62);
+        font-weight: 800;
+        font-size: 13px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.16s ease;
+      }
+      .nav a::before,
+      .nav .nav-logout-btn::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(129, 0, 123, 0.14), rgba(129, 0, 123, 0.05));
+        opacity: 0;
+        transition: opacity 0.16s ease;
+      }
+      .nav a:hover,
+      .nav .nav-logout-btn:hover {
+        background: rgba(255, 255, 255, 0.85);
+        border-color: rgba(129, 0, 123, 0.28);
+        transform: translateX(6px);
+        box-shadow: 0 10px 16px rgba(129, 0, 123, 0.16);
+      }
+      .nav a:hover::before,
+      .nav .nav-logout-btn:hover::before {
+        opacity: 1;
+      }
+      .nav a.active {
+        background: linear-gradient(135deg, #81007b, #5a0056);
+        color: #fff;
+        border-color: transparent;
+        box-shadow: 0 12px 20px rgba(90, 0, 86, 0.28);
+      }
+      .nav-logout-form {
+        margin: 0;
+      }
+      .nav .nav-logout-btn {
+        width: 100%;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .nav-main {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .nav-icon,
+      .nav-icon svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+      .nav-label {
+        white-space: nowrap;
+      }
+
+      .main {
+        padding: 18px;
+        min-width: 0;
+        overflow-x: hidden;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        display: inline-block;
+        text-decoration: none;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-size: 12px;
+        background: linear-gradient(135deg, var(--p), var(--p2));
+        color: #fff;
+        border: none;
+        cursor: pointer;
+      }
+      .btn.secondary {
+        background: #fff;
+        color: var(--p);
+        border: 1px solid rgba(129, 0, 123, 0.25);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 10px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        font-size: 14px;
+      }
+      th {
+        font-size: 12px;
+        text-transform: uppercase;
+        color: var(--muted);
+        letter-spacing: 0.06em;
+      }
+      input[type="text"],
+      input[type="email"],
+      input[type="number"],
+      input[type="password"],
+      input[type="file"],
+      select,
+      textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        outline: none;
+      }
+      .messages {
+        margin-bottom: 12px;
+      }
+      .msg {
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #fff;
+        font-size: 13px;
+      }
+
+      .layout.sidebar-collapsed .sidebar {
+        padding: 14px 10px;
+      }
+      .layout.sidebar-collapsed .side-title,
+      .layout.sidebar-collapsed .sidebar-role,
+      .layout.sidebar-collapsed .sidebar-description,
+      .layout.sidebar-collapsed .nav-label {
+        display: none;
+      }
+      .layout.sidebar-collapsed .sidebar-head {
+        justify-content: flex-end;
+      }
+      .layout.sidebar-collapsed .nav a,
+      .layout.sidebar-collapsed .nav .nav-logout-btn {
+        justify-content: center;
+        padding: 10px;
+      }
+      .layout.sidebar-collapsed .nav-main {
+        justify-content: center;
+      }
+
+      .confirm-modal {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(15, 23, 42, 0.48);
+        backdrop-filter: blur(2px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.18s ease, visibility 0.18s ease;
+        z-index: 1400;
+      }
+      .confirm-modal.show {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .confirm-modal-card {
+        width: min(420px, 100%);
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24);
+        padding: 20px;
+      }
+      .confirm-modal-card h3 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        color: #0f172a;
+      }
+      .confirm-modal-card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .confirm-modal-actions {
+        margin-top: 18px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .confirm-modal-actions button {
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-weight: 800;
+        font-size: 13px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.16s ease;
+      }
+      .confirm-cancel-btn {
+        background: #f8fafc;
+        border-color: var(--border);
+        color: #334155;
+      }
+      .confirm-cancel-btn:hover {
+        background: #eef2f7;
+      }
+      .confirm-logout-btn {
+        background: linear-gradient(135deg, var(--p), var(--p2));
+        color: #fff;
+      }
+      .confirm-logout-btn:hover {
+        filter: brightness(0.96);
+        transform: translateY(-1px);
+      }
+
+      @media (max-width: 980px) {
+        .layout {
+          grid-template-columns: 84px minmax(0, 1fr);
+        }
+        .layout.sidebar-collapsed {
+          grid-template-columns: 84px minmax(0, 1fr);
+        }
+        .layout:not(.sidebar-collapsed) {
+          grid-template-columns: 220px minmax(0, 1fr);
+        }
+        .sidebar {
+          padding: 12px 8px;
+          border-right: 1px solid rgba(129, 0, 123, 0.16);
+          border-bottom: none;
+        }
+        .sidebar-toggle {
+          display: inline-flex;
+        }
+        .main {
+          padding: 12px;
+        }
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #fff;
+        transition: all 0.2s ease;
+      }
+      .icon-btn i,
+      .icon-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+      .icon-btn.edit {
+        color: var(--p);
+      }
+      .icon-btn.edit:hover {
+        background: rgba(129, 0, 123, 0.08);
+        border-color: rgba(129, 0, 123, 0.4);
+      }
+      .icon-btn.delete {
+        color: #dc2626;
+      }
+      .icon-btn.delete:hover {
+        background: rgba(220, 38, 38, 0.08);
+        border-color: rgba(220, 38, 38, 0.4);
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        <img class="logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
+        BISU Teacher Evaluation System
+      </div>
+      <form method="post" action="{% url 'logout' %}" class="logout-form">
+        {% csrf_token %}
+        <button type="submit" class="logout-btn">Logout</button>
+      </form>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <span class="sidebar-role">Superadmin</span>
+          <button
+            type="button"
+            class="sidebar-toggle"
+            id="sidebarToggle"
+            aria-label="Toggle sidebar"
+            title="Toggle sidebar"
+          >
+            <i data-lucide="panel-left-close"></i>
+          </button>
+        </div>
+        <div class="muted sidebar-description">Manage setup and users.</div>
+
+        <nav class="nav">
+          <a
+            href="{% url 'superadmin_dashboard' %}"
+            class="{% if active == 'dashboard' %}active{% endif %}"
+            title="Dashboard"
+          >
+            <span class="nav-main">
+              <i data-lucide="layout-dashboard" class="nav-icon"></i>
+              <span class="nav-label">Dashboard</span>
+            </span>
+          </a>
+          <a
+            href="{% url 'evaluation_period_list' %}"
+            class="{% if active == 'period' %}active{% endif %}"
+            title="Evaluation Period"
+          >
+            <span class="nav-main">
+              <i data-lucide="calendar-days" class="nav-icon"></i>
+              <span class="nav-label">Evaluation Period</span>
+            </span>
+          </a>
+          <a
+            href="{% url 'academic_structure_list' %}"
+            class="{% if active == 'academic' %}active{% endif %}"
+            title="College/Department/Course"
+          >
+            <span class="nav-main">
+              <i data-lucide="graduation-cap" class="nav-icon"></i>
+              <span class="nav-label">College/Department/Course</span>
+            </span>
+          </a>
+          <a
+            href="{% url 'allowed_email_list' %}"
+            class="{% if active == 'allowed' %}active{% endif %}"
+            title="User Management"
+          >
+            <span class="nav-main">
+              <i data-lucide="users" class="nav-icon"></i>
+              <span class="nav-label">User Management</span>
+            </span>
+          </a>
+        </nav>
+
+        <div class="nav-footer">
+          <nav class="nav">
+            <a
+              href="{% url 'user_profile' %}"
+              class="{% if active == 'profile' %}active{% endif %}"
+              title="My Profile"
+            >
+              <span class="nav-main">
+                <i data-lucide="user" class="nav-icon"></i>
+                <span class="nav-label">My Profile</span>
+              </span>
+            </a>
+            <form method="post" action="{% url 'logout' %}" class="nav-logout-form logout-form">
+              {% csrf_token %}
+              <button type="submit" class="nav-logout-btn" title="Logout">
+                <span class="nav-main">
+                  <i data-lucide="log-out" class="nav-icon"></i>
+                  <span class="nav-label">Logout</span>
+                </span>
+              </button>
+            </form>
+          </nav>
+        </div>
+      </aside>
+
+      <main class="main">
+        {% if messages %}
+        <div class="messages">
+          {% for message in messages %}
+          <div class="msg">{{ message }}</div>
+          {% endfor %}
+        </div>
+        {% endif %} {% block content %}{% endblock %}
+      </main>
+    </div>
+
+    <div class="confirm-modal" id="logoutConfirmModal" aria-hidden="true">
+      <div class="confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle">
+        <h3 id="logoutConfirmTitle">Confirm Logout</h3>
+        <p>Are you sure you want to log out?</p>
+        <div class="confirm-modal-actions">
+          <button type="button" class="confirm-cancel-btn" id="logoutCancelBtn">Cancel</button>
+          <button type="button" class="confirm-logout-btn" id="logoutConfirmBtn">Log out</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const layout = document.querySelector(".layout");
+        const toggle = document.getElementById("sidebarToggle");
+        const storageKey = "bisu.admin.sidebar.collapsed";
+
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+        if (!layout || !toggle) return;
+
+        const applyState = (collapsed) => {
+          layout.classList.toggle("sidebar-collapsed", collapsed);
+          toggle.setAttribute("aria-pressed", collapsed ? "true" : "false");
+        };
+
+        const isMobile = window.matchMedia("(max-width: 980px)").matches;
+        const savedRaw = localStorage.getItem(storageKey);
+        if (isMobile) {
+          applyState(true);
+        } else {
+          const saved = savedRaw === null ? false : savedRaw === "1";
+          applyState(saved);
+        }
+
+        toggle.addEventListener("click", function () {
+          const collapsed = !layout.classList.contains("sidebar-collapsed");
+          applyState(collapsed);
+          localStorage.setItem(storageKey, collapsed ? "1" : "0");
+        });
+      })();
+    </script>
+    <script>
+      (function () {
+        const modal = document.getElementById("logoutConfirmModal");
+        const cancelBtn = document.getElementById("logoutCancelBtn");
+        const confirmBtn = document.getElementById("logoutConfirmBtn");
+        const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
+        if (!modal || !cancelBtn || !confirmBtn || !logoutForms.length) return;
+
+        let pendingForm = null;
+
+        const openModal = (form) => {
+          pendingForm = form;
+          modal.classList.add("show");
+          modal.setAttribute("aria-hidden", "false");
+          confirmBtn.focus();
+        };
+
+        const closeModal = () => {
+          modal.classList.remove("show");
+          modal.setAttribute("aria-hidden", "true");
+          pendingForm = null;
+        };
+
+        logoutForms.forEach((form) => {
+          form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            openModal(form);
+          });
+        });
+
+        cancelBtn.addEventListener("click", closeModal);
+        confirmBtn.addEventListener("click", function () {
+          if (!pendingForm) return;
+          const formToSubmit = pendingForm;
+          closeModal();
+          formToSubmit.submit();
+        });
+
+        modal.addEventListener("click", function (event) {
+          if (event.target === modal) {
+            closeModal();
+          }
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && modal.classList.contains("show")) {
+            closeModal();
+          }
+        });
+      })();
+    </script>
+    <script>
+      (function () {
+        if (!window.location.pathname.includes("/course-offerings/")) return;
+
+        const groups = Array.from(document.querySelectorAll(".offering-pill-group"));
+        groups.forEach((group) => {
+          const text = (group.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+          if (/^\d+\s+offerings?$/.test(text)) {
+            group.remove();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
+
+
+

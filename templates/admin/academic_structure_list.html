@@ -1,0 +1,400 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}College/Department/Course | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .edit-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+    z-index: 1300;
+  }
+
+  .edit-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .edit-modal-card {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
+  }
+
+  .edit-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .edit-modal-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 19px;
+  }
+
+  .edit-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .edit-modal-close:hover {
+    background: #f8fafc;
+  }
+
+  .edit-modal-hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .edit-field {
+    margin-bottom: 10px;
+  }
+
+  .edit-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+</style>
+
+<div class="card">
+  <div class="row" style="justify-content: space-between; align-items: flex-end">
+    <div>
+      <h2 style="margin: 0; color: var(--p)">College/Department/Course</h2>
+      <div class="muted">Manage hierarchical signup options: college, department, and course.</div>
+    </div>
+    {% if current_type == "college" %}
+    <a class="btn" href="{% url 'academic_college_add' %}">+ Add College</a>
+    {% elif current_type == "department" %}
+    <a class="btn" href="{% url 'academic_department_add' %}">+ Add Department</a>
+    {% else %}
+    <a class="btn" href="{% url 'academic_course_add' %}">+ Add Course</a>
+    {% endif %}
+  </div>
+
+  <div class="row" style="margin-top: 12px">
+    <a
+      class="btn {% if current_type != 'college' %}secondary{% endif %}"
+      href="{% url 'academic_structure_list' %}?type=college"
+    >
+      College
+    </a>
+    <a
+      class="btn {% if current_type != 'department' %}secondary{% endif %}"
+      href="{% url 'academic_structure_list' %}?type=department"
+    >
+      Department
+    </a>
+    <a
+      class="btn {% if current_type != 'course' %}secondary{% endif %}"
+      href="{% url 'academic_structure_list' %}?type=course"
+    >
+      Course
+    </a>
+  </div>
+
+  <form method="get" style="margin-top: 12px">
+    <input type="hidden" name="type" value="{{ current_type }}" />
+    <input name="q" value="{{ q }}" placeholder="Search current section..." />
+  </form>
+
+  <div style="margin-top: 12px">
+    <table>
+      <thead>
+        {% if current_type == "college" %}
+        <tr>
+          <th>Code</th>
+          <th>College</th>
+          <th>Departments</th>
+          <th>Courses</th>
+          <th>Actions</th>
+        </tr>
+        {% elif current_type == "department" %}
+        <tr>
+          <th>Code</th>
+          <th>Department</th>
+          <th>College</th>
+          <th>Courses</th>
+          <th>Actions</th>
+        </tr>
+        {% else %}
+        <tr>
+          <th>Code</th>
+          <th>Course</th>
+          <th>Department</th>
+          <th>College</th>
+          <th>Actions</th>
+        </tr>
+        {% endif %}
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% if current_type == "college" %}
+        <tr>
+          <td>{{ row.code|default:"-" }}</td>
+          <td><b>{{ row.name }}</b></td>
+          <td>{{ row.departments_count }}</td>
+          <td>{{ row.courses_count }}</td>
+          <td>
+            <div style="display: flex; gap: 6px">
+              <button
+                type="button"
+                class="icon-btn edit js-open-edit"
+                data-modal-target="edit-college-{{ row.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <a class="icon-btn delete" href="{% url 'academic_college_delete' row.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% elif current_type == "department" %}
+        <tr>
+          <td>{{ row.code|default:"-" }}</td>
+          <td><b>{{ row.name }}</b></td>
+          <td>{{ row.college.name }}</td>
+          <td>{{ row.courses_count }}</td>
+          <td>
+            <div style="display: flex; gap: 6px">
+              <button
+                type="button"
+                class="icon-btn edit js-open-edit"
+                data-modal-target="edit-department-{{ row.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <a class="icon-btn delete" href="{% url 'academic_department_delete' row.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td>{{ row.code|default:"-" }}</td>
+          <td><b>{{ row.name }}</b></td>
+          <td>{{ row.department.name }}</td>
+          <td>{{ row.department.college.name }}</td>
+          <td>
+            <div style="display: flex; gap: 6px">
+              <button
+                type="button"
+                class="icon-btn edit js-open-edit"
+                data-modal-target="edit-course-{{ row.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <a class="icon-btn delete" href="{% url 'academic_course_delete' row.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+        {% empty %}
+        <tr>
+          <td colspan="5" class="muted">No records found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_type == "college" %}
+{% for row in rows %}
+<div class="edit-modal" id="edit-college-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-college-title-{{ row.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="edit-college-title-{{ row.pk }}">Edit College</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Update college details for signup options.</p>
+
+    <form method="post" action="{% url 'academic_college_edit' row.pk %}">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label" for="college-name-{{ row.pk }}">College Name</label>
+        <input id="college-name-{{ row.pk }}" type="text" name="name" value="{{ row.name }}" required />
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="college-code-{{ row.pk }}">Code (Optional)</label>
+        <input id="college-code-{{ row.pk }}" type="text" name="code" value="{{ row.code }}" />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% elif current_type == "department" %}
+{% for row in rows %}
+<div class="edit-modal" id="edit-department-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-department-title-{{ row.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="edit-department-title-{{ row.pk }}">Edit Department</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Update department and linked college.</p>
+
+    <form method="post" action="{% url 'academic_department_edit' row.pk %}">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label" for="department-college-{{ row.pk }}">College</label>
+        <select id="department-college-{{ row.pk }}" name="college" required>
+          {% for college in colleges %}
+          <option value="{{ college.pk }}" {% if college.pk == row.college_id %}selected{% endif %}>
+            {{ college.name }}{% if college.code %} ({{ college.code }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="department-name-{{ row.pk }}">Department Name</label>
+        <input id="department-name-{{ row.pk }}" type="text" name="name" value="{{ row.name }}" required />
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="department-code-{{ row.pk }}">Code (Optional)</label>
+        <input id="department-code-{{ row.pk }}" type="text" name="code" value="{{ row.code }}" />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+{% for row in rows %}
+<div class="edit-modal" id="edit-course-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-course-title-{{ row.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="edit-course-title-{{ row.pk }}">Edit Course</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Update course and linked department.</p>
+
+    <form method="post" action="{% url 'academic_course_edit' row.pk %}">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label" for="course-department-{{ row.pk }}">Department</label>
+        <select id="course-department-{{ row.pk }}" name="department" required>
+          {% for department in departments %}
+          <option value="{{ department.pk }}" {% if department.pk == row.department_id %}selected{% endif %}>
+            {{ department.college.name }} - {{ department.name }}{% if department.code %} ({{ department.code }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="course-name-{{ row.pk }}">Course Name</label>
+        <input id="course-name-{{ row.pk }}" type="text" name="name" value="{{ row.name }}" required />
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="course-code-{{ row.pk }}">Code (Optional)</label>
+        <input id="course-code-{{ row.pk }}" type="text" name="code" value="{{ row.code }}" />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<script>
+  (function () {
+    const openButtons = Array.from(document.querySelectorAll(".js-open-edit"));
+    const modals = Array.from(document.querySelectorAll(".edit-modal"));
+    if (!openButtons.length || !modals.length) return;
+
+    const closeModal = (modal) => {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    openButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        const modalId = button.dataset.modalTarget;
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector("input, select, textarea, button");
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      });
+    });
+
+    modals.forEach((modal) => {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+
+      Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
+        button.addEventListener("click", function () {
+          closeModal(modal);
+        });
+      });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      modals.forEach((modal) => {
+        if (modal.classList.contains("show")) {
+          closeModal(modal);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

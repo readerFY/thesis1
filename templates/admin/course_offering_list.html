@@ -1,0 +1,569 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Course Offerings | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .offering-grid {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+
+  .offering-item {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #fff;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+  }
+
+  .offering-item-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .offering-code {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--p);
+  }
+
+  .offering-title {
+    margin: 4px 0 0;
+    font-size: 16px;
+    color: #1e293b;
+  }
+
+  .offering-course {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .offering-pill-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .offering-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+  }
+
+  .offering-meta-cell {
+    min-width: 0;
+  }
+
+  .offering-meta-label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+
+  .offering-meta-value {
+    display: block;
+    color: #0f172a;
+    font-weight: 600;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+
+  .offering-item-actions {
+    margin-top: auto;
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .offering-empty {
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    background: #fff;
+  }
+
+  .offering-filter {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(250, 244, 252, 0.85), rgba(255, 255, 255, 0.96));
+  }
+
+  .offering-filter-grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 1.8fr) repeat(2, minmax(150px, 1fr));
+    gap: 10px;
+    align-items: end;
+  }
+
+  .offering-search {
+    position: relative;
+  }
+
+  .offering-search input {
+    padding-left: 36px;
+  }
+
+  .offering-search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    width: 15px;
+    height: 15px;
+    color: var(--muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .offering-actions {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .edit-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+    z-index: 1300;
+  }
+
+  .edit-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .edit-modal-card {
+    width: min(780px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
+  }
+
+  .edit-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .edit-modal-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 19px;
+  }
+
+  .edit-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .edit-modal-close:hover {
+    background: #f8fafc;
+  }
+
+  .edit-modal-hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .edit-field {
+    margin-bottom: 10px;
+  }
+
+  .edit-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+
+  @media (max-width: 1200px) {
+    .offering-filter-grid {
+      grid-template-columns: repeat(2, minmax(180px, 1fr));
+    }
+
+    .offering-filter-grid > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 800px) {
+    .offering-filter-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="card">
+  <div class="row" style="justify-content: space-between; align-items: flex-end">
+    <div>
+      <h2 style="margin: 0; color: var(--p)">Course Offerings</h2>
+      <div class="muted">Assign courses and subject offerings to teachers.</div>
+      {% if not open_period %}
+      <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
+      {% endif %}
+    </div>
+    <button type="button" class="btn js-open-modal" data-modal-target="add-course-offering-modal">
+      + Add Course Offering
+    </button>
+  </div>
+
+  <form method="get" class="offering-filter">
+    <div class="offering-filter-grid">
+      <div>
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Search</label>
+        <div class="offering-search">
+          <i data-lucide="search" class="offering-search-icon"></i>
+          <input
+            name="q"
+            value="{{ q }}"
+            placeholder="Search subject, code, year, section, course, college, department, semester, or teacher..."
+          />
+        </div>
+      </div>
+      <div>
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Teacher</label>
+        <select name="teacher">
+          <option value="">All Teachers</option>
+          {% for teacher in teachers %}
+          <option value="{{ teacher.id }}" {% if teacher.id|stringformat:"s" == teacher_filter %}selected{% endif %}>
+            {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>
+        <select name="semester">
+          <option value="">All Semesters</option>
+          <option value="1st" {% if semester_filter == "1st" %}selected{% endif %}>1st Semester</option>
+          <option value="2nd" {% if semester_filter == "2nd" %}selected{% endif %}>2nd Semester</option>
+        </select>
+      </div>
+    </div>
+    <div class="offering-actions">
+      <button class="btn" type="submit">Apply Filters</button>
+      <a class="btn secondary" href="{% url 'course_offering_list' %}">Clear</a>
+    </div>
+  </form>
+
+  <div class="offering-grid">
+    {% for row in rows %}
+    <article class="offering-item">
+      <div class="offering-item-head">
+        <div>
+          <div class="offering-code">{{ row.course_code }}</div>
+          <h3 class="offering-title">{{ row.course_name }}</h3>
+          <div class="offering-course">
+            {% if row.course %}
+            {{ row.course.name }} | {{ row.course.department.college.name }} | {{ row.course.department.name }}
+            {% else %}
+            No Course Assigned
+            {% endif %}
+          </div>
+        </div>
+        <div class="offering-pill-group">
+          <span class="pill">Responses: {{ row.feedback_count }}</span>
+        </div>
+      </div>
+
+      <div class="offering-meta">
+        <div class="offering-meta-cell">
+          <span class="offering-meta-label">Semester</span>
+          <span class="offering-meta-value">{{ row.get_semester_display }}</span>
+        </div>
+        <div class="offering-meta-cell">
+          <span class="offering-meta-label">Year Level</span>
+          <span class="offering-meta-value">{{ row.year_level|default:"-" }}</span>
+        </div>
+        <div class="offering-meta-cell">
+          <span class="offering-meta-label">Section</span>
+          <span class="offering-meta-value">{{ row.section|default:"-" }}</span>
+        </div>
+        <div class="offering-meta-cell">
+          <span class="offering-meta-label">Assigned Teacher</span>
+          <span class="offering-meta-value">{{ row.teacher.get_full_name|default:row.teacher.username }}</span>
+        </div>
+      </div>
+
+      {% if open_period %}
+      <div class="offering-meta">
+        <div class="offering-meta-cell" style="grid-column: 1 / -1">
+          <span class="offering-meta-label">Code for Open Period ({{ open_period.display_label }})</span>
+          {% if row.current_period_code %}
+          <span class="offering-meta-value mono">{{ row.current_period_code.code_value }}</span>
+          {% else %}
+          <span class="offering-meta-value muted">No code generated yet.</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="offering-item-actions">
+        {% if open_period %}
+          {% if row.current_period_code %}
+          <span
+            class="btn secondary"
+            style="opacity: 0.55; pointer-events: none; cursor: not-allowed"
+            title="A code already exists for this class in the open period."
+          >
+            Generate Code
+          </span>
+          {% else %}
+          <a
+            class="btn secondary"
+            href="{% url 'course_offering_generate_code' row.pk %}?next={{ request.get_full_path|urlencode }}"
+          >
+            Generate Code
+          </a>
+          {% endif %}
+        {% endif %}
+        <a class="icon-btn edit" href="{% url 'course_offering_edit' row.pk %}" title="Edit">
+          <i data-lucide="pencil"></i>
+        </a>
+        <a class="icon-btn delete" href="{% url 'course_offering_delete' row.pk %}" title="Delete">
+          <i data-lucide="trash-2"></i>
+        </a>
+      </div>
+    </article>
+    {% empty %}
+    <div class="offering-empty muted">No course offerings found.</div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<div class="edit-modal" id="add-course-offering-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-course-offering-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="add-course-offering-title">Add Course Offering</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Assign a teacher, select course hierarchy (same Course list in User Management), and enter subject details.</p>
+
+    <form method="post" action="{% url 'course_offering_add' %}" class="js-course-offering-add-form">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label" for="id_teacher">{{ add_form.teacher.label }}</label>
+        {{ add_form.teacher }}
+      </div>
+
+      <div class="row">
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="id_college">College</label>
+          {{ add_form.college }}
+        </div>
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="id_department">Department</label>
+          {{ add_form.department }}
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label" for="id_course">Course</label>
+        {{ add_form.course }}
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="id_course_code">{{ add_form.course_code.label }}</label>
+          {{ add_form.course_code }}
+        </div>
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="id_course_name">{{ add_form.course_name.label }}</label>
+          {{ add_form.course_name }}
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 180px">
+          <label class="edit-label" for="id_year_level">{{ add_form.year_level.label }}</label>
+          {{ add_form.year_level }}
+        </div>
+        <div style="flex: 1; min-width: 180px">
+          <label class="edit-label" for="id_section">{{ add_form.section.label }}</label>
+          {{ add_form.section }}
+        </div>
+        <div style="flex: 1; min-width: 180px">
+          <label class="edit-label" for="id_semester">{{ add_form.semester.label }}</label>
+          {{ add_form.semester }}
+        </div>
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
+    const modal = document.getElementById("add-course-offering-modal");
+    if (!modal) return;
+
+    const closeModal = () => {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    const setPlaceholder = (el, text) => {
+      el.innerHTML = "";
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = text;
+      el.appendChild(option);
+    };
+
+    const fillOptions = (el, rows, selectedValue, placeholderText) => {
+      setPlaceholder(el, placeholderText);
+      rows.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id;
+        option.textContent = row.code ? `${row.code} - ${row.name}` : row.name;
+        if (String(selectedValue || "") === String(row.id)) {
+          option.selected = true;
+        }
+        el.appendChild(option);
+      });
+    };
+
+    openButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        if (button.dataset.modalTarget !== "add-course-offering-modal") return;
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+      });
+    });
+
+    Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
+      button.addEventListener("click", closeModal);
+    });
+
+    modal.addEventListener("click", function (event) {
+      if (event.target === modal) {
+        closeModal();
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && modal.classList.contains("show")) {
+        closeModal();
+      }
+    });
+
+    const addForm = modal.querySelector(".js-course-offering-add-form");
+    if (!addForm) return;
+    const collegeSelect = addForm.querySelector("#id_college");
+    const departmentSelect = addForm.querySelector("#id_department");
+    const courseSelect = addForm.querySelector("#id_course");
+    if (!collegeSelect || !departmentSelect || !courseSelect) return;
+
+    const loadDepartments = async (collegeId, selectedDepartmentId) => {
+      if (!collegeId) {
+        setPlaceholder(departmentSelect, "Select Department");
+        setPlaceholder(courseSelect, "Select Course");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
+        );
+        const data = await response.json();
+        fillOptions(departmentSelect, data.results || [], selectedDepartmentId, "Select Department");
+        if (!selectedDepartmentId) {
+          setPlaceholder(courseSelect, "Select Course");
+        }
+      } catch (error) {
+        setPlaceholder(departmentSelect, "Select Department");
+        setPlaceholder(courseSelect, "Select Course");
+      }
+    };
+
+    const loadCourses = async (departmentId, selectedCourseId) => {
+      if (!departmentId) {
+        setPlaceholder(courseSelect, "Select Course");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
+        );
+        const data = await response.json();
+        fillOptions(courseSelect, data.results || [], selectedCourseId, "Select Course");
+      } catch (error) {
+        setPlaceholder(courseSelect, "Select Course");
+      }
+    };
+
+    collegeSelect.addEventListener("change", function () {
+      loadDepartments(collegeSelect.value, "");
+    });
+
+    departmentSelect.addEventListener("change", function () {
+      loadCourses(departmentSelect.value, "");
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("open_add") === "1") {
+      modal.classList.add("show");
+      modal.setAttribute("aria-hidden", "false");
+    }
+  })();
+</script>
+{% endblock %}
