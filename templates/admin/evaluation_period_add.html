@@ -10,14 +10,6 @@
   <form method="post" style="margin-top: 12px">
     {% csrf_token %}
 
-    <div style="margin-bottom: 10px">
-      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Name</label>
-      {{ form.name }}
-      {% if form.name.errors %}
-      <div class="muted" style="color: #b91c1c">{{ form.name.errors }}</div>
-      {% endif %}
-    </div>
-
     <div class="row">
       <div style="flex: 1; min-width: 220px">
         <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>

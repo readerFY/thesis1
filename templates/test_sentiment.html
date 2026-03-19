@@ -18,6 +18,23 @@
         padding: 10px 16px;
         margin-top: 10px;
         cursor: pointer;
+        border: 1px solid #d0d7e2;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #81007b, #5a0056);
+        color: #fff;
+        font-weight: 700;
+        transition:
+          transform 0.16s ease,
+          filter 0.16s ease,
+          box-shadow 0.16s ease;
+      }
+      button:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.04);
+        box-shadow: 0 10px 20px rgba(90, 0, 86, 0.2);
+      }
+      button:active {
+        transform: translateY(0);
       }
       .box {
         margin-top: 20px;

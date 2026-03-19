@@ -2,29 +2,27 @@
 {% block title %}Course Offerings | BISU TES{% endblock %}
 {% block content %}
 <style>
-  .offering-grid {
+  .offering-list {
     margin-top: 12px;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 12px;
-  }
-
-  .offering-item {
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: #fff;
-    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    gap: 8px;
   }
 
-  .offering-item-head {
+  .offering-row {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px 12px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    align-items: flex-start;
+    gap: 10px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+
+  .offering-row-main {
+    min-width: 0;
   }
 
   .offering-code {
@@ -33,61 +31,29 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--p);
+    line-height: 1.2;
   }
 
   .offering-title {
-    margin: 4px 0 0;
+    margin: 3px 0 0;
     font-size: 16px;
-    color: #1e293b;
-  }
-
-  .offering-course {
-    margin-top: 4px;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .offering-pill-group {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .offering-meta {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 10px;
-  }
-
-  .offering-meta-cell {
-    min-width: 0;
-  }
-
-  .offering-meta-label {
-    display: block;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    font-weight: 800;
-    margin-bottom: 3px;
-  }
-
-  .offering-meta-value {
-    display: block;
     color: #0f172a;
-    font-weight: 600;
-    line-height: 1.3;
+    font-weight: 700;
+    line-height: 1.25;
     word-break: break-word;
   }
 
-  .offering-item-actions {
-    margin-top: auto;
+  .offering-row-actions {
+    margin-left: auto;
     display: flex;
+    align-items: center;
     justify-content: flex-end;
     gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .offering-row-actions .btn {
+    white-space: nowrap;
   }
 
   .offering-empty {
@@ -107,7 +73,7 @@
 
   .offering-filter-grid {
     display: grid;
-    grid-template-columns: minmax(240px, 1.8fr) repeat(2, minmax(150px, 1fr));
+    grid-template-columns: minmax(240px, 1.6fr) repeat(3, minmax(150px, 1fr));
     gap: 10px;
     align-items: end;
   }
@@ -228,6 +194,104 @@
     margin-top: 14px;
   }
 
+  .offering-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+
+  .offering-detail-cell {
+    min-width: 0;
+  }
+
+  .offering-detail-cell.full {
+    grid-column: 1 / -1;
+  }
+
+  .offering-detail-label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .offering-detail-value {
+    display: block;
+    color: #0f172a;
+    font-weight: 600;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+
+  .teacher-search-input {
+    margin-bottom: 8px;
+  }
+
+  .teacher-search-source {
+    display: none !important;
+  }
+
+  .teacher-search-results {
+    display: none;
+    margin-top: -2px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    max-height: 210px;
+    overflow: auto;
+    padding: 4px;
+  }
+
+  .teacher-search-results.show {
+    display: block;
+  }
+
+  .teacher-search-option {
+    width: 100%;
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    color: #0f172a;
+  }
+
+  .teacher-search-option:hover {
+    background: rgba(129, 0, 123, 0.08);
+  }
+
+  .course-offering-inline-form .js-inline-control {
+    display: none;
+    width: 100%;
+  }
+
+  .course-offering-inline-form.is-editing .js-inline-value {
+    display: none;
+  }
+
+  .course-offering-inline-form.is-editing .js-inline-control {
+    display: block;
+  }
+
+  .course-offering-inline-form .js-detail-actions-edit {
+    display: none;
+  }
+
+  .course-offering-inline-form.is-editing .js-detail-actions-view {
+    display: none;
+  }
+
+  .course-offering-inline-form.is-editing .js-detail-actions-edit {
+    display: flex;
+  }
+
   @media (max-width: 1200px) {
     .offering-filter-grid {
       grid-template-columns: repeat(2, minmax(180px, 1fr));
@@ -238,8 +302,25 @@
     }
   }
 
+  @media (max-width: 900px) {
+    .offering-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .offering-row-actions {
+      width: 100%;
+      justify-content: flex-start;
+      margin-left: 0;
+    }
+  }
+
   @media (max-width: 800px) {
     .offering-filter-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .offering-detail-grid {
       grid-template-columns: 1fr;
     }
   }
@@ -268,7 +349,7 @@
           <input
             name="q"
             value="{{ q }}"
-            placeholder="Search subject, code, year, section, course, college, department, semester, or teacher..."
+            placeholder="Search subject, code, year, section, course, college, department, academic year, semester, or teacher..."
           />
         </div>
       </div>
@@ -280,6 +361,15 @@
           <option value="{{ teacher.id }}" {% if teacher.id|stringformat:"s" == teacher_filter %}selected{% endif %}>
             {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
           </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Academic Year</label>
+        <select name="academic_year">
+          <option value="">All Academic Years</option>
+          {% for ay in academic_year_options %}
+          <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
           {% endfor %}
         </select>
       </div>
@@ -298,59 +388,47 @@
     </div>
   </form>
 
-  <div class="offering-grid">
+  <div class="offering-list">
     {% for row in rows %}
-    <article class="offering-item">
-      <div class="offering-item-head">
-        <div>
-          <div class="offering-code">{{ row.course_code }}</div>
-          <h3 class="offering-title">{{ row.course_name }}</h3>
-          <div class="offering-course">
-            {% if row.course %}
-            {{ row.course.name }} | {{ row.course.department.college.name }} | {{ row.course.department.name }}
-            {% else %}
-            No Course Assigned
-            {% endif %}
-          </div>
-        </div>
-        <div class="offering-pill-group">
-          <span class="pill">Responses: {{ row.feedback_count }}</span>
-        </div>
+    <article class="offering-row">
+      <div class="offering-row-main">
+        <div class="offering-code">{{ row.course_code }}</div>
+        <h3 class="offering-title">{{ row.course_name }}</h3>
       </div>
 
-      <div class="offering-meta">
-        <div class="offering-meta-cell">
-          <span class="offering-meta-label">Semester</span>
-          <span class="offering-meta-value">{{ row.get_semester_display }}</span>
-        </div>
-        <div class="offering-meta-cell">
-          <span class="offering-meta-label">Year Level</span>
-          <span class="offering-meta-value">{{ row.year_level|default:"-" }}</span>
-        </div>
-        <div class="offering-meta-cell">
-          <span class="offering-meta-label">Section</span>
-          <span class="offering-meta-value">{{ row.section|default:"-" }}</span>
-        </div>
-        <div class="offering-meta-cell">
-          <span class="offering-meta-label">Assigned Teacher</span>
-          <span class="offering-meta-value">{{ row.teacher.get_full_name|default:row.teacher.username }}</span>
-        </div>
-      </div>
+      <div class="offering-row-actions">
+        <button
+          type="button"
+          class="icon-btn js-open-details"
+          title="View Details"
+          aria-label="View Details"
+          data-modal-target="course-offering-detail-modal"
+          data-offering-id="{{ row.pk }}"
+          data-edit-url="{% url 'course_offering_edit' row.pk %}"
+          data-teacher-id="{{ row.teacher_id }}"
+          data-college-id="{{ row.course.department.college_id|default_if_none:'' }}"
+          data-department-id="{{ row.course.department_id|default_if_none:'' }}"
+          data-course-id="{{ row.course_id|default_if_none:'' }}"
+          data-course-code="{{ row.course_code|default_if_none:''|escape }}"
+          data-course-name="{{ row.course_name|default_if_none:''|escape }}"
+          data-course="{{ row.course.name|default:'No Course Assigned'|escape }}"
+          data-college="{{ row.course.department.college.name|default:'-'|escape }}"
+          data-department="{{ row.course.department.name|default:'-'|escape }}"
+          data-academic-year="{% if row.academic_year %}AY {{ row.academic_year|escape }}{% else %}-{% endif %}"
+          data-academic-year-value="{{ row.academic_year|default_if_none:''|escape }}"
+          data-semester="{{ row.get_semester_display|default:'-'|escape }}"
+          data-semester-value="{{ row.semester|default_if_none:''|escape }}"
+          data-year-level="{{ row.year_level|default:'-'|escape }}"
+          data-section="{{ row.section|default:'-'|escape }}"
+          data-teacher="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
+          data-responses="{{ row.feedback_count }}"
+          data-period-label="{% if open_period %}{{ open_period.display_label|escape }}{% endif %}"
+          data-period-code="{% if row.current_period_code %}{{ row.current_period_code.code_value|escape }}{% else %}No code generated yet.{% endif %}"
+          data-has-open-period="{% if open_period %}1{% else %}0{% endif %}"
+        >
+          <i data-lucide="eye"></i>
+        </button>
 
-      {% if open_period %}
-      <div class="offering-meta">
-        <div class="offering-meta-cell" style="grid-column: 1 / -1">
-          <span class="offering-meta-label">Code for Open Period ({{ open_period.display_label }})</span>
-          {% if row.current_period_code %}
-          <span class="offering-meta-value mono">{{ row.current_period_code.code_value }}</span>
-          {% else %}
-          <span class="offering-meta-value muted">No code generated yet.</span>
-          {% endif %}
-        </div>
-      </div>
-      {% endif %}
-
-      <div class="offering-item-actions">
         {% if open_period %}
           {% if row.current_period_code %}
           <span
@@ -369,9 +447,7 @@
           </a>
           {% endif %}
         {% endif %}
-        <a class="icon-btn edit" href="{% url 'course_offering_edit' row.pk %}" title="Edit">
-          <i data-lucide="pencil"></i>
-        </a>
+
         <a class="icon-btn delete" href="{% url 'course_offering_delete' row.pk %}" title="Delete">
           <i data-lucide="trash-2"></i>
         </a>
@@ -382,6 +458,136 @@
     {% endfor %}
   </div>
 
+</div>
+
+<div class="edit-modal" id="course-offering-detail-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="course-offering-detail-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="course-offering-detail-title">Course Offering Details</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Complete details for the selected course offering. Click Edit to modify directly in this view.</p>
+
+    <form method="post" class="course-offering-inline-form js-course-offering-inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="_from_modal" value="1" />
+
+      <div class="offering-detail-grid">
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Course Code</span>
+          <span class="offering-detail-value js-inline-value" id="detail-course-code">-</span>
+          <input class="js-inline-control" id="detail-edit-course-code" type="text" name="course_code" required />
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Course Name</span>
+          <span class="offering-detail-value js-inline-value" id="detail-course-name">-</span>
+          <input class="js-inline-control" id="detail-edit-course-name" type="text" name="course_name" required />
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Course</span>
+          <span class="offering-detail-value js-inline-value" id="detail-course">-</span>
+          <select class="js-inline-control" id="detail-edit-course" name="course" required>
+            <option value="">Select Course</option>
+          </select>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Assigned Teacher</span>
+          <span class="offering-detail-value js-inline-value" id="detail-teacher">-</span>
+          <input
+            class="js-inline-control teacher-search-input"
+            id="detail-edit-teacher-search"
+            type="text"
+            placeholder="Search teacher..."
+            autocomplete="off"
+          />
+          <div class="teacher-search-results" id="detail-edit-teacher-results"></div>
+          <select class="teacher-search-source" id="detail-edit-teacher" name="teacher" required>
+            <option value="">Select Teacher</option>
+            {% for teacher in teachers %}
+            <option value="{{ teacher.id }}">
+              {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">College</span>
+          <span class="offering-detail-value js-inline-value" id="detail-college">-</span>
+          <select class="js-inline-control" id="detail-edit-college" name="college">
+            <option value="">Select College</option>
+            {% for college in colleges %}
+            <option value="{{ college.id }}">{{ college.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Department</span>
+          <span class="offering-detail-value js-inline-value" id="detail-department">-</span>
+          <select class="js-inline-control" id="detail-edit-department" name="department">
+            <option value="">Select Department</option>
+          </select>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Academic Year</span>
+          <span class="offering-detail-value js-inline-value" id="detail-academic-year">-</span>
+          <input
+            class="js-inline-control"
+            id="detail-edit-academic-year"
+            type="text"
+            name="academic_year"
+            placeholder="e.g. 2025-2026"
+            required
+          />
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Semester</span>
+          <span class="offering-detail-value js-inline-value" id="detail-semester">-</span>
+          <select class="js-inline-control" id="detail-edit-semester" name="semester" required>
+            <option value="">Select Semester</option>
+            <option value="1st">1st Semester</option>
+            <option value="2nd">2nd Semester</option>
+          </select>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Responses</span>
+          <span class="offering-detail-value" id="detail-responses">0</span>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Year Level</span>
+          <span class="offering-detail-value js-inline-value" id="detail-year-level">-</span>
+          <select class="js-inline-control" id="detail-edit-year-level" name="year_level" required>
+            <option value="">Select Year Level</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+        <div class="offering-detail-cell">
+          <span class="offering-detail-label">Section</span>
+          <span class="offering-detail-value js-inline-value" id="detail-section">-</span>
+          <select class="js-inline-control" id="detail-edit-section" name="section" required>
+            <option value="">Select Section</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+          </select>
+        </div>
+        <div class="offering-detail-cell full" id="detail-period-row">
+          <span class="offering-detail-label" id="detail-period-label">Code for Open Period</span>
+          <span class="offering-detail-value mono" id="detail-period-code">-</span>
+        </div>
+      </div>
+
+      <div class="edit-actions js-detail-actions-view">
+        <button type="button" class="btn secondary js-open-inline-edit">Edit</button>
+        <button type="button" class="btn secondary js-modal-close">Close</button>
+      </div>
+      <div class="edit-actions js-detail-actions-edit">
+        <button type="button" class="btn secondary js-cancel-inline-edit">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <div class="edit-modal" id="add-course-offering-modal" aria-hidden="true">
@@ -395,8 +601,18 @@
     <form method="post" action="{% url 'course_offering_add' %}" class="js-course-offering-add-form">
       {% csrf_token %}
       <div class="edit-field">
-        <label class="edit-label" for="id_teacher">{{ add_form.teacher.label }}</label>
-        {{ add_form.teacher }}
+        <label class="edit-label" for="id_teacher_search">{{ add_form.teacher.label }}</label>
+        <input
+          id="id_teacher_search"
+          class="teacher-search-input"
+          type="text"
+          placeholder="Search teacher..."
+          autocomplete="off"
+        />
+        <div class="teacher-search-results" id="id_teacher_results"></div>
+        <div class="teacher-search-source">
+          {{ add_form.teacher }}
+        </div>
       </div>
 
       <div class="row">
@@ -436,6 +652,10 @@
           {{ add_form.section }}
         </div>
         <div style="flex: 1; min-width: 180px">
+          <label class="edit-label" for="id_academic_year">{{ add_form.academic_year.label }}</label>
+          {{ add_form.academic_year }}
+        </div>
+        <div style="flex: 1; min-width: 180px">
           <label class="edit-label" for="id_semester">{{ add_form.semester.label }}</label>
           {{ add_form.semester }}
         </div>
@@ -451,16 +671,134 @@
 
 <script>
   (function () {
-    const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
-    const modal = document.getElementById("add-course-offering-modal");
-    if (!modal) return;
+    const addModal = document.getElementById("add-course-offering-modal");
+    const detailModal = document.getElementById("course-offering-detail-modal");
+    const modalById = {
+      "add-course-offering-modal": addModal,
+      "course-offering-detail-modal": detailModal,
+    };
 
-    const closeModal = () => {
+    const detailTitle = document.getElementById("course-offering-detail-title");
+    const detailForm = detailModal ? detailModal.querySelector(".js-course-offering-inline-form") : null;
+    const detailEditOpenButton = detailModal ? detailModal.querySelector(".js-open-inline-edit") : null;
+    const detailEditCancelButton = detailModal ? detailModal.querySelector(".js-cancel-inline-edit") : null;
+    const detailButtons = Array.from(document.querySelectorAll(".js-open-details"));
+    let activeDetailTrigger = null;
+
+    const setInlineEditing = (isEditing) => {
+      if (detailForm) {
+        detailForm.classList.toggle("is-editing", isEditing);
+      }
+      if (detailTitle) {
+        detailTitle.textContent = isEditing ? "Edit Course Offering" : "Course Offering Details";
+      }
+    };
+
+    const closeModal = (modal) => {
+      if (!modal) return;
       modal.classList.remove("show");
       modal.setAttribute("aria-hidden", "true");
+      if (modal === detailModal) {
+        setInlineEditing(false);
+        if (inlineTeacherSearch) {
+          inlineTeacherSearch.hideResults();
+        }
+      }
+      if (modal === addModal && addTeacherSearch) {
+        addTeacherSearch.hideResults();
+      }
+    };
+
+    const openModal = (modal) => {
+      if (!modal) return;
+      modal.classList.add("show");
+      modal.setAttribute("aria-hidden", "false");
+    };
+
+    const createTeacherSearch = (select, searchInput, resultBox) => {
+      if (!select || !searchInput || !resultBox) return null;
+
+      const hideResults = () => {
+        resultBox.classList.remove("show");
+      };
+
+      const getTeacherOptions = () =>
+        Array.from(select.options).filter((option) => option.value);
+
+      const syncFromSelect = () => {
+        const selected = select.options[select.selectedIndex];
+        searchInput.value = selected && selected.value ? selected.textContent.trim() : "";
+      };
+
+      const chooseOption = (option) => {
+        select.value = option.value;
+        searchInput.value = option.textContent.trim();
+        hideResults();
+      };
+
+      const renderResults = (queryText) => {
+        const query = (queryText || "").trim().toLowerCase();
+        const matches = getTeacherOptions()
+          .filter((option) => !query || option.textContent.toLowerCase().includes(query))
+          .slice(0, 25);
+
+        resultBox.innerHTML = "";
+        if (!matches.length) {
+          hideResults();
+          return;
+        }
+
+        matches.forEach((option) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "teacher-search-option";
+          button.textContent = option.textContent;
+          button.addEventListener("mousedown", function (event) {
+            event.preventDefault();
+          });
+          button.addEventListener("click", function () {
+            chooseOption(option);
+          });
+          resultBox.appendChild(button);
+        });
+        resultBox.classList.add("show");
+      };
+
+      searchInput.addEventListener("focus", function () {
+        renderResults(searchInput.value);
+      });
+      searchInput.addEventListener("input", function () {
+        if (!searchInput.value.trim()) {
+          select.value = "";
+        }
+        renderResults(searchInput.value);
+      });
+      searchInput.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          hideResults();
+          return;
+        }
+        if (event.key === "Enter") {
+          const firstOption = resultBox.querySelector(".teacher-search-option");
+          if (firstOption) {
+            event.preventDefault();
+            firstOption.click();
+          }
+        }
+      });
+      searchInput.addEventListener("blur", function () {
+        window.setTimeout(hideResults, 120);
+      });
+
+      syncFromSelect();
+      return {
+        syncFromSelect,
+        hideResults,
+      };
     };
 
     const setPlaceholder = (el, text) => {
+      if (!el) return;
       el.innerHTML = "";
       const option = document.createElement("option");
       option.value = "";
@@ -469,6 +807,7 @@
     };
 
     const fillOptions = (el, rows, selectedValue, placeholderText) => {
+      if (!el) return;
       setPlaceholder(el, placeholderText);
       rows.forEach((row) => {
         const option = document.createElement("option");
@@ -481,38 +820,8 @@
       });
     };
 
-    openButtons.forEach((button) => {
-      button.addEventListener("click", function () {
-        if (button.dataset.modalTarget !== "add-course-offering-modal") return;
-        modal.classList.add("show");
-        modal.setAttribute("aria-hidden", "false");
-      });
-    });
-
-    Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
-      button.addEventListener("click", closeModal);
-    });
-
-    modal.addEventListener("click", function (event) {
-      if (event.target === modal) {
-        closeModal();
-      }
-    });
-
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && modal.classList.contains("show")) {
-        closeModal();
-      }
-    });
-
-    const addForm = modal.querySelector(".js-course-offering-add-form");
-    if (!addForm) return;
-    const collegeSelect = addForm.querySelector("#id_college");
-    const departmentSelect = addForm.querySelector("#id_department");
-    const courseSelect = addForm.querySelector("#id_course");
-    if (!collegeSelect || !departmentSelect || !courseSelect) return;
-
-    const loadDepartments = async (collegeId, selectedDepartmentId) => {
+    const loadDepartmentsForSelect = async (collegeId, departmentSelect, courseSelect, selectedDepartmentId) => {
+      if (!departmentSelect || !courseSelect) return;
       if (!collegeId) {
         setPlaceholder(departmentSelect, "Select Department");
         setPlaceholder(courseSelect, "Select Course");
@@ -534,7 +843,8 @@
       }
     };
 
-    const loadCourses = async (departmentId, selectedCourseId) => {
+    const loadCoursesForSelect = async (departmentId, courseSelect, selectedCourseId) => {
+      if (!courseSelect) return;
       if (!departmentId) {
         setPlaceholder(courseSelect, "Select Course");
         return;
@@ -551,19 +861,252 @@
       }
     };
 
-    collegeSelect.addEventListener("change", function () {
-      loadDepartments(collegeSelect.value, "");
+    Object.values(modalById).forEach((modal) => {
+      if (!modal) return;
+      Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
+        button.addEventListener("click", function () {
+          closeModal(modal);
+        });
+      });
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
     });
 
-    departmentSelect.addEventListener("change", function () {
-      loadCourses(departmentSelect.value, "");
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      if (detailModal && detailModal.classList.contains("show")) {
+        closeModal(detailModal);
+      }
+      if (addModal && addModal.classList.contains("show")) {
+        closeModal(addModal);
+      }
     });
+
+    Array.from(document.querySelectorAll(".js-open-modal")).forEach((button) => {
+      button.addEventListener("click", function () {
+        const target = modalById[button.dataset.modalTarget];
+        openModal(target);
+        if (target === addModal && addTeacherSearch) {
+          addTeacherSearch.syncFromSelect();
+          addTeacherSearch.hideResults();
+        }
+      });
+    });
+
+    const setText = (node, value) => {
+      if (!node) return;
+      node.textContent = value && String(value).trim() ? value : "-";
+    };
+
+    const detailNodes = {
+      courseCode: document.getElementById("detail-course-code"),
+      courseName: document.getElementById("detail-course-name"),
+      course: document.getElementById("detail-course"),
+      teacher: document.getElementById("detail-teacher"),
+      college: document.getElementById("detail-college"),
+      department: document.getElementById("detail-department"),
+      academicYear: document.getElementById("detail-academic-year"),
+      semester: document.getElementById("detail-semester"),
+      responses: document.getElementById("detail-responses"),
+      yearLevel: document.getElementById("detail-year-level"),
+      section: document.getElementById("detail-section"),
+      periodRow: document.getElementById("detail-period-row"),
+      periodLabel: document.getElementById("detail-period-label"),
+      periodCode: document.getElementById("detail-period-code"),
+    };
+
+    const editFields = {
+      teacher: document.getElementById("detail-edit-teacher"),
+      teacherSearch: document.getElementById("detail-edit-teacher-search"),
+      teacherResults: document.getElementById("detail-edit-teacher-results"),
+      college: document.getElementById("detail-edit-college"),
+      department: document.getElementById("detail-edit-department"),
+      course: document.getElementById("detail-edit-course"),
+      courseCode: document.getElementById("detail-edit-course-code"),
+      courseName: document.getElementById("detail-edit-course-name"),
+      academicYear: document.getElementById("detail-edit-academic-year"),
+      yearLevel: document.getElementById("detail-edit-year-level"),
+      section: document.getElementById("detail-edit-section"),
+      semester: document.getElementById("detail-edit-semester"),
+    };
+    const addTeacherSelect = addModal ? addModal.querySelector("#id_teacher") : null;
+    const addTeacherSearchInput = addModal ? addModal.querySelector("#id_teacher_search") : null;
+    const addTeacherResults = addModal ? addModal.querySelector("#id_teacher_results") : null;
+
+    const inlineTeacherSearch = createTeacherSearch(
+      editFields.teacher,
+      editFields.teacherSearch,
+      editFields.teacherResults,
+    );
+    const addTeacherSearch = createTeacherSearch(
+      addTeacherSelect,
+      addTeacherSearchInput,
+      addTeacherResults,
+    );
+
+    const setSelectValue = (select, value) => {
+      if (!select) return;
+      const target = String(value || "");
+      const exists = Array.from(select.options).some((option) => option.value === target);
+      select.value = exists ? target : "";
+    };
+
+    const setInputValue = (input, value) => {
+      if (!input) return;
+      input.value = value && String(value).trim() ? String(value).trim() : "";
+    };
+
+    const populateInlineForm = async (details) => {
+      if (!detailForm) return;
+      detailForm.action = details.editUrl || "";
+      setSelectValue(editFields.teacher, details.teacherId);
+      if (inlineTeacherSearch) {
+        inlineTeacherSearch.syncFromSelect();
+      }
+      setSelectValue(editFields.college, details.collegeId);
+      setInputValue(editFields.courseCode, details.courseCode);
+      setInputValue(editFields.courseName, details.courseName);
+      setInputValue(editFields.academicYear, details.academicYearValue);
+      setSelectValue(editFields.yearLevel, details.yearLevel);
+      setSelectValue(editFields.section, details.section);
+      setSelectValue(editFields.semester, details.semesterValue);
+
+      await loadDepartmentsForSelect(
+        details.collegeId,
+        editFields.department,
+        editFields.course,
+        details.departmentId,
+      );
+      await loadCoursesForSelect(details.departmentId, editFields.course, details.courseId);
+      setSelectValue(editFields.department, details.departmentId);
+      setSelectValue(editFields.course, details.courseId);
+    };
+
+    const setDetailValues = (details) => {
+      setText(detailNodes.courseCode, details.courseCode);
+      setText(detailNodes.courseName, details.courseName);
+      setText(detailNodes.course, details.course);
+      setText(detailNodes.teacher, details.teacher);
+      setText(detailNodes.college, details.college);
+      setText(detailNodes.department, details.department);
+      setText(detailNodes.academicYear, details.academicYear);
+      setText(detailNodes.semester, details.semester);
+      setText(detailNodes.responses, details.responses || "0");
+      setText(detailNodes.yearLevel, details.yearLevel);
+      setText(detailNodes.section, details.section);
+
+      const hasOpenPeriod = details.hasOpenPeriod === "1";
+      if (detailNodes.periodRow) {
+        detailNodes.periodRow.style.display = hasOpenPeriod ? "" : "none";
+      }
+      if (hasOpenPeriod) {
+        const label = details.periodLabel
+          ? `Code for Open Period (${details.periodLabel})`
+          : "Code for Open Period";
+        setText(detailNodes.periodLabel, label);
+        setText(detailNodes.periodCode, details.periodCode);
+      }
+    };
+
+    const openDetails = (button) => {
+      const details = button.dataset;
+      activeDetailTrigger = button;
+      setDetailValues(details);
+
+      setInlineEditing(false);
+      openModal(detailModal);
+      populateInlineForm(details);
+      if (inlineTeacherSearch) {
+        inlineTeacherSearch.hideResults();
+      }
+    };
+
+    detailButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        openDetails(button);
+      });
+    });
+
+    if (detailEditOpenButton) {
+      detailEditOpenButton.addEventListener("click", function () {
+        if (activeDetailTrigger) {
+          populateInlineForm(activeDetailTrigger.dataset);
+        }
+        setInlineEditing(true);
+        if (inlineTeacherSearch) {
+          inlineTeacherSearch.syncFromSelect();
+          inlineTeacherSearch.hideResults();
+        }
+        const focusTarget = detailForm
+          ? detailForm.querySelector(".teacher-search-input, .js-inline-control")
+          : null;
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      });
+    }
+
+    if (detailEditCancelButton) {
+      detailEditCancelButton.addEventListener("click", function () {
+        if (activeDetailTrigger) {
+          setDetailValues(activeDetailTrigger.dataset);
+          populateInlineForm(activeDetailTrigger.dataset);
+        }
+        setInlineEditing(false);
+      });
+    }
+
+    if (detailForm && editFields.college && editFields.department && editFields.course) {
+      editFields.college.addEventListener("change", function () {
+        loadDepartmentsForSelect(editFields.college.value, editFields.department, editFields.course, "");
+      });
+
+      editFields.department.addEventListener("change", function () {
+        loadCoursesForSelect(editFields.department.value, editFields.course, "");
+      });
+    }
+
+    if (addModal) {
+      const addForm = addModal.querySelector(".js-course-offering-add-form");
+      if (addForm) {
+        const collegeSelect = addForm.querySelector("#id_college");
+        const departmentSelect = addForm.querySelector("#id_department");
+        const courseSelect = addForm.querySelector("#id_course");
+
+        if (collegeSelect && departmentSelect && courseSelect) {
+          collegeSelect.addEventListener("change", function () {
+            loadDepartmentsForSelect(collegeSelect.value, departmentSelect, courseSelect, "");
+          });
+
+          departmentSelect.addEventListener("change", function () {
+            loadCoursesForSelect(departmentSelect.value, courseSelect, "");
+          });
+        }
+      }
+    }
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("open_add") === "1") {
-      modal.classList.add("show");
-      modal.setAttribute("aria-hidden", "false");
+      openModal(addModal);
+      if (addTeacherSearch) {
+        addTeacherSearch.syncFromSelect();
+        addTeacherSearch.hideResults();
+      }
+    }
+    const openDetailId = params.get("open_detail");
+    if (openDetailId) {
+      const targetButton = detailButtons.find((button) => String(button.dataset.offeringId) === openDetailId);
+      if (targetButton) {
+        openDetails(targetButton);
+        if (params.get("edit") === "1") {
+          setInlineEditing(true);
+        }
+      }
     }
   })();
 </script>
 {% endblock %}
+

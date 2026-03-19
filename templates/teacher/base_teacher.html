@@ -32,7 +32,7 @@
       }
       html,
       body {
-        min-height: 100%;
+        height: 100%;
       }
       body {
         margin: 0;
@@ -50,7 +50,7 @@
             transparent 70%
           ),
           var(--bg);
-        overflow-x: hidden;
+        overflow: hidden;
       }
 
       .topbar {
@@ -162,8 +162,10 @@
       .layout {
         display: grid;
         grid-template-columns: 270px 1fr;
-        min-height: calc(100vh - 58px);
+        height: calc(100vh - 58px);
+        min-height: 0;
         transition: grid-template-columns 0.22s ease;
+        overflow: hidden;
       }
       .layout.sidebar-collapsed {
         grid-template-columns: 86px 1fr;
@@ -176,6 +178,9 @@
         display: flex;
         flex-direction: column;
         transition: padding 0.22s ease;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
       .side-title {
         font-weight: 900;
@@ -206,6 +211,28 @@
         color: var(--muted);
         font-size: 13px;
         line-height: 1.45;
+      }
+      input[type="search"],
+      input[name="q"],
+      input[id*="search"],
+      input[placeholder*="Search"],
+      input[placeholder*="search"] {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid rgba(129, 0, 123, 0.16);
+        border-radius: 16px;
+        outline: none;
+        font-family: inherit;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      }
+      input[type="search"]:focus,
+      input[name="q"]:focus,
+      input[id*="search"]:focus,
+      input[placeholder*="Search"]:focus,
+      input[placeholder*="search"]:focus {
+        border-color: rgba(129, 0, 123, 0.26);
+        box-shadow: 0 0 0 3px rgba(129, 0, 123, 0.08);
       }
       .nav {
         display: flex;
@@ -313,7 +340,10 @@
       .main {
         padding: 20px;
         min-width: 0;
+        min-height: 0;
         overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
       .messages {
         margin-bottom: 14px;
@@ -430,6 +460,44 @@
       .btn.secondary:hover {
         background: rgba(129, 0, 123, 0.05);
       }
+      button,
+      input[type="submit"],
+      input[type="button"],
+      input[type="reset"],
+      .btn,
+      .icon-btn {
+        transition:
+          transform 0.16s ease,
+          box-shadow 0.16s ease,
+          filter 0.16s ease,
+          background-color 0.16s ease,
+          border-color 0.16s ease;
+      }
+      button:hover,
+      input[type="submit"]:hover,
+      input[type="button"]:hover,
+      input[type="reset"]:hover,
+      .icon-btn:hover {
+        transform: translateY(-1px);
+      }
+      button:active,
+      input[type="submit"]:active,
+      input[type="button"]:active,
+      input[type="reset"]:active,
+      .btn:active,
+      .icon-btn:active {
+        transform: translateY(0);
+      }
+      button:disabled,
+      input[type="submit"]:disabled,
+      input[type="button"]:disabled,
+      input[type="reset"]:disabled,
+      .btn:disabled {
+        transform: none;
+        box-shadow: none;
+        filter: none;
+        cursor: not-allowed;
+      }
 
       .table-wrap {
         margin-top: 12px;
@@ -539,8 +607,15 @@
       }
 
       @media (max-width: 980px) {
+        body {
+          height: auto;
+          overflow: auto;
+        }
         .layout {
           grid-template-columns: 1fr;
+          height: auto;
+          min-height: calc(100vh - 58px);
+          overflow: visible;
         }
         .layout.sidebar-collapsed {
           grid-template-columns: 1fr;
@@ -548,6 +623,10 @@
         .sidebar {
           border-right: none;
           border-bottom: 1px solid var(--border);
+          overflow: visible;
+        }
+        .main {
+          overflow: visible;
         }
         .sidebar-toggle {
           display: inline-flex;

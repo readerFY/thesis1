@@ -286,11 +286,12 @@ def _can_access_teacher_panel(user):
 
 
 def _teacher_code_overview(user, period=None):
-    offerings = list(
-        CourseOffering.objects.filter(teacher=user).order_by("course_code", "semester", "id")
-    )
     if period is None:
         period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
+    offerings_qs = CourseOffering.objects.filter(teacher=user)
+    if period and getattr(period, "semester", ""):
+        offerings_qs = offerings_qs.filter(semester=period.semester)
+    offerings = list(offerings_qs.order_by("course_code", "semester", "id"))
     active_codes_by_offering = {}
     enrollment_stats_by_offering = {}
     feedback_stats_by_offering = {}
@@ -402,7 +403,10 @@ def _compute_score(questionnaire_answers):
 
 
 def _build_ifer_data(teacher, period):
-    offerings = CourseOffering.objects.filter(teacher=teacher).order_by("course_code", "semester", "id")
+    offerings = CourseOffering.objects.filter(teacher=teacher)
+    if period and getattr(period, "semester", ""):
+        offerings = offerings.filter(semester=period.semester)
+    offerings = offerings.order_by("course_code", "semester", "id")
     rows = []
     total_students = 0
     total_weighted_set_score = 0.0
@@ -467,18 +471,31 @@ def _selected_period_from_request(request):
 
 
 def _teacher_available_periods(teacher):
+    teacher_semesters = list(
+        CourseOffering.objects.filter(teacher=teacher)
+        .values_list("semester", flat=True)
+        .distinct()
+    )
+    teacher_semesters = [(value or "").strip() for value in teacher_semesters if (value or "").strip()]
+
+    period_filters = (
+        Q(feedback_entries__teacher=teacher)
+        | Q(codes__offering__teacher=teacher)
+        | Q(studentenrollment__offering__teacher=teacher)
+    )
+    if teacher_semesters:
+        period_filters |= Q(semester__in=teacher_semesters)
+
     periods = list(
-        EvaluationPeriod.objects.filter(
-            Q(feedback_entries__teacher=teacher)
-            | Q(codes__offering__teacher=teacher)
-            | Q(studentenrollment__offering__teacher=teacher)
-        )
+        EvaluationPeriod.objects.filter(period_filters)
         .distinct()
         .order_by("-start_date", "-id")
     )
 
     open_period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
-    if open_period and all(period.id != open_period.id for period in periods):
+    open_semester = (getattr(open_period, "semester", "") or "").strip() if open_period else ""
+    can_include_open = bool(not teacher_semesters or (open_semester and open_semester in teacher_semesters))
+    if open_period and can_include_open and all(period.id != open_period.id for period in periods):
         periods.insert(0, open_period)
 
     return periods
@@ -2379,11 +2396,21 @@ def course_offering_list(request):
 
     q = (request.GET.get("q") or "").strip()
     teacher_filter = (request.GET.get("teacher") or "").strip()
+    academic_year_filter = (request.GET.get("academic_year") or "").strip()
     semester_filter = (request.GET.get("semester") or "").strip()
     if not teacher_filter.isdigit():
         teacher_filter = ""
     if semester_filter not in {"1st", "2nd"}:
         semester_filter = ""
+
+    academic_year_options = list(
+        CourseOffering.objects.exclude(academic_year="")
+        .values_list("academic_year", flat=True)
+        .distinct()
+        .order_by("-academic_year")
+    )
+    if academic_year_filter and academic_year_filter not in academic_year_options:
+        academic_year_filter = ""
 
     teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
     teachers = list(
@@ -2406,6 +2433,8 @@ def course_offering_list(request):
 
     if teacher_filter:
         rows_qs = rows_qs.filter(teacher_id=int(teacher_filter))
+    if academic_year_filter:
+        rows_qs = rows_qs.filter(academic_year=academic_year_filter)
     if semester_filter:
         rows_qs = rows_qs.filter(semester=semester_filter)
 
@@ -2419,6 +2448,7 @@ def course_offering_list(request):
             | Q(course__code__icontains=q)
             | Q(course__department__name__icontains=q)
             | Q(course__department__college__name__icontains=q)
+            | Q(academic_year__icontains=q)
             | Q(semester__icontains=q)
             | Q(teacher__username__icontains=q)
             | Q(teacher__first_name__icontains=q)
@@ -2428,12 +2458,13 @@ def course_offering_list(request):
 
     rows = list(
         rows_qs.order_by(
-        "course__department__college__name",
-        "course__department__name",
-        "course_name",
-        "semester",
-        "id",
-    )
+            "course__department__college__name",
+            "course__department__name",
+            "course_name",
+            "academic_year",
+            "semester",
+            "id",
+        )
     )
 
     open_period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
@@ -2462,8 +2493,11 @@ def course_offering_list(request):
             "rows": rows,
             "q": q,
             "teacher_filter": teacher_filter,
+            "academic_year_filter": academic_year_filter,
+            "academic_year_options": academic_year_options,
             "semester_filter": semester_filter,
             "teachers": teachers,
+            "colleges": AcademicCollege.objects.all().order_by("name"),
             "add_form": add_form,
             "open_period": open_period,
         },
@@ -2540,6 +2574,18 @@ def course_offering_edit(request, pk):
         form.save()
         messages.success(request, "Course offering updated successfully.")
         return redirect("course_offering_list")
+    if request.method == "POST" and request.POST.get("_from_modal") == "1":
+        errors = []
+        for field_errors in form.errors.values():
+            errors.extend(field_errors)
+        if errors:
+            messages.error(
+                request,
+                "Unable to update course offering: " + " | ".join(str(err) for err in errors[:4]),
+            )
+        else:
+            messages.error(request, "Unable to update course offering. Please check the form values.")
+        return redirect(f"{reverse('course_offering_list')}?open_detail={obj.pk}&edit=1")
 
     return render(
         request,
@@ -2548,7 +2594,7 @@ def course_offering_edit(request, pk):
             "active": "offerings",
             "form": form,
             "form_title": "Edit Course Offering",
-            "form_subtitle": "Update assigned teacher, course, subject details, and semester.",
+            "form_subtitle": "Update assigned teacher, course, subject details, academic year, and semester.",
             "offering": obj,
         },
     )

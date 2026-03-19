@@ -389,6 +389,11 @@ class CourseOfferingForm(forms.ModelForm):
         required=False,
         empty_label="Select Department",
     )
+    academic_year = forms.CharField(
+        required=True,
+        max_length=9,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. 2025-2026"}),
+    )
     semester = forms.ChoiceField(
         choices=CourseOffering.SEMESTER_CHOICES,
         required=True,
@@ -404,13 +409,23 @@ class CourseOfferingForm(forms.ModelForm):
 
     class Meta:
         model = CourseOffering
-        fields = ("teacher", "course", "course_code", "course_name", "year_level", "section", "semester")
+        fields = (
+            "teacher",
+            "course",
+            "course_code",
+            "course_name",
+            "year_level",
+            "section",
+            "academic_year",
+            "semester",
+        )
         labels = {
             "course": "Course",
             "course_code": "Subject Code",
             "course_name": "Subject Title",
             "year_level": "Year Level",
             "section": "Section",
+            "academic_year": "Academic Year",
             "semester": "Semester",
         }
         widgets = {
@@ -439,6 +454,7 @@ class CourseOfferingForm(forms.ModelForm):
             self.initial.setdefault("course", selected_course)
             self.initial.setdefault("year_level", self.instance.year_level)
             self.initial.setdefault("section", self.instance.section)
+            self.initial.setdefault("academic_year", self.instance.academic_year)
             self.initial.setdefault("semester", self.instance.semester)
 
         college_id = (self.data.get("college") if self.is_bound else None) or (
@@ -461,6 +477,20 @@ class CourseOfferingForm(forms.ModelForm):
         elif selected_course:
             self.fields["course"].queryset = AcademicCourse.objects.filter(id=selected_course.id)
 
+    def clean_academic_year(self):
+        value = (self.cleaned_data.get("academic_year") or "").strip()
+        if not value:
+            raise ValidationError("Academic year is required (e.g. 2025-2026).")
+
+        if not re.fullmatch(r"\d{4}-\d{4}", value):
+            raise ValidationError("Academic year must be in YYYY-YYYY format (e.g. 2025-2026).")
+
+        start_year, end_year = value.split("-")
+        if int(end_year) != int(start_year) + 1:
+            raise ValidationError("Academic year must contain consecutive years (e.g. 2025-2026).")
+
+        return value
+
     def clean(self):
         cleaned_data = super().clean()
         college = cleaned_data.get("college")
@@ -474,10 +504,14 @@ class CourseOfferingForm(forms.ModelForm):
         course_name = (cleaned_data.get("course_name") or "").strip()
         year_level = (cleaned_data.get("year_level") or "").strip()
         section = (cleaned_data.get("section") or "").strip()
+        semester = (cleaned_data.get("semester") or "").strip()
+        academic_year = (cleaned_data.get("academic_year") or "").strip()
         cleaned_data["course_code"] = course_code
         cleaned_data["course_name"] = course_name
         cleaned_data["year_level"] = year_level
         cleaned_data["section"] = section
+        cleaned_data["semester"] = semester
+        cleaned_data["academic_year"] = academic_year
         if not course_code:
             self.add_error("course_code", "Subject code is required.")
         if not course_name:
@@ -486,10 +520,14 @@ class CourseOfferingForm(forms.ModelForm):
             self.add_error("year_level", "Year level is required.")
         if not section:
             self.add_error("section", "Section is required.")
+        if not semester:
+            self.add_error("semester", "Semester is required.")
         if year_level and year_level not in dict(self.YEAR_LEVEL_CHOICES):
             self.add_error("year_level", "Year level must be 1, 2, 3, or 4.")
         if section and section not in dict(self.SECTION_CHOICES):
             self.add_error("section", "Section must be A or B.")
+        if semester and semester not in dict(CourseOffering.SEMESTER_CHOICES):
+            self.add_error("semester", "Only 1st and 2nd semester offerings are allowed.")
 
         if department and college and department.college_id != college.id:
             self.add_error("department", "Selected department is not under the selected college.")
@@ -504,6 +542,7 @@ class CourseOfferingForm(forms.ModelForm):
         obj.course_name = (self.cleaned_data.get("course_name") or "").strip()
         obj.year_level = (self.cleaned_data.get("year_level") or "").strip()
         obj.section = (self.cleaned_data.get("section") or "").strip().upper()
+        obj.academic_year = (self.cleaned_data.get("academic_year") or "").strip()
         obj.semester = (self.cleaned_data.get("semester") or "").strip()
 
         if commit:
@@ -522,10 +561,15 @@ class EvaluationPeriodForm(forms.ModelForm):
         # Evaluation periods are strictly semester-end cycles.
         self.fields["semester"].choices = self.ALLOWED_SEMESTER_CHOICES
 
+    @staticmethod
+    def _generated_period_name(semester, academic_year):
+        semester_label = dict(EvaluationPeriodForm.ALLOWED_SEMESTER_CHOICES).get(semester, semester or "")
+        parts = [part for part in [semester_label, f"AY {academic_year}" if academic_year else ""] if part]
+        return " | ".join(parts) or "Evaluation Period"
+
     class Meta:
         model = EvaluationPeriod
         fields = (
-            "name",
             "semester",
             "academic_year",
             "start_date",
@@ -534,7 +578,6 @@ class EvaluationPeriodForm(forms.ModelForm):
             "description",
         )
         widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "e.g. Midterm Evaluation"}),
             "academic_year": forms.TextInput(attrs={"placeholder": "e.g. 2025-2026"}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "end_date": forms.DateInput(attrs={"type": "date"}),
@@ -591,6 +634,15 @@ class EvaluationPeriodForm(forms.ModelForm):
                 )
 
         return cleaned_data
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        semester = (self.cleaned_data.get("semester") or "").strip()
+        academic_year = (self.cleaned_data.get("academic_year") or "").strip()
+        obj.name = self._generated_period_name(semester, academic_year)
+        if commit:
+            obj.save()
+        return obj
 
 
 class UserProfileUpdateForm(forms.Form):

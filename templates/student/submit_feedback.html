@@ -54,6 +54,18 @@
         color: #fff;
         font-weight: 800;
         cursor: pointer;
+        transition:
+          transform 0.16s ease,
+          filter 0.16s ease,
+          box-shadow 0.16s ease;
+      }
+      button:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.04);
+        box-shadow: 0 10px 20px rgba(90, 0, 86, 0.2);
+      }
+      button:active {
+        transform: translateY(0);
       }
       .success {
         margin-top: 14px;

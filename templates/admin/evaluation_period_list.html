@@ -35,6 +35,10 @@
     padding: 16px;
   }
 
+  .delete-modal-card {
+    width: min(460px, 100%);
+  }
+
   .edit-modal-head {
     display: flex;
     align-items: center;
@@ -99,18 +103,17 @@
       <h2 style="margin: 0; color: var(--p)">Evaluation Periods</h2>
       <div class="muted">Define semester, academic year, and schedule for evaluations.</div>
     </div>
-    <a class="btn" href="{% url 'evaluation_period_add' %}">+ Add Period</a>
+    <button type="button" class="btn js-open-modal" data-modal-target="add-period-modal">+ Add Period</button>
   </div>
 
   <form method="get" style="margin-top: 12px">
-    <input name="q" value="{{ q }}" placeholder="Search by name, semester, or academic year..." />
+    <input name="q" value="{{ q }}" placeholder="Search by semester or academic year..." />
   </form>
 
   <div style="margin-top: 12px">
     <table>
       <thead>
         <tr>
-          <th>Name</th>
           <th>Semester</th>
           <th>Academic Year</th>
           <th>Schedule</th>
@@ -121,12 +124,6 @@
       <tbody>
         {% for r in rows %}
         <tr>
-          <td>
-            <b>{{ r.name }}</b>
-            {% if r.description %}
-            <div class="muted">{{ r.description|truncatechars:80 }}</div>
-            {% endif %}
-          </td>
           <td>{{ r.get_semester_display }}</td>
           <td>{% if r.academic_year %}AY {{ r.academic_year }}{% else %}-{% endif %}</td>
           <td>
@@ -154,25 +151,90 @@
 
               <button
                 type="button"
-                class="icon-btn edit js-open-edit"
+                class="icon-btn edit js-open-modal"
                 data-modal-target="edit-period-{{ r.pk }}"
                 title="Edit"
               >
                 <i data-lucide="pencil"></i>
               </button>
-              <a class="icon-btn delete" href="{% url 'evaluation_period_delete' r.pk %}" title="Delete">
+              <button
+                type="button"
+                class="icon-btn delete js-open-modal"
+                data-modal-target="delete-period-{{ r.pk }}"
+                title="Delete"
+              >
                 <i data-lucide="trash-2"></i>
-              </a>
+              </button>
             </div>
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" class="muted">No evaluation periods yet.</td>
+          <td colspan="5" class="muted">No evaluation periods yet.</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<div class="edit-modal" id="add-period-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-period-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="add-period-title">Add Evaluation Period</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Set semester, academic year, schedule, and status for the new period.</p>
+
+    <form method="post" action="{% url 'evaluation_period_add' %}">
+      {% csrf_token %}
+      <div class="row">
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-add-semester">Semester</label>
+          <select id="period-add-semester" name="semester" required>
+            <option value="1st">1st Semester</option>
+            <option value="2nd">2nd Semester</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-add-ay">Academic Year</label>
+          <input id="period-add-ay" type="text" name="academic_year" placeholder="e.g. 2025-2026" required />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-add-start">Start Date</label>
+          <input id="period-add-start" type="date" name="start_date" />
+        </div>
+        <div style="flex: 1; min-width: 220px">
+          <label class="edit-label" for="period-add-end">End Date</label>
+          <input id="period-add-end" type="date" name="end_date" />
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label" for="period-add-description">Description</label>
+        <textarea
+          id="period-add-description"
+          name="description"
+          rows="4"
+          placeholder="Optional notes for this period"
+        ></textarea>
+      </div>
+
+      <div class="edit-field">
+        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
+          <input type="checkbox" name="is_open" />
+          Mark this period as open now
+        </label>
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -187,18 +249,12 @@
 
     <form method="post" action="{% url 'evaluation_period_edit' r.pk %}">
       {% csrf_token %}
-      <div class="edit-field">
-        <label class="edit-label" for="period-name-{{ r.pk }}">Name</label>
-        <input id="period-name-{{ r.pk }}" type="text" name="name" value="{{ r.name }}" required />
-      </div>
-
       <div class="row">
         <div style="flex: 1; min-width: 220px">
           <label class="edit-label" for="period-semester-{{ r.pk }}">Semester</label>
           <select id="period-semester-{{ r.pk }}" name="semester" required>
             <option value="1st" {% if r.semester == "1st" %}selected{% endif %}>1st Semester</option>
             <option value="2nd" {% if r.semester == "2nd" %}selected{% endif %}>2nd Semester</option>
-            <option value="summer" {% if r.semester == "summer" %}selected{% endif %}>Summer</option>
           </select>
         </div>
         <div style="flex: 1; min-width: 220px">
@@ -248,11 +304,31 @@
     </form>
   </div>
 </div>
+
+<div class="edit-modal" id="delete-period-{{ r.pk }}" aria-hidden="true">
+  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-period-title-{{ r.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="delete-period-title-{{ r.pk }}">Delete Evaluation Period</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">
+      This will permanently delete <b>{{ r.display_label }}</b>. This action cannot be undone.
+    </p>
+
+    <form method="post" action="{% url 'evaluation_period_delete' r.pk %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endfor %}
 
 <script>
   (function () {
-    const openButtons = Array.from(document.querySelectorAll(".js-open-edit"));
+    const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
     const modals = Array.from(document.querySelectorAll(".edit-modal"));
     if (!openButtons.length || !modals.length) return;
 

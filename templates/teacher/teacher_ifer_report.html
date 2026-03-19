@@ -14,6 +14,22 @@
     font-weight: 800;
     white-space: nowrap;
   }
+  .period-mini select {
+    border: 0;
+    background: transparent;
+    color: #5a0056;
+    font-weight: 800;
+    outline: none;
+    min-width: 140px;
+  }
+  .period-mini select option {
+    color: #0f172a;
+    background: #ffffff;
+  }
+  .period-mini select option:checked {
+    color: #ffffff;
+    background: #81007b;
+  }
 </style>
 <div class="card">
   <div class="row" style="justify-content: space-between; align-items: flex-start">
@@ -34,18 +50,7 @@
     {% if released_reports %}
     <form method="get" class="period-mini" style="gap: 8px; margin: 0">
       <span>Filter:</span>
-      <select
-        name="academic_year"
-        onchange="this.form.submit()"
-        style="
-          border: 0;
-          background: transparent;
-          color: #5a0056;
-          font-weight: 800;
-          outline: none;
-          min-width: 140px;
-        "
-      >
+      <select name="academic_year" onchange="this.form.submit()">
         <option value="">All AY</option>
         {% for year in period_year_options %}
         <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
@@ -53,18 +58,7 @@
         </option>
         {% endfor %}
       </select>
-      <select
-        name="semester"
-        onchange="this.form.submit()"
-        style="
-          border: 0;
-          background: transparent;
-          color: #5a0056;
-          font-weight: 800;
-          outline: none;
-          min-width: 140px;
-        "
-      >
+      <select name="semester" onchange="this.form.submit()">
         <option value="">All Terms</option>
         {% for value, label in period_semester_options %}
         <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>

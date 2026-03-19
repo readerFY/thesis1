@@ -135,6 +135,22 @@ BISU TES{% endblock %} {% block content %}
     font-weight: 800;
     white-space: nowrap;
   }
+  .period-mini select {
+    border: 0;
+    background: transparent;
+    color: #5a0056;
+    font-weight: 800;
+    outline: none;
+    min-width: 210px;
+  }
+  .period-mini select option {
+    color: #0f172a;
+    background: #ffffff;
+  }
+  .period-mini select option:checked {
+    color: #ffffff;
+    background: #81007b;
+  }
   @media (max-width: 1100px) {
     .charts-grid {
       grid-template-columns: 1fr;
@@ -155,18 +171,7 @@ BISU TES{% endblock %} {% block content %}
     </div>
     <form method="get" class="period-mini" style="gap: 8px; margin: 0">
       <span>Period:</span>
-      <select
-        name="period"
-        onchange="this.form.submit()"
-        style="
-          border: 0;
-          background: transparent;
-          color: #5a0056;
-          font-weight: 800;
-          outline: none;
-          min-width: 210px;
-        "
-      >
+      <select name="period" onchange="this.form.submit()">
         {% if period_options %}
         {% for p in period_options %}
         <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
@@ -182,11 +187,11 @@ BISU TES{% endblock %} {% block content %}
 
   <div class="kpi-grid">
     <div class="kpi">
-      <div class="label">My Offerings</div>
+      <div class="label">My Subjects</div>
       <div class="value">{{ total_offerings|default:"0" }}</div>
     </div>
     <div class="kpi">
-      <div class="label">Students Joined (Code Entered)</div>
+      <div class="label">My Students</div>
       <div class="value">{{ total_joined_students|default:"0" }}</div>
     </div>
     <div class="kpi">

@@ -43,28 +43,16 @@ class EvaluationPeriod(models.Model):
     @property
     def display_label(self):
         parts = []
-        if self.name:
-            parts.append(self.name)
         semester_value = (self.semester or "").strip()
         if semester_value:
             semester_label = dict(self.SEMESTER_CHOICES).get(semester_value, semester_value)
-            if semester_label not in parts:
-                parts.append(semester_label)
+            parts.append(semester_label)
         academic_year_value = (self.academic_year or "").strip()
         if academic_year_value:
             parts.append(f"AY {academic_year_value}")
-        return " | ".join(parts)
+        return " | ".join(parts) or "Evaluation Period"
 
     def save(self, *args, **kwargs):
-        semester_value = (self.semester or "").strip()
-        if self.semester_ref_id:
-            semester_name = (self.semester_ref.semester_name or "").strip()
-            if semester_name:
-                self.semester = semester_name
-        elif semester_value:
-            semester_ref, _ = Semester.objects.get_or_create(semester_name=semester_value)
-            self.semester_ref = semester_ref
-
         academic_year_value = (self.academic_year or "").strip()
         if self.academic_year_ref_id:
             ay_name = (self.academic_year_ref.ay_name or "").strip()
@@ -73,6 +61,53 @@ class EvaluationPeriod(models.Model):
         elif academic_year_value:
             academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=academic_year_value)
             self.academic_year_ref = academic_year_ref
+
+        semester_value = (self.semester or "").strip()
+        if self.semester_ref_id:
+            semester_name = (self.semester_ref.semester_name or "").strip()
+            if semester_name:
+                self.semester = semester_name
+        elif semester_value:
+            semester_qs = Semester.objects.filter(
+                semester_name=semester_value,
+                academic_year=self.academic_year_ref,
+            ).order_by("semester_id")
+            semester_ref = semester_qs.first()
+            if semester_ref is None:
+                semester_ref = Semester.objects.create(
+                    semester_name=semester_value,
+                    academic_year=self.academic_year_ref,
+                )
+            self.semester_ref = semester_ref
+
+        # Keep reference tables in sync with period-level schedule fields.
+        if self.academic_year_ref_id:
+            ay_updates = []
+            if self.start_date and self.academic_year_ref.start_date != self.start_date:
+                self.academic_year_ref.start_date = self.start_date
+                ay_updates.append("start_date")
+            if self.end_date and self.academic_year_ref.end_date != self.end_date:
+                self.academic_year_ref.end_date = self.end_date
+                ay_updates.append("end_date")
+            if ay_updates:
+                self.academic_year_ref.save(update_fields=ay_updates)
+
+        if self.semester_ref_id:
+            semester_updates = []
+            if self.academic_year_ref_id and self.semester_ref.academic_year_id != self.academic_year_ref_id:
+                self.semester_ref.academic_year_id = self.academic_year_ref_id
+                semester_updates.append("academic_year")
+            if self.start_date and self.semester_ref.start_date != self.start_date:
+                self.semester_ref.start_date = self.start_date
+                semester_updates.append("start_date")
+            if self.end_date and self.semester_ref.end_date != self.end_date:
+                self.semester_ref.end_date = self.end_date
+                semester_updates.append("end_date")
+            if self.semester_ref.is_active != self.is_open:
+                self.semester_ref.is_active = self.is_open
+                semester_updates.append("is_active")
+            if semester_updates:
+                self.semester_ref.save(update_fields=semester_updates)
 
         super().save(*args, **kwargs)
 
@@ -99,6 +134,14 @@ class CourseOffering(models.Model):
     course_name = models.CharField(max_length=200)
     year_level = models.CharField(max_length=30, blank=True, default="")
     section = models.CharField(max_length=50, blank=True, default="")
+    academic_year_ref = models.ForeignKey(
+        "AcademicYear",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="course_offerings",
+    )
+    academic_year = models.CharField(max_length=9, blank=True, default="")
     semester_ref = models.ForeignKey(
         "Semester",
         null=True,
@@ -109,21 +152,63 @@ class CourseOffering(models.Model):
     semester = models.CharField(max_length=10, choices=SEMESTER_CHOICES, default="1st")
 
     def save(self, *args, **kwargs):
+        academic_year_value = (self.academic_year or "").strip()
+        if self.academic_year_ref_id:
+            ay_name = (self.academic_year_ref.ay_name or "").strip()
+            if ay_name:
+                self.academic_year = ay_name
+        elif academic_year_value:
+            academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=academic_year_value)
+            self.academic_year_ref = academic_year_ref
+
         semester_value = (self.semester or "").strip()
         if self.semester_ref_id:
             semester_name = (self.semester_ref.semester_name or "").strip()
             if semester_name:
                 self.semester = semester_name
+            if not self.academic_year_ref_id and self.semester_ref.academic_year_id:
+                self.academic_year_ref = self.semester_ref.academic_year
+                self.academic_year = self.semester_ref.academic_year.ay_name
         elif semester_value:
-            semester_ref, _ = Semester.objects.get_or_create(semester_name=semester_value)
+            semester_qs = Semester.objects.filter(
+                semester_name=semester_value,
+                academic_year=self.academic_year_ref,
+            ).order_by("semester_id")
+            semester_ref = semester_qs.first()
+            if semester_ref is None:
+                semester_ref = Semester.objects.create(
+                    semester_name=semester_value,
+                    academic_year=self.academic_year_ref,
+                )
             self.semester_ref = semester_ref
+
+        # Keep semester and academic year references aligned.
+        if self.semester_ref_id and self.academic_year_ref_id:
+            if self.semester_ref.academic_year_id != self.academic_year_ref_id:
+                semester_ref = (
+                    Semester.objects.filter(
+                        semester_name=self.semester,
+                        academic_year_id=self.academic_year_ref_id,
+                    )
+                    .order_by("semester_id")
+                    .first()
+                )
+                if semester_ref is None:
+                    semester_ref = Semester.objects.create(
+                        semester_name=self.semester,
+                        academic_year_id=self.academic_year_ref_id,
+                    )
+                self.semester_ref = semester_ref
         super().save(*args, **kwargs)
 
     def __str__(self):
+        term_label = self.get_semester_display()
+        if (self.academic_year or "").strip():
+            term_label = f"{term_label} | AY {self.academic_year}"
         class_label = " ".join(part for part in [self.year_level, self.section] if part).strip()
         if class_label:
-            return f"{self.course_code} - {self.course_name} [{class_label}] ({self.get_semester_display()})"
-        return f"{self.course_code} - {self.course_name} ({self.get_semester_display()})"
+            return f"{self.course_code} - {self.course_name} [{class_label}] ({term_label})"
+        return f"{self.course_code} - {self.course_name} ({term_label})"
 
 
 class EvaluationCode(models.Model):
@@ -220,6 +305,8 @@ class EvaluationReportRelease(models.Model):
 class AcademicYear(models.Model):
     ay_id = models.AutoField(primary_key=True)
     ay_name = models.CharField(max_length=9, unique=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ("ay_name",)
@@ -230,12 +317,25 @@ class AcademicYear(models.Model):
 
 class Semester(models.Model):
     semester_id = models.AutoField(primary_key=True)
-    semester_name = models.CharField(max_length=20, unique=True)
+    academic_year = models.ForeignKey(
+        "AcademicYear",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="semesters",
+    )
+    semester_name = models.CharField(max_length=20)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=False)
 
     class Meta:
-        ordering = ("semester_name",)
+        ordering = ("academic_year__ay_name", "semester_name")
+        unique_together = ("academic_year", "semester_name")
 
     def __str__(self):
+        if self.academic_year_id:
+            return f"{self.semester_name} (AY {self.academic_year.ay_name})"
         return self.semester_name
 
 

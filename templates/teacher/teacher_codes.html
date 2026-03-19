@@ -105,25 +105,6 @@
     <a class="btn secondary" href="{% url 'teacher_dashboard' %}">Back to Dashboard</a>
   </div>
 
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="label">My Offerings</div>
-      <div class="value">{{ total_offerings|default:"0" }}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Active Codes</div>
-      <div class="value">{{ total_codes|default:"0" }}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Students Joined (Code Entered)</div>
-      <div class="value">{{ total_joined_students|default:"0" }}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Students Submitted</div>
-      <div class="value">{{ total_submitted_students|default:"0" }}</div>
-    </div>
-  </div>
-
   <div class="subject-grid">
     {% for r in rows %}
     <article class="subject-card">

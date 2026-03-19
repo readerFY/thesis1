@@ -14,7 +14,17 @@
 
     <div style="margin-bottom: 10px">
       <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Teacher</label>
-      {{ form.teacher }}
+      <input
+        id="id_teacher_search"
+        type="text"
+        placeholder="Search teacher..."
+        autocomplete="off"
+        style="margin-bottom: 8px"
+      />
+      <div id="id_teacher_results" style="display: none; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); max-height: 210px; overflow: auto; padding: 4px"></div>
+      <div style="display: none">
+        {{ form.teacher }}
+      </div>
       {% if form.teacher.errors %}
       <div class="muted" style="color: #b91c1c">{{ form.teacher.errors }}</div>
       {% endif %}
@@ -78,6 +88,13 @@
         {% endif %}
       </div>
       <div style="flex: 1 1 180px">
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Academic Year</label>
+        {{ form.academic_year }}
+        {% if form.academic_year.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.academic_year.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1 1 180px">
         <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>
         {{ form.semester }}
         {% if form.semester.errors %}
@@ -98,6 +115,105 @@
     const collegeSelect = document.getElementById("id_college");
     const departmentSelect = document.getElementById("id_department");
     const courseSelect = document.getElementById("id_course");
+    const teacherSelect = document.getElementById("id_teacher");
+    const teacherSearchInput = document.getElementById("id_teacher_search");
+    const teacherResults = document.getElementById("id_teacher_results");
+
+    const createTeacherSearch = (select, searchInput, resultBox) => {
+      if (!select || !searchInput || !resultBox) return null;
+
+      const hideResults = () => {
+        resultBox.style.display = "none";
+      };
+
+      const getTeacherOptions = () =>
+        Array.from(select.options).filter((option) => option.value);
+
+      const syncFromSelect = () => {
+        const selected = select.options[select.selectedIndex];
+        searchInput.value = selected && selected.value ? selected.textContent.trim() : "";
+      };
+
+      const chooseOption = (option) => {
+        select.value = option.value;
+        searchInput.value = option.textContent.trim();
+        hideResults();
+      };
+
+      const renderResults = (queryText) => {
+        const query = (queryText || "").trim().toLowerCase();
+        const matches = getTeacherOptions()
+          .filter((option) => !query || option.textContent.toLowerCase().includes(query))
+          .slice(0, 25);
+
+        resultBox.innerHTML = "";
+        if (!matches.length) {
+          hideResults();
+          return;
+        }
+
+        matches.forEach((option) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = option.textContent;
+          button.style.width = "100%";
+          button.style.border = "none";
+          button.style.background = "transparent";
+          button.style.textAlign = "left";
+          button.style.padding = "8px 10px";
+          button.style.borderRadius = "8px";
+          button.style.cursor = "pointer";
+          button.style.fontFamily = "inherit";
+          button.style.fontSize = "13px";
+          button.addEventListener("mouseenter", function () {
+            button.style.background = "rgba(129, 0, 123, 0.08)";
+          });
+          button.addEventListener("mouseleave", function () {
+            button.style.background = "transparent";
+          });
+          button.addEventListener("mousedown", function (event) {
+            event.preventDefault();
+          });
+          button.addEventListener("click", function () {
+            chooseOption(option);
+          });
+          resultBox.appendChild(button);
+        });
+
+        resultBox.style.display = "block";
+      };
+
+      searchInput.addEventListener("focus", function () {
+        renderResults(searchInput.value);
+      });
+      searchInput.addEventListener("input", function () {
+        if (!searchInput.value.trim()) {
+          select.value = "";
+        }
+        renderResults(searchInput.value);
+      });
+      searchInput.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          hideResults();
+          return;
+        }
+        if (event.key === "Enter") {
+          const firstOption = resultBox.querySelector("button");
+          if (firstOption) {
+            event.preventDefault();
+            firstOption.click();
+          }
+        }
+      });
+      searchInput.addEventListener("blur", function () {
+        window.setTimeout(hideResults, 120);
+      });
+
+      syncFromSelect();
+      return { syncFromSelect };
+    };
+
+    createTeacherSearch(teacherSelect, teacherSearchInput, teacherResults);
 
     if (!collegeSelect || !departmentSelect || !courseSelect) return;
 
@@ -182,4 +298,5 @@
   })();
 </script>
 {% endblock %}
+
 
