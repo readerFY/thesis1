@@ -57,6 +57,16 @@ urlpatterns = [
     path("admin-dashboard/questionnaire/<int:pk>/delete/", views.questionnaire_delete, name="questionnaire_delete"),
     path("admin-dashboard/reports/faculty/", views.admin_faculty_reports, name="admin_faculty_reports"),
     path(
+        "admin-dashboard/reports/faculty/export/pdf/",
+        views.admin_faculty_reports_export_pdf,
+        name="admin_faculty_reports_export_pdf",
+    ),
+    path(
+        "admin-dashboard/reports/faculty/export/excel/",
+        views.admin_faculty_reports_export_excel,
+        name="admin_faculty_reports_export_excel",
+    ),
+    path(
         "admin-dashboard/reports/faculty/<int:teacher_id>/send/",
         views.admin_send_evaluation_report,
         name="admin_send_evaluation_report",

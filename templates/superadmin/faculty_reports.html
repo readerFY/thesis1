@@ -1,6 +1,143 @@
 {% extends "superadmin/base_superadmin.html" %}
 {% block title %}Faculty Reports | BISU TES{% endblock %}
 {% block content %}
+<style>
+  .reports-stack {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .faculty-list-card {
+    width: 100%;
+    min-width: 0;
+  }
+  .faculty-row-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .faculty-row {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+  }
+  .faculty-row:hover {
+    transform: translateY(-1px);
+    border-color: rgba(129, 0, 123, 0.24);
+    background: rgba(129, 0, 123, 0.03);
+  }
+  .faculty-row.active {
+    border-color: rgba(129, 0, 123, 0.34);
+    background: rgba(129, 0, 123, 0.07);
+  }
+  .faculty-main {
+    flex: 1;
+    min-width: 0;
+    text-decoration: none;
+    color: #1f2937;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .faculty-name {
+    font-size: 16px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .faculty-status-pill {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: #475569;
+    white-space: nowrap;
+  }
+  .faculty-status-pill.sent {
+    color: #065f46;
+    border-color: rgba(6, 95, 70, 0.24);
+    background: rgba(6, 95, 70, 0.08);
+  }
+  .faculty-status-pill.approved {
+    color: #1d4ed8;
+    border-color: rgba(29, 78, 216, 0.24);
+    background: rgba(29, 78, 216, 0.08);
+  }
+  .faculty-status-pill.pending {
+    color: #b45309;
+    border-color: rgba(180, 83, 9, 0.24);
+    background: rgba(180, 83, 9, 0.08);
+  }
+  .action-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .report-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  }
+  .report-icon-btn i,
+  .report-icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .report-icon-btn:hover {
+    transform: translateY(-1px);
+    background: rgba(129, 0, 123, 0.08);
+    border-color: rgba(129, 0, 123, 0.34);
+  }
+  .report-icon-btn.primary {
+    color: #fff;
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--p), var(--p2));
+  }
+  .report-icon-btn.primary:hover {
+    filter: brightness(1.04);
+    background: linear-gradient(135deg, var(--p), var(--p2));
+  }
+  .report-icon-btn[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    background: #f8fafc;
+    border-color: var(--border);
+    color: #64748b;
+  }
+  @media (max-width: 980px) {
+    .faculty-name {
+      font-size: 16px;
+    }
+  }
+</style>
 <div class="card">
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
@@ -11,13 +148,9 @@
       <div class="muted"><b>No evaluation period found.</b></div>
       {% endif %}
       <div class="muted">
-        Select a faculty member, send the evaluation report, and export each subject result as PDF or Excel.
+        Select a faculty member and send the evaluation report.
       </div>
     </div>
-    <span class="pill">Institutional Use</span>
-    {% if selected_teacher %}
-    <span class="pill">Selected: {{ selected_teacher.get_full_name|default:selected_teacher.username }}</span>
-    {% endif %}
     <form method="get" style="display: flex; align-items: center; gap: 8px; margin: 0">
       {% if q %}
       <input type="hidden" name="q" value="{{ q }}" />
@@ -46,8 +179,8 @@
     </form>
   </div>
 
-  <div class="row" style="margin-top: 12px; align-items: flex-start">
-    <div class="card" style="flex: 1; min-width: 240px; max-width: 330px">
+  <div class="reports-stack">
+    <div class="card faculty-list-card">
       <div class="muted" style="font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em">
         Faculty List
       </div>
@@ -77,14 +210,121 @@
         </a>
       </div>
       {% endif %}
-      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px">
+
+      <div class="faculty-row-list">
         {% for row in rows %}
-        <a
-          class="{% if selected_teacher and selected_teacher.id == row.teacher.id %}btn{% else %}btn secondary{% endif %}"
-          href="{% url 'admin_faculty_reports' %}?teacher={{ row.teacher.id }}{% if period_query %}&{{ period_query }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
-        >
-          {{ row.teacher.get_full_name|default:row.teacher.username }}{% if period and row.is_report_released %} - Sent{% elif period and row.requires_approval and row.is_report_approved %} - Approved{% elif period and row.requires_approval %} - Awaiting Approval{% endif %}
-        </a>
+        <div class="faculty-row {% if selected_teacher and selected_teacher.id == row.teacher.id %}active{% endif %}">
+          <a
+            class="faculty-main"
+            href="{% url 'admin_faculty_reports' %}?teacher={{ row.teacher.id }}{% if period_query %}&{{ period_query }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+            title="View {{ row.list_display_name }}"
+          >
+            <span class="faculty-name">{{ row.list_display_name }}</span>
+            {% if period and row.is_report_released %}
+            <span class="faculty-status-pill sent">Sent</span>
+            {% elif period and row.requires_approval and row.is_report_approved %}
+            <span class="faculty-status-pill approved">Approved</span>
+            {% elif period and row.requires_approval %}
+            <span class="faculty-status-pill pending">Awaiting Approval</span>
+            {% else %}
+            <span class="faculty-status-pill">Ready</span>
+            {% endif %}
+          </a>
+
+          <div class="action-icons">
+            {% if period %}
+            <a
+              class="report-icon-btn"
+              href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Export Faculty Report (PDF)"
+              aria-label="Export Faculty Report (PDF)"
+            >
+              <i data-lucide="file-text"></i>
+            </a>
+            <a
+              class="report-icon-btn"
+              href="{% url 'admin_faculty_reports_export_excel' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Export Faculty Report (Excel)"
+              aria-label="Export Faculty Report (Excel)"
+            >
+              <i data-lucide="table"></i>
+            </a>
+            {% else %}
+            <button
+              class="report-icon-btn"
+              type="button"
+              disabled
+              title="Select a period first"
+              aria-label="Select a period first"
+            >
+              <i data-lucide="file-text"></i>
+            </button>
+            <button
+              class="report-icon-btn"
+              type="button"
+              disabled
+              title="Select a period first"
+              aria-label="Select a period first"
+            >
+              <i data-lucide="table"></i>
+            </button>
+            {% endif %}
+
+            {% if period %}
+              {% if row.requires_approval %}
+                {% if row.is_report_approved %}
+                <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
+                  {% csrf_token %}
+                  <input type="hidden" name="period_id" value="{{ period.id }}" />
+                  <input type="hidden" name="q" value="{{ q }}" />
+                  <button
+                    class="report-icon-btn primary"
+                    type="submit"
+                    title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                    aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                  >
+                    <i data-lucide="send"></i>
+                  </button>
+                </form>
+                {% else %}
+                <button
+                  class="report-icon-btn"
+                  type="button"
+                  disabled
+                  title="Awaiting Dean Approval"
+                  aria-label="Awaiting Dean Approval"
+                >
+                  <i data-lucide="alert-circle"></i>
+                </button>
+                {% endif %}
+              {% else %}
+              <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
+                {% csrf_token %}
+                <input type="hidden" name="period_id" value="{{ period.id }}" />
+                <input type="hidden" name="q" value="{{ q }}" />
+                <button
+                  class="report-icon-btn primary"
+                  type="submit"
+                  title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                  aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                >
+                  <i data-lucide="send"></i>
+                </button>
+              </form>
+              {% endif %}
+            {% else %}
+            <button
+              class="report-icon-btn"
+              type="button"
+              disabled
+              title="Select a period first"
+              aria-label="Select a period first"
+            >
+              <i data-lucide="calendar"></i>
+            </button>
+            {% endif %}
+          </div>
+        </div>
         {% empty %}
         <div class="muted">
           {% if q %}
@@ -96,121 +336,7 @@
         {% endfor %}
       </div>
     </div>
-
-    <div class="card" style="flex: 2; min-width: 360px">
-      {% if selected_teacher %}
-      <div class="muted" style="margin-bottom: 8px">
-        Subjects handled by <b>{{ selected_teacher.get_full_name|default:selected_teacher.username }}</b>
-      </div>
-      <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px">
-        <div class="muted">
-          {% if selected_teacher_release %}
-          Report status for selected period: <b>Sent</b> on {{ selected_teacher_release.sent_at|date:"M d, Y h:i A" }}
-          {% if selected_teacher_release.sent_by %}by {{ selected_teacher_release.sent_by.get_full_name|default:selected_teacher_release.sent_by.username }}{% endif %}
-          {% else %}
-          Report status for selected period: <b>Not sent yet</b>
-          {% endif %}
-          <br />
-          {% if selected_teacher_requires_approval %}
-            {% if selected_teacher_approval and selected_teacher_approval.status == "approved" %}
-            Dean approval: <b>Approved</b>{% if selected_teacher_approval.approved_at %} on {{ selected_teacher_approval.approved_at|date:"M d, Y h:i A" }}{% endif %}
-            {% if selected_teacher_approval.approved_by %}by {{ selected_teacher_approval.approved_by.get_full_name|default:selected_teacher_approval.approved_by.username }}{% endif %}
-            {% else %}
-            Dean approval: <b>Pending</b>
-            {% endif %}
-          {% else %}
-          Dean approval: <b>Not required</b>
-          {% endif %}
-        </div>
-        {% if period %}
-          {% if selected_teacher_requires_approval %}
-            {% if selected_teacher_approval and selected_teacher_approval.status == "approved" %}
-            <form method="post" action="{% url 'admin_send_evaluation_report' selected_teacher.id %}" style="margin: 0">
-              {% csrf_token %}
-              <input type="hidden" name="period_id" value="{{ period.id }}" />
-              <input type="hidden" name="q" value="{{ q }}" />
-              <button class="btn" type="submit">
-                {% if selected_teacher_release %}Resend{% else %}Send{% endif %} Evaluation Report
-              </button>
-            </form>
-            {% else %}
-            <button class="btn secondary" type="button" disabled style="opacity: 0.6; cursor: not-allowed">
-              Awaiting Dean Approval
-            </button>
-            {% endif %}
-          {% else %}
-          <form method="post" action="{% url 'admin_send_evaluation_report' selected_teacher.id %}" style="margin: 0">
-            {% csrf_token %}
-            <input type="hidden" name="period_id" value="{{ period.id }}" />
-            <input type="hidden" name="q" value="{{ q }}" />
-            <button class="btn" type="submit">
-              {% if selected_teacher_release %}Resend{% else %}Send{% endif %} Evaluation Report
-            </button>
-          </form>
-          {% endif %}
-        {% else %}
-        <button class="btn secondary" type="button" disabled>Select a period first</button>
-        {% endif %}
-      </div>
-      {% if selected_teacher_releases %}
-      <div class="muted" style="margin-bottom: 10px">
-        Previous report releases:
-        {% for rel in selected_teacher_releases %}
-          <span class="pill" style="margin-left: 4px">{{ rel.period.display_label }} ({{ rel.sent_at|date:"M d, Y" }})</span>
-        {% endfor %}
-      </div>
-      {% endif %}
-      <table>
-        <thead>
-          <tr>
-            <th>Subject</th>
-            <th>SET Respondents</th>
-            <th>Avg SET Rating</th>
-            <th>Sentiment (Pos/Neg)</th>
-            <th>Aspect Snapshot</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in subject_rows %}
-          <tr>
-            <td>{{ item.offering.course_code }} - {{ item.offering.course_name }}</td>
-            <td>{{ item.set_respondents }}</td>
-            <td>{{ item.avg_set_rating|floatformat:2 }}</td>
-            <td>{{ item.positive_count }} / {{ item.negative_count }}</td>
-            <td>
-              <div><b>Strength:</b> {{ item.top_strength }}</div>
-              <div><b>Concern:</b> {{ item.top_concern }}</div>
-            </td>
-            <td>
-              <a
-                class="btn"
-                href="{% url 'admin_teacher_subject_report_export_pdf' selected_teacher.id item.offering.id %}{% if period_query %}?{{ period_query }}{% endif %}"
-              >
-                PDF
-              </a>
-              <a
-                class="btn secondary"
-                href="{% url 'admin_teacher_subject_report_export_excel' selected_teacher.id item.offering.id %}{% if period_query %}?{{ period_query }}{% endif %}"
-              >
-                Excel
-              </a>
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="6" class="muted">No subjects found for this faculty member.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% else %}
-      <div class="muted">No faculty selected.</div>
-      {% endif %}
-    </div>
   </div>
 </div>
 {% endblock %}
-
-
 

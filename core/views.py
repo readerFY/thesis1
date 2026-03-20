@@ -285,13 +285,28 @@ def _can_access_teacher_panel(user):
     return CourseOffering.objects.filter(teacher=user).exists()
 
 
+def _filter_offerings_to_period_term(offerings_qs, period):
+    if not period:
+        return offerings_qs
+
+    period_semester = (getattr(period, "semester", "") or "").strip()
+    period_academic_year = (getattr(period, "academic_year", "") or "").strip()
+
+    if period_semester:
+        offerings_qs = offerings_qs.filter(semester=period_semester)
+    if period_academic_year:
+        offerings_qs = offerings_qs.filter(academic_year=period_academic_year)
+    return offerings_qs
+
+
 def _teacher_code_overview(user, period=None):
     if period is None:
         period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
-    offerings_qs = CourseOffering.objects.filter(teacher=user)
-    if period and getattr(period, "semester", ""):
-        offerings_qs = offerings_qs.filter(semester=period.semester)
-    offerings = list(offerings_qs.order_by("course_code", "semester", "id"))
+    offerings_qs = _filter_offerings_to_period_term(
+        CourseOffering.objects.filter(teacher=user),
+        period,
+    )
+    offerings = list(offerings_qs.order_by("course_code", "academic_year", "semester", "id"))
     active_codes_by_offering = {}
     enrollment_stats_by_offering = {}
     feedback_stats_by_offering = {}
@@ -403,10 +418,10 @@ def _compute_score(questionnaire_answers):
 
 
 def _build_ifer_data(teacher, period):
-    offerings = CourseOffering.objects.filter(teacher=teacher)
-    if period and getattr(period, "semester", ""):
-        offerings = offerings.filter(semester=period.semester)
-    offerings = offerings.order_by("course_code", "semester", "id")
+    offerings = _filter_offerings_to_period_term(
+        CourseOffering.objects.filter(teacher=teacher),
+        period,
+    ).order_by("course_code", "academic_year", "semester", "id")
     rows = []
     total_students = 0
     total_weighted_set_score = 0.0
@@ -471,19 +486,31 @@ def _selected_period_from_request(request):
 
 
 def _teacher_available_periods(teacher):
-    teacher_semesters = list(
+    teacher_semesters = set()
+    teacher_term_pairs = set()
+    for academic_year_value, semester_value in (
         CourseOffering.objects.filter(teacher=teacher)
-        .values_list("semester", flat=True)
+        .values_list("academic_year", "semester")
         .distinct()
-    )
-    teacher_semesters = [(value or "").strip() for value in teacher_semesters if (value or "").strip()]
+    ):
+        semester_clean = (semester_value or "").strip()
+        academic_year_clean = (academic_year_value or "").strip()
+        if semester_clean:
+            teacher_semesters.add(semester_clean)
+        if academic_year_clean and semester_clean:
+            teacher_term_pairs.add((academic_year_clean, semester_clean))
 
     period_filters = (
         Q(feedback_entries__teacher=teacher)
         | Q(codes__offering__teacher=teacher)
         | Q(studentenrollment__offering__teacher=teacher)
     )
-    if teacher_semesters:
+    if teacher_term_pairs:
+        term_filters = Q()
+        for academic_year_value, semester_value in teacher_term_pairs:
+            term_filters |= Q(academic_year=academic_year_value, semester=semester_value)
+        period_filters |= term_filters
+    elif teacher_semesters:
         period_filters |= Q(semester__in=teacher_semesters)
 
     periods = list(
@@ -494,7 +521,13 @@ def _teacher_available_periods(teacher):
 
     open_period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
     open_semester = (getattr(open_period, "semester", "") or "").strip() if open_period else ""
-    can_include_open = bool(not teacher_semesters or (open_semester and open_semester in teacher_semesters))
+    open_academic_year = (getattr(open_period, "academic_year", "") or "").strip() if open_period else ""
+    if not teacher_semesters:
+        can_include_open = True
+    elif teacher_term_pairs and open_academic_year and open_semester:
+        can_include_open = (open_academic_year, open_semester) in teacher_term_pairs
+    else:
+        can_include_open = bool(open_semester and open_semester in teacher_semesters)
     if open_period and can_include_open and all(period.id != open_period.id for period in periods):
         periods.insert(0, open_period)
 
@@ -1610,8 +1643,41 @@ def admin_dashboard(request):
     year_options, semester_options = _period_filter_options(period_options)
 
     completion_data = _build_student_completion_chart_data(completion_period)
-    total_allowed = AllowedEmail.objects.count()
-    total_registered = AllowedEmail.objects.filter(is_registered=True).count()
+    actor_role = role_of(request.user)
+    actor_profile, _ = UserProfile.objects.get_or_create(
+        user=request.user,
+        defaults={"role": actor_role},
+    )
+
+    scoped_profiles = UserProfile.objects.all()
+    dashboard_scope_label = "All colleges"
+    if actor_role == "admin":
+        actor_college = actor_profile.college
+        if actor_college:
+            scoped_profiles = scoped_profiles.filter(
+                Q(college=actor_college)
+                | Q(department__college=actor_college)
+                | Q(course__department__college=actor_college)
+            )
+            dashboard_scope_label = actor_college.name
+        else:
+            scoped_profiles = scoped_profiles.none()
+            dashboard_scope_label = "No college assigned"
+
+    total_allowed = (
+        scoped_profiles.filter(
+            Q(role="teacher") | Q(role="supervisor")
+        )
+        .values("user_id")
+        .distinct()
+        .count()
+    )
+    total_registered = (
+        scoped_profiles.filter(role="student")
+        .values("user_id")
+        .distinct()
+        .count()
+    )
     total_pending = AllowedEmail.objects.filter(is_registered=False).count()
     teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
     ranking_qs = Feedback.objects.filter(
@@ -1679,6 +1745,7 @@ def admin_dashboard(request):
             "selected_semester": selected_semester,
             "period_year_options": year_options,
             "period_semester_options": semester_options,
+            "dashboard_scope_label": dashboard_scope_label,
             "dashboard_period_query": dashboard_period_query,
             "top_faculty_chart": top_faculty_chart,
             "highest_rank_faculty": highest_rank_faculty,
@@ -3054,6 +3121,28 @@ def admin_faculty_reports(request):
     year_options, semester_options = _period_filter_options(period_options)
     q = (request.GET.get("q") or "").strip()
     rows = _build_faculty_report_rows(period, faculty_query=q)
+    for row in rows:
+        teacher = row["teacher"]
+        first_name = (teacher.first_name or "").strip()
+        last_name = (teacher.last_name or "").strip()
+        username = (teacher.username or "").strip()
+        if last_name and first_name:
+            row["list_display_name"] = f"{last_name}, {first_name}"
+        elif last_name:
+            row["list_display_name"] = last_name
+        elif first_name:
+            row["list_display_name"] = first_name
+        else:
+            row["list_display_name"] = username
+
+    rows = sorted(
+        rows,
+        key=lambda row: (
+            (row["teacher"].last_name or "").strip().lower(),
+            (row["teacher"].first_name or "").strip().lower(),
+            (row["teacher"].username or "").strip().lower(),
+        ),
+    )
     teacher_lookup = {row["teacher"].id: row["teacher"] for row in rows}
     teaching_user_ids = (
         set(_teaching_user_ids_for_period(period))
@@ -3480,7 +3569,17 @@ def teacher_codes(request):
     if not _can_access_teacher_panel(request.user):
         return redirect("home")
 
-    context = _teacher_code_overview(request.user)
+    available_periods = _teacher_available_periods(request.user)
+    selected_period, selected_year, selected_semester = _select_period_from_list(available_periods, request)
+    year_options, semester_options = _period_filter_options(available_periods)
+
+    context = _teacher_code_overview(request.user, period=selected_period)
+    context["selected_academic_year"] = selected_year
+    context["selected_semester"] = selected_semester
+    context["period_year_options"] = year_options
+    context["period_semester_options"] = semester_options
+    context["period_options"] = available_periods
+    context["selected_period_id"] = str(selected_period.id) if selected_period else ""
     context["active"] = "codes"
     return render(request, "teacher/teacher_codes.html", context)
 

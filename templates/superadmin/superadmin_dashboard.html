@@ -1,4 +1,4 @@
-﻿{% extends "superadmin/base_superadmin.html" %} {% block title %}Superadmin Dashboard | BISU
+{% extends "superadmin/base_superadmin.html" %} {% block title %}Superadmin Dashboard | BISU
 TES{% endblock %} {% block content %}
 <style>
   .dashboard-shell {
@@ -249,13 +249,15 @@ TES{% endblock %} {% block content %}
 
   <div class="kpi-grid">
     <div class="kpi-card">
-      <div class="kpi-label">Authorized Emails</div>
+      <div class="kpi-label">Faculty</div>
       <div class="kpi-value">{{ total_allowed|default:"0" }}</div>
+      <div class="kpi-note">In {{ dashboard_scope_label }}</div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-label">Registered Users</div>
+      <div class="kpi-label">Students</div>
       <div class="kpi-value">{{ total_registered|default:"0" }}</div>
+      <div class="kpi-note">In {{ dashboard_scope_label }}</div>
     </div>
 
     <div class="kpi-card">

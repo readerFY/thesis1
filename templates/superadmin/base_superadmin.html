@@ -98,14 +98,18 @@
 
       .layout {
         display: grid;
-        grid-template-columns: 260px 1fr;
+        grid-template-columns: 240px 1fr;
         height: calc(100vh - 56px);
         min-height: 0;
         transition: grid-template-columns 0.22s ease;
         overflow: hidden;
+        position: relative;
       }
       .layout.sidebar-collapsed {
         grid-template-columns: 86px 1fr;
+      }
+      .layout.sidebar-collapsed .sidebar-toggle {
+        left: calc(86px - 16px);
       }
       .sidebar {
         background:
@@ -124,7 +128,7 @@
       .sidebar-head {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-start;
         gap: 10px;
       }
       .sidebar-role {
@@ -144,9 +148,9 @@
         color: #4f5f7a;
       }
       .sidebar-toggle {
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
         border: 1px solid rgba(129, 0, 123, 0.16);
         background: linear-gradient(135deg, #ffffff, #edf2ff);
         color: var(--p);
@@ -154,11 +158,17 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        transition: transform 0.15s ease, background 0.15s ease;
+        transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        position: absolute;
+        top: 18px;
+        left: calc(240px - 16px);
+        z-index: 4;
+        box-shadow: 0 8px 16px rgba(15, 23, 42, 0.14);
       }
       .sidebar-toggle:hover {
-        background: linear-gradient(135deg, #f9f7ff, #e3ecff);
-        transform: translateY(-1px);
+        background: rgba(129, 0, 123, 0.08);
+        transform: translate(-1px, -1px);
+        box-shadow: 0 10px 18px rgba(15, 23, 42, 0.18);
       }
       .sidebar-toggle i,
       .sidebar-toggle svg {
@@ -173,7 +183,7 @@
         margin-top: 12px;
       }
       .nav-footer {
-        margin-top: 12px;
+        margin-top: auto;
         padding-top: 12px;
         border-top: 1px solid rgba(129, 0, 123, 0.16);
       }
@@ -183,11 +193,11 @@
       .nav a,
       .nav .nav-logout-btn {
         text-decoration: none;
-        padding: 10px 12px;
-        border-radius: 12px;
-        color: #111827;
-        border: 1px solid rgba(129, 0, 123, 0.16);
-        background: rgba(255, 255, 255, 0.62);
+        padding: 9px 4px;
+        border-radius: 0;
+        color: #334155;
+        border: 0;
+        background: transparent;
         font-weight: 800;
         font-size: 13px;
         display: flex;
@@ -195,34 +205,36 @@
         align-items: center;
         gap: 10px;
         position: relative;
-        overflow: hidden;
-        transition: all 0.16s ease;
+        overflow: visible;
+        transition: color 0.16s ease, transform 0.16s ease;
       }
-      .nav a::before,
-      .nav .nav-logout-btn::before {
+      .nav a::after,
+      .nav .nav-logout-btn::after {
         content: "";
         position: absolute;
-        inset: 0;
-        background: linear-gradient(135deg, rgba(129, 0, 123, 0.14), rgba(129, 0, 123, 0.05));
-        opacity: 0;
-        transition: opacity 0.16s ease;
+        left: 4px;
+        bottom: 4px;
+        width: 0;
+        height: 2px;
+        background: linear-gradient(90deg, var(--p), var(--p2));
+        border-radius: 999px;
+        transition: width 0.16s ease;
       }
       .nav a:hover,
       .nav .nav-logout-btn:hover {
-        background: rgba(255, 255, 255, 0.85);
-        border-color: rgba(129, 0, 123, 0.28);
-        transform: translateX(6px);
-        box-shadow: 0 10px 16px rgba(129, 0, 123, 0.16);
+        color: var(--p);
+        transform: translateX(4px);
       }
-      .nav a:hover::before,
-      .nav .nav-logout-btn:hover::before {
-        opacity: 1;
+      .nav a:hover::after,
+      .nav .nav-logout-btn:hover::after {
+        width: 26px;
       }
       .nav a.active {
-        background: linear-gradient(135deg, #81007b, #5a0056);
-        color: #fff;
-        border-color: transparent;
-        box-shadow: 0 12px 20px rgba(90, 0, 86, 0.28);
+        color: var(--p2);
+        font-weight: 900;
+      }
+      .nav a.active::after {
+        width: 36px;
       }
       .nav-logout-form {
         margin: 0;
@@ -231,6 +243,7 @@
         width: 100%;
         font-family: inherit;
         cursor: pointer;
+        text-align: left;
       }
       .nav-main {
         display: inline-flex;
@@ -408,13 +421,10 @@
       .layout.sidebar-collapsed .nav-label {
         display: none;
       }
-      .layout.sidebar-collapsed .sidebar-head {
-        justify-content: flex-end;
-      }
       .layout.sidebar-collapsed .nav a,
       .layout.sidebar-collapsed .nav .nav-logout-btn {
         justify-content: center;
-        padding: 10px;
+        padding: 10px 6px;
       }
       .layout.sidebar-collapsed .nav-main {
         justify-content: center;
@@ -517,6 +527,14 @@
         }
         .sidebar-toggle {
           display: inline-flex;
+          position: absolute;
+          top: 12px;
+          right: 12px;
+          left: auto;
+          width: 34px;
+          height: 34px;
+          border-radius: 10px;
+          box-shadow: none;
         }
         .main {
           padding: 12px;
@@ -573,15 +591,6 @@
       <aside class="sidebar">
         <div class="sidebar-head">
           <span class="sidebar-role">Superadmin</span>
-          <button
-            type="button"
-            class="sidebar-toggle"
-            id="sidebarToggle"
-            aria-label="Toggle sidebar"
-            title="Toggle sidebar"
-          >
-            <i data-lucide="panel-left-close"></i>
-          </button>
         </div>
         <div class="muted sidebar-description">Manage setup and users.</div>
 
@@ -652,6 +661,15 @@
           </nav>
         </div>
       </aside>
+      <button
+        type="button"
+        class="sidebar-toggle"
+        id="sidebarToggle"
+        aria-label="Toggle sidebar"
+        title="Toggle sidebar"
+      >
+        <i data-lucide="panel-left-close"></i>
+      </button>
 
       <main class="main">
         {% if messages %}
