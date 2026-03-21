@@ -1,4 +1,4 @@
-{% extends "superadmin/base_superadmin.html" %}
+﻿{% extends "superadmin/base_superadmin.html" %}
 {% block title %}Course Offerings | BISU TES{% endblock %}
 {% block content %}
 <style>
@@ -54,6 +54,57 @@
 
   .offering-row-actions .btn {
     white-space: nowrap;
+  }
+
+  .offering-row-actions .generate-code-disabled {
+    opacity: 0.55;
+    pointer-events: none;
+    cursor: not-allowed;
+  }
+
+  .generate-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1500;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+    max-width: min(460px, calc(100vw - 30px));
+    line-height: 1.4;
+  }
+
+  .generate-toast.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .generate-toast.success {
+    border-color: rgba(34, 197, 94, 0.4);
+    background: rgba(34, 197, 94, 0.12);
+    color: #166534;
+  }
+
+  .generate-toast.info {
+    border-color: rgba(59, 130, 246, 0.35);
+    background: rgba(59, 130, 246, 0.1);
+    color: #1d4ed8;
+  }
+
+  .generate-toast.error {
+    border-color: rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.1);
+    color: #b91c1c;
   }
 
   .offering-empty {
@@ -409,8 +460,10 @@
           data-college-id="{{ row.course.department.college_id|default_if_none:'' }}"
           data-department-id="{{ row.course.department_id|default_if_none:'' }}"
           data-course-id="{{ row.course_id|default_if_none:'' }}"
+          data-subject-id="{{ row.subject_id|default_if_none:'' }}"
           data-course-code="{{ row.course_code|default_if_none:''|escape }}"
           data-course-name="{{ row.course_name|default_if_none:''|escape }}"
+          data-subject="{{ row.subject.subject_code|escape }} - {{ row.subject.subject_title|escape }}"
           data-course="{{ row.course.name|default:'No Course Assigned'|escape }}"
           data-college="{{ row.course.department.college.name|default:'-'|escape }}"
           data-department="{{ row.course.department.name|default:'-'|escape }}"
@@ -431,17 +484,14 @@
 
         {% if open_period %}
           {% if row.current_period_code %}
-          <span
-            class="btn secondary"
-            style="opacity: 0.55; pointer-events: none; cursor: not-allowed"
-            title="A code already exists for this class in the open period."
-          >
+          <span class="btn secondary generate-code-disabled" title="A code already exists for this class in the open period.">
             Generate Code
           </span>
           {% else %}
           <a
-            class="btn secondary"
+            class="btn secondary js-generate-code"
             href="{% url 'course_offering_generate_code' row.pk %}?next={{ request.get_full_path|urlencode }}"
+            data-offering-id="{{ row.pk }}"
           >
             Generate Code
           </a>
@@ -476,18 +526,40 @@
         <div class="offering-detail-cell">
           <span class="offering-detail-label">Course Code</span>
           <span class="offering-detail-value js-inline-value" id="detail-course-code">-</span>
-          <input class="js-inline-control" id="detail-edit-course-code" type="text" name="course_code" required />
+          <input class="js-inline-control" id="detail-edit-course-code" type="text" readonly />
         </div>
         <div class="offering-detail-cell">
           <span class="offering-detail-label">Course Name</span>
           <span class="offering-detail-value js-inline-value" id="detail-course-name">-</span>
-          <input class="js-inline-control" id="detail-edit-course-name" type="text" name="course_name" required />
+          <input class="js-inline-control" id="detail-edit-course-name" type="text" readonly />
         </div>
         <div class="offering-detail-cell">
           <span class="offering-detail-label">Course</span>
           <span class="offering-detail-value js-inline-value" id="detail-course">-</span>
           <select class="js-inline-control" id="detail-edit-course" name="course" required>
             <option value="">Select Course</option>
+          </select>
+        </div>
+        <div class="offering-detail-cell full">
+          <span class="offering-detail-label">Subject (Catalog)</span>
+          <span class="offering-detail-value js-inline-value" id="detail-subject">-</span>
+          <input
+            class="js-inline-control teacher-search-input"
+            id="detail-edit-subject-search"
+            type="text"
+            placeholder="Search subject code or title..."
+            autocomplete="off"
+          />
+          <div class="teacher-search-results" id="detail-edit-subject-results"></div>
+          <select
+            class="teacher-search-source"
+            id="detail-edit-subject"
+            name="subject"
+          >
+            <option value="">Select Subject</option>
+            {% for subject in subjects %}
+            <option value="{{ subject.id }}">{{ subject.subject_code }} - {{ subject.subject_title }}</option>
+            {% endfor %}
           </select>
         </div>
         <div class="offering-detail-cell">
@@ -631,14 +703,32 @@
         {{ add_form.course }}
       </div>
 
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label" for="id_subject_search">{{ add_form.subject.label }}</label>
+        <input
+          id="id_subject_search"
+          class="teacher-search-input"
+          type="text"
+          placeholder="Search subject code or title..."
+          autocomplete="off"
+        />
+        <div class="teacher-search-results" id="id_subject_results"></div>
+        <div class="teacher-search-source">
+          {{ add_form.subject }}
+        </div>
+        {% if subject_catalog_enabled %}
+        <div class="muted" style="margin-top: 6px">Code and title are auto-filled from selected subject.</div>
+        {% endif %}
+      </div>
+
       <div class="row" style="margin-top: 10px">
         <div style="flex: 1; min-width: 220px">
-          <label class="edit-label" for="id_course_code">{{ add_form.course_code.label }}</label>
-          {{ add_form.course_code }}
+          <label class="edit-label" for="id_course_code">Subject Code</label>
+          <input id="id_course_code" type="text" readonly />
         </div>
         <div style="flex: 1; min-width: 220px">
-          <label class="edit-label" for="id_course_name">{{ add_form.course_name.label }}</label>
-          {{ add_form.course_name }}
+          <label class="edit-label" for="id_course_name">Subject Title</label>
+          <input id="id_course_name" type="text" readonly />
         </div>
       </div>
 
@@ -669,6 +759,8 @@
   </div>
 </div>
 
+<div id="offering-code-toast" class="generate-toast" role="status" aria-live="polite"></div>
+
 <script>
   (function () {
     const addModal = document.getElementById("add-course-offering-modal");
@@ -683,6 +775,9 @@
     const detailEditOpenButton = detailModal ? detailModal.querySelector(".js-open-inline-edit") : null;
     const detailEditCancelButton = detailModal ? detailModal.querySelector(".js-cancel-inline-edit") : null;
     const detailButtons = Array.from(document.querySelectorAll(".js-open-details"));
+    const generateButtons = Array.from(document.querySelectorAll(".js-generate-code"));
+    const generateToast = document.getElementById("offering-code-toast");
+    let toastTimer = null;
     let activeDetailTrigger = null;
 
     const setInlineEditing = (isEditing) => {
@@ -703,9 +798,15 @@
         if (inlineTeacherSearch) {
           inlineTeacherSearch.hideResults();
         }
+        if (inlineSubjectSearch) {
+          inlineSubjectSearch.hideResults();
+        }
       }
       if (modal === addModal && addTeacherSearch) {
         addTeacherSearch.hideResults();
+      }
+      if (modal === addModal && addSubjectSearch) {
+        addSubjectSearch.hideResults();
       }
     };
 
@@ -715,14 +816,37 @@
       modal.setAttribute("aria-hidden", "false");
     };
 
-    const createTeacherSearch = (select, searchInput, resultBox) => {
+    const showGenerateToast = (message, level) => {
+      if (!generateToast || !message) return;
+      generateToast.textContent = message;
+      generateToast.classList.remove("success", "info", "error");
+      generateToast.classList.add(level || "info");
+      generateToast.classList.add("show");
+      if (toastTimer) {
+        window.clearTimeout(toastTimer);
+      }
+      toastTimer = window.setTimeout(() => {
+        generateToast.classList.remove("show");
+      }, 2600);
+    };
+
+    const replaceGenerateButtonWithDisabled = (button, hintText) => {
+      if (!button || !button.parentNode) return;
+      const locked = document.createElement("span");
+      locked.className = "btn secondary generate-code-disabled";
+      locked.title = hintText || "A code already exists for this class in the open period.";
+      locked.textContent = "Generate Code";
+      button.parentNode.replaceChild(locked, button);
+    };
+
+    const createSelectSearch = (select, searchInput, resultBox) => {
       if (!select || !searchInput || !resultBox) return null;
 
       const hideResults = () => {
         resultBox.classList.remove("show");
       };
 
-      const getTeacherOptions = () =>
+      const getOptions = () =>
         Array.from(select.options).filter((option) => option.value);
 
       const syncFromSelect = () => {
@@ -738,7 +862,7 @@
 
       const renderResults = (queryText) => {
         const query = (queryText || "").trim().toLowerCase();
-        const matches = getTeacherOptions()
+        const matches = getOptions()
           .filter((option) => !query || option.textContent.toLowerCase().includes(query))
           .slice(0, 25);
 
@@ -893,6 +1017,11 @@
           addTeacherSearch.syncFromSelect();
           addTeacherSearch.hideResults();
         }
+        if (target === addModal && addSubjectSearch) {
+          addSubjectSearch.syncFromSelect();
+          addSubjectSearch.hideResults();
+          syncAddSubjectFields();
+        }
       });
     });
 
@@ -905,6 +1034,7 @@
       courseCode: document.getElementById("detail-course-code"),
       courseName: document.getElementById("detail-course-name"),
       course: document.getElementById("detail-course"),
+      subject: document.getElementById("detail-subject"),
       teacher: document.getElementById("detail-teacher"),
       college: document.getElementById("detail-college"),
       department: document.getElementById("detail-department"),
@@ -922,6 +1052,9 @@
       teacher: document.getElementById("detail-edit-teacher"),
       teacherSearch: document.getElementById("detail-edit-teacher-search"),
       teacherResults: document.getElementById("detail-edit-teacher-results"),
+      subject: document.getElementById("detail-edit-subject"),
+      subjectSearch: document.getElementById("detail-edit-subject-search"),
+      subjectResults: document.getElementById("detail-edit-subject-results"),
       college: document.getElementById("detail-edit-college"),
       department: document.getElementById("detail-edit-department"),
       course: document.getElementById("detail-edit-course"),
@@ -935,16 +1068,31 @@
     const addTeacherSelect = addModal ? addModal.querySelector("#id_teacher") : null;
     const addTeacherSearchInput = addModal ? addModal.querySelector("#id_teacher_search") : null;
     const addTeacherResults = addModal ? addModal.querySelector("#id_teacher_results") : null;
+    const addSubjectSelect = addModal ? addModal.querySelector("#id_subject") : null;
+    const addSubjectSearchInput = addModal ? addModal.querySelector("#id_subject_search") : null;
+    const addSubjectResults = addModal ? addModal.querySelector("#id_subject_results") : null;
+    const addCourseCodeInput = addModal ? addModal.querySelector("#id_course_code") : null;
+    const addCourseNameInput = addModal ? addModal.querySelector("#id_course_name") : null;
 
-    const inlineTeacherSearch = createTeacherSearch(
+    const inlineTeacherSearch = createSelectSearch(
       editFields.teacher,
       editFields.teacherSearch,
       editFields.teacherResults,
     );
-    const addTeacherSearch = createTeacherSearch(
+    const inlineSubjectSearch = createSelectSearch(
+      editFields.subject,
+      editFields.subjectSearch,
+      editFields.subjectResults,
+    );
+    const addTeacherSearch = createSelectSearch(
       addTeacherSelect,
       addTeacherSearchInput,
       addTeacherResults,
+    );
+    const addSubjectSearch = createSelectSearch(
+      addSubjectSelect,
+      addSubjectSearchInput,
+      addSubjectResults,
     );
 
     const setSelectValue = (select, value) => {
@@ -959,12 +1107,69 @@
       input.value = value && String(value).trim() ? String(value).trim() : "";
     };
 
+    const parseSubjectOption = (optionText) => {
+      const text = (optionText || "").trim();
+      if (!text) {
+        return { code: "", title: "" };
+      }
+      const separator = " - ";
+      const separatorIndex = text.indexOf(separator);
+      if (separatorIndex < 0) {
+        return { code: text, title: text };
+      }
+      return {
+        code: text.slice(0, separatorIndex).trim(),
+        title: text.slice(separatorIndex + separator.length).trim(),
+      };
+    };
+
+    const syncInlineSubjectFields = () => {
+      const subjectSelect = editFields.subject;
+      const codeInput = editFields.courseCode;
+      const nameInput = editFields.courseName;
+      if (!subjectSelect || !codeInput || !nameInput) return;
+
+      codeInput.readOnly = true;
+      nameInput.readOnly = true;
+      const selected = subjectSelect.options[subjectSelect.selectedIndex];
+      if (!selected || !selected.value) {
+        codeInput.value = "";
+        nameInput.value = "";
+        return;
+      }
+
+      const parsed = parseSubjectOption(selected.textContent);
+      codeInput.value = parsed.code;
+      nameInput.value = parsed.title;
+    };
+
+    const syncAddSubjectFields = () => {
+      if (!addSubjectSelect || !addCourseCodeInput || !addCourseNameInput) return;
+
+      addCourseCodeInput.readOnly = true;
+      addCourseNameInput.readOnly = true;
+      const selected = addSubjectSelect.options[addSubjectSelect.selectedIndex];
+      if (!selected || !selected.value) {
+        addCourseCodeInput.value = "";
+        addCourseNameInput.value = "";
+        return;
+      }
+
+      const parsed = parseSubjectOption(selected.textContent);
+      addCourseCodeInput.value = parsed.code;
+      addCourseNameInput.value = parsed.title;
+    };
+
     const populateInlineForm = async (details) => {
       if (!detailForm) return;
       detailForm.action = details.editUrl || "";
       setSelectValue(editFields.teacher, details.teacherId);
       if (inlineTeacherSearch) {
         inlineTeacherSearch.syncFromSelect();
+      }
+      setSelectValue(editFields.subject, details.subjectId);
+      if (inlineSubjectSearch) {
+        inlineSubjectSearch.syncFromSelect();
       }
       setSelectValue(editFields.college, details.collegeId);
       setInputValue(editFields.courseCode, details.courseCode);
@@ -983,12 +1188,14 @@
       await loadCoursesForSelect(details.departmentId, editFields.course, details.courseId);
       setSelectValue(editFields.department, details.departmentId);
       setSelectValue(editFields.course, details.courseId);
+      syncInlineSubjectFields();
     };
 
     const setDetailValues = (details) => {
       setText(detailNodes.courseCode, details.courseCode);
       setText(detailNodes.courseName, details.courseName);
       setText(detailNodes.course, details.course);
+      setText(detailNodes.subject, details.subject);
       setText(detailNodes.teacher, details.teacher);
       setText(detailNodes.college, details.college);
       setText(detailNodes.department, details.department);
@@ -1022,11 +1229,64 @@
       if (inlineTeacherSearch) {
         inlineTeacherSearch.hideResults();
       }
+      if (inlineSubjectSearch) {
+        inlineSubjectSearch.hideResults();
+      }
     };
 
     detailButtons.forEach((button) => {
       button.addEventListener("click", function () {
         openDetails(button);
+      });
+    });
+
+    generateButtons.forEach((button) => {
+      button.addEventListener("click", async function (event) {
+        event.preventDefault();
+        if (button.dataset.loading === "1") {
+          return;
+        }
+
+        const originalText = button.textContent.trim();
+        button.dataset.loading = "1";
+        button.textContent = "Generating...";
+        button.style.pointerEvents = "none";
+
+        try {
+          const response = await fetch(button.href, {
+            headers: {
+              "X-Requested-With": "XMLHttpRequest",
+              Accept: "application/json",
+            },
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || payload.ok === false) {
+            throw new Error(payload.message || "Unable to generate code right now.");
+          }
+
+          const level = payload.level || "success";
+          showGenerateToast(payload.message || "Code generated.", level);
+          const offeringId = String(payload.offering_id || button.dataset.offeringId || "");
+          const detailTrigger = detailButtons.find((detailButton) => String(detailButton.dataset.offeringId) === offeringId);
+          if (detailTrigger && payload.code_value) {
+            detailTrigger.dataset.periodCode = payload.code_value;
+            if (activeDetailTrigger === detailTrigger) {
+              setDetailValues(detailTrigger.dataset);
+            }
+          }
+          replaceGenerateButtonWithDisabled(
+            button,
+            "A code already exists for this class in the open period.",
+          );
+        } catch (error) {
+          showGenerateToast(error.message || "Unable to generate code right now.", "error");
+          button.textContent = originalText;
+          button.style.pointerEvents = "";
+          button.dataset.loading = "0";
+          return;
+        }
+
+        button.dataset.loading = "0";
       });
     });
 
@@ -1039,6 +1299,11 @@
         if (inlineTeacherSearch) {
           inlineTeacherSearch.syncFromSelect();
           inlineTeacherSearch.hideResults();
+        }
+        if (inlineSubjectSearch) {
+          inlineSubjectSearch.syncFromSelect();
+          inlineSubjectSearch.hideResults();
+          syncInlineSubjectFields();
         }
         const focusTarget = detailForm
           ? detailForm.querySelector(".teacher-search-input, .js-inline-control")
@@ -1067,6 +1332,15 @@
       editFields.department.addEventListener("change", function () {
         loadCoursesForSelect(editFields.department.value, editFields.course, "");
       });
+
+      if (editFields.subject) {
+        editFields.subject.addEventListener("change", function () {
+          syncInlineSubjectFields();
+          if (inlineSubjectSearch) {
+            inlineSubjectSearch.syncFromSelect();
+          }
+        });
+      }
     }
 
     if (addModal) {
@@ -1085,6 +1359,16 @@
             loadCoursesForSelect(departmentSelect.value, courseSelect, "");
           });
         }
+
+        if (addSubjectSelect) {
+          addSubjectSelect.addEventListener("change", function () {
+            syncAddSubjectFields();
+            if (addSubjectSearch) {
+              addSubjectSearch.syncFromSelect();
+            }
+          });
+          syncAddSubjectFields();
+        }
       }
     }
 
@@ -1094,6 +1378,11 @@
       if (addTeacherSearch) {
         addTeacherSearch.syncFromSelect();
         addTeacherSearch.hideResults();
+      }
+      if (addSubjectSearch) {
+        addSubjectSearch.syncFromSelect();
+        addSubjectSearch.hideResults();
+        syncAddSubjectFields();
       }
     }
     const openDetailId = params.get("open_detail");

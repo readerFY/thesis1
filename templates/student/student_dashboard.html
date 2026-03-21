@@ -19,17 +19,6 @@
     width: 100%;
     max-width: 520px;
   }
-  .plus-btn {
-    min-width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    padding: 0 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-size: 13px;
-  }
   .subject-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -48,6 +37,21 @@
     font-weight: 800;
     white-space: nowrap;
   }
+  .dashboard-kpi-row {
+    margin-top: 14px;
+  }
+  .dashboard-kpi-card {
+    flex: 1;
+    min-width: 220px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.08);
+  }
+  .dashboard-kpi-row .dashboard-kpi-card:nth-child(1) {
+    background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
+  }
+  .dashboard-kpi-row .dashboard-kpi-card:nth-child(2) {
+    background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
+  }
 </style>
 
 <div{% if request.GET.view != 'history' %} class="card"{% endif %}>
@@ -59,7 +63,7 @@
         Submit and manage your evaluations here.
       </div>
     </div>
-    <div class="row" style="align-items: flex-end; flex-direction: column; gap: 8px">
+    <div>
       <div class="period-mini">
         {% if period %}
         A.Y. {{ period.academic_year|default:"N/A" }} | {{ period.get_semester_display }}
@@ -67,21 +71,17 @@
         No Open Period
         {% endif %}
       </div>
-      <button type="button" class="btn plus-btn" id="openEnrollModal" title="Enroll Subject">
-        <span style="font-size: 18px; line-height: 1">+</span>
-        Add Subject
-      </button>
     </div>
   </div>
 
-  <div class="row" style="margin-top: 14px">
-    <div class="card" style="flex: 1; min-width: 220px">
+  <div class="row dashboard-kpi-row">
+    <div class="card dashboard-kpi-card">
       <div class="muted">Evaluation Subjects</div>
       <div style="font-size: 28px; font-weight: 900">{{ pending_count }}</div>
       <div class="muted">Subjects ready for evaluation.</div>
     </div>
 
-    <div class="card" style="flex: 1; min-width: 220px">
+    <div class="card dashboard-kpi-card">
       <div class="muted">Evaluation Status</div>
       <div style="font-size: 28px; font-weight: 900">{{ submission_count }}</div>
       <div class="muted">Total submitted evaluations.</div>
@@ -117,7 +117,7 @@
     </div>
     {% else %}
     <div class="muted" style="margin-top: 12px">
-      No pending subjects. Click <b>+ Add Subject</b> to enroll using an evaluation code.
+      No pending subjects. Click <b>Add Subject</b> in the top bar to enroll using an evaluation code.
     </div>
     {% endif %}
   </div>
@@ -174,9 +174,8 @@
 
 <div class="enroll-modal" id="enrollModal" hidden>
   <div class="card enroll-modal-card">
-    <div class="row" style="justify-content: space-between; align-items: center">
+    <div class="row" style="align-items: center">
       <h3 style="margin: 0; color: var(--p)">Enroll Subject</h3>
-      <button type="button" class="btn secondary" data-close-enroll>Close</button>
     </div>
     <div class="muted" style="margin-top: 6px">
       Enter the evaluation code provided by your instructor.
@@ -197,7 +196,7 @@
 <script>
   (function () {
     const modal = document.getElementById("enrollModal");
-    const openBtn = document.getElementById("openEnrollModal");
+    const topbarOpenBtn = document.getElementById("openEnrollTopbarBtn");
     if (!modal) return;
 
     const openModal = () => {
@@ -209,8 +208,11 @@
       document.body.style.overflow = "";
     };
 
-    if (openBtn) {
-      openBtn.addEventListener("click", openModal);
+    if (topbarOpenBtn) {
+      topbarOpenBtn.addEventListener("click", function (event) {
+        event.preventDefault();
+        openModal();
+      });
     }
 
     modal.querySelectorAll("[data-close-enroll]").forEach((btn) => {

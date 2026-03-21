@@ -7,13 +7,45 @@
   }
 
   .user-mgmt-scroll table {
-    width: max-content;
-    min-width: 1540px;
+    width: 100%;
+    min-width: 860px;
   }
 
   .user-mgmt-scroll th,
   .user-mgmt-scroll td {
     white-space: nowrap;
+  }
+
+  .user-mgmt-scroll th:nth-child(1),
+  .user-mgmt-scroll td:nth-child(1) {
+    width: 32%;
+  }
+
+  .user-mgmt-scroll th:nth-child(2),
+  .user-mgmt-scroll td:nth-child(2) {
+    width: 18%;
+  }
+
+  .user-mgmt-scroll th:nth-child(3),
+  .user-mgmt-scroll td:nth-child(3) {
+    width: 22%;
+  }
+
+  .user-mgmt-scroll th:nth-child(4),
+  .user-mgmt-scroll td:nth-child(4) {
+    width: 12%;
+  }
+
+  .user-mgmt-scroll th:nth-child(5),
+  .user-mgmt-scroll td:nth-child(5) {
+    width: 16%;
+    text-align: right;
+  }
+
+  .user-mgmt-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
   }
 
   .edit-modal {
@@ -191,6 +223,60 @@
     gap: 8px;
   }
 
+  .user-name-cell {
+    font-weight: 800;
+    color: var(--p);
+  }
+
+  .user-name-cell .muted {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .user-detail-grid {
+    margin-top: 8px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .user-detail-item {
+    display: grid;
+    grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 7px 0;
+    border-bottom: 1px solid #eef2f7;
+  }
+
+  .user-detail-item .edit-label {
+    margin: 0;
+    padding-top: 2px;
+  }
+
+  .user-detail-value {
+    color: #0f172a;
+    font-weight: 400;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+
+  .modal-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .icon-btn.view {
+    color: #0369a1;
+    border-color: rgba(3, 105, 161, 0.24);
+    background: #f0f9ff;
+  }
+
+  .icon-btn.view:hover {
+    background: #e0f2fe;
+  }
+
   @media (max-width: 1200px) {
     .filter-grid {
       grid-template-columns: repeat(3, minmax(180px, 1fr));
@@ -213,6 +299,11 @@
     .filter-actions .btn {
       flex: 1;
       text-align: center;
+    }
+
+    .user-detail-item {
+      grid-template-columns: 1fr;
+      gap: 4px;
     }
   }
 </style>
@@ -298,23 +389,27 @@
     <table>
       <thead>
         <tr>
-          <th>Email</th>
-          <th>Authorized Role</th>
-          <th>Registered</th>
+          <th>Name</th>
           <th>Username</th>
-          <th>First Name</th>
-          <th>Last Name</th>
-          <th>Registered At</th>
-          <th>College</th>
-          <th>Department</th>
-          <th>Course</th>
+          <th>Role</th>
+          <th>Registered</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for r in rows %}
         <tr>
-          <td>{{ r.email }}</td>
+          <td class="user-name-cell">
+            {% if r.user_last_name or r.user_first_name %}
+              {{ r.user_last_name|default:"" }}{% if r.user_first_name %}, {{ r.user_first_name }}{% endif %}
+            {% elif r.user_username %}
+              {{ r.user_username }}
+              <span class="muted">No name on file</span>
+            {% else %}
+              <span class="muted">No name on file</span>
+            {% endif %}
+          </td>
+          <td>{{ r.user_username|default:"-" }}</td>
           <td><span class="pill">{{ r.get_allowed_type_display }}</span></td>
           <td>
             {% if r.is_registered_live %}
@@ -327,34 +422,16 @@
             </span>
             {% endif %}
           </td>
-          <td>{{ r.user_username }}</td>
-          <td>{{ r.user_first_name }}</td>
-          <td>{{ r.user_last_name }}</td>
-          <td>{% if r.user_registered_at %}{{ r.user_registered_at|date:"M d, Y h:i A" }}{% endif %}</td>
-          <td>{{ r.user_college|default:"-" }}</td>
-          <td>{{ r.user_department|default:"-" }}</td>
-          <td>{{ r.user_course|default:"-" }}</td>
           <td>
-            <div style="display: flex; gap: 6px">
-              {% if can_manage_privileged_roles or r.allowed_type != "admin" and r.allowed_type != "superadmin" %}
+            <div class="user-mgmt-actions">
               <button
                 type="button"
-                class="icon-btn edit js-open-modal"
-                data-modal-target="edit-user-{{ r.pk }}"
-                title="Edit"
+                class="icon-btn view js-open-modal"
+                data-modal-target="view-user-{{ r.pk }}"
+                title="View"
               >
-                <i data-lucide="pencil"></i>
+                <i data-lucide="eye"></i>
               </button>
-              {% else %}
-              <button
-                type="button"
-                class="icon-btn edit"
-                title="Only superadmin can manage admin and superadmin accounts"
-                disabled
-              >
-                <i data-lucide="lock"></i>
-              </button>
-              {% endif %}
               <a class="icon-btn delete" href="{% url 'allowed_email_delete' r.pk %}" title="Delete">
                 <i data-lucide="trash-2"></i>
               </a>
@@ -363,7 +440,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="11" class="muted">No records found.</td>
+          <td colspan="5" class="muted">No records found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -444,6 +521,109 @@ secretary@bisu.edu.ph,admin</pre>
 </div>
 
 {% for r in rows %}
+<div class="edit-modal" id="view-user-{{ r.pk }}" aria-hidden="true">
+  <div class="edit-modal-card modal-medium" role="dialog" aria-modal="true" aria-labelledby="view-user-title-{{ r.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="view-user-title-{{ r.pk }}">User Information</h3>
+      <div class="modal-head-actions">
+        {% if can_manage_privileged_roles or r.allowed_type != "admin" and r.allowed_type != "superadmin" %}
+        <button
+          type="button"
+          class="icon-btn edit js-open-modal"
+          data-modal-target="edit-user-{{ r.pk }}"
+          title="Edit"
+        >
+          <i data-lucide="pencil"></i>
+        </button>
+        {% else %}
+        <button
+          type="button"
+          class="icon-btn edit"
+          title="Only superadmin can manage admin and superadmin accounts"
+          disabled
+        >
+          <i data-lucide="lock"></i>
+        </button>
+        {% endif %}
+        <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <p class="edit-modal-hint">Review user registration and profile details.</p>
+
+    <div class="user-detail-grid">
+      <div class="user-detail-item">
+        <span class="edit-label">Name</span>
+        <div class="user-detail-value">
+          {% if r.user_last_name or r.user_first_name %}
+            {{ r.user_last_name|default:"" }}{% if r.user_first_name %}, {{ r.user_first_name }}{% endif %}
+          {% else %}
+            -
+          {% endif %}
+        </div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Username</span>
+        <div class="user-detail-value">{{ r.user_username|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Authorized Role</span>
+        <div class="user-detail-value">{{ r.get_allowed_type_display }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Registered</span>
+        <div class="user-detail-value">
+          {% if r.is_registered_live %}
+          <span class="registered-indicator registered-yes" title="Registered" role="img" aria-label="Registered">
+            <i data-lucide="circle-check"></i>
+          </span>
+          Registered
+          {% else %}
+          <span class="registered-indicator registered-no" title="Not Registered" role="img" aria-label="Not Registered">
+            <i data-lucide="circle-x"></i>
+          </span>
+          Not Registered
+          {% endif %}
+        </div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Email</span>
+        <div class="user-detail-value">{{ r.email }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Registered At</span>
+        <div class="user-detail-value">
+          {% if r.user_registered_at %}
+            {{ r.user_registered_at|date:"M d, Y h:i A" }}
+          {% else %}
+            -
+          {% endif %}
+        </div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">College</span>
+        <div class="user-detail-value">{{ r.user_college|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Department</span>
+        <div class="user-detail-value">{{ r.user_department|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Course</span>
+        <div class="user-detail-value">{{ r.user_course|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Supervisor Type</span>
+        <div class="user-detail-value">{{ r.user_supervisor_type|default:"-" }}</div>
+      </div>
+    </div>
+
+    <div class="edit-actions">
+      <button type="button" class="btn secondary js-modal-close">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="edit-modal" id="edit-user-{{ r.pk }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-user-title-{{ r.pk }}">
     <div class="edit-modal-head">
@@ -776,6 +956,12 @@ secretary@bisu.edu.ph,admin</pre>
         const modalId = button.dataset.modalTarget;
         const modal = document.getElementById(modalId);
         if (!modal) return;
+
+        modals.forEach((openModal) => {
+          if (openModal !== modal && openModal.classList.contains("show")) {
+            closeModal(openModal);
+          }
+        });
 
         const form = modal.querySelector(".js-user-edit-form");
         initializeDependentSelects(form);

@@ -104,7 +104,7 @@
         {% csrf_token %}
         <button class="btn secondary" type="submit">Load CMO Default Set</button>
       </form>
-      <a class="btn" href="{% url 'questionnaire_add' %}?type={{ current_type }}">+ Add Question</a>
+      <button type="button" class="btn js-open-edit" data-modal-target="add-question-modal">+ Add Question</button>
     </div>
   </div>
 
@@ -174,6 +174,76 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<div class="edit-modal" id="add-question-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-question-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="add-question-title">Add Questionnaire Item</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Add a new question to the selected questionnaire instrument.</p>
+
+    <form method="post" action="{% url 'questionnaire_add' %}?type={{ current_type }}">
+      {% csrf_token %}
+      <input type="hidden" name="_from_modal" value="1" />
+
+      <div class="edit-field">
+        <label class="edit-label" for="add-question-type">Instrument Type</label>
+        <select id="add-question-type" name="evaluator_type" required>
+          <option value="student" {% if current_type == "student" %}selected{% endif %}>Student (SET)</option>
+          <option value="supervisor" {% if current_type == "supervisor" %}selected{% endif %}>Supervisor (SEF)</option>
+        </select>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="add-question-section">Section</label>
+        <input id="add-question-section" type="text" name="section" />
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="add-question-section-desc">Section Description</label>
+        <textarea
+          id="add-question-section-desc"
+          name="section_description"
+          rows="4"
+          placeholder="Optional section description"
+        ></textarea>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="add-question-text">Question</label>
+        <textarea id="add-question-text" name="text" rows="3" required></textarea>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="add-question-guide">Suggested Means for Verification (SEF)</label>
+        <textarea
+          id="add-question-guide"
+          name="verification_guide"
+          rows="4"
+          placeholder="Optional for student instrument"
+        ></textarea>
+      </div>
+
+      <div class="edit-field">
+        <label class="edit-label" for="add-question-order">Display Order</label>
+        <input id="add-question-order" type="number" name="order" min="1" value="{{ rows|length|add:1 }}" required />
+      </div>
+
+      <div class="edit-field">
+        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
+          <input type="checkbox" name="is_active" checked />
+          Active
+        </label>
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -297,6 +367,19 @@
         }
       });
     });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("open_add") === "1") {
+      const modal = document.getElementById("add-question-modal");
+      if (modal) {
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector("input, select, textarea, button");
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      }
+    }
   })();
 </script>
 {% endblock %}

@@ -47,6 +47,11 @@
         align-items: center;
         box-shadow: 0 14px 30px rgba(129, 0, 123, 0.35);
       }
+      .topbar-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
       .brand {
         display: flex;
         align-items: center;
@@ -61,6 +66,28 @@
         height: 32px;
         border-radius: 8px;
         object-fit: contain;
+      }
+      .panel-switch-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .panel-switch-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+        transform: translateY(-1px);
+      }
+      .panel-switch-btn i,
+      .panel-switch-btn svg {
+        width: 18px;
+        height: 18px;
       }
       .logout-btn {
         background: transparent;
@@ -496,6 +523,68 @@
           box-shadow: none;
         }
       }
+
+      /* Unified shell theme across all role panels */
+      body {
+        background:
+          radial-gradient(900px 420px at 0% -10%, rgba(129, 0, 123, 0.18), transparent 62%),
+          radial-gradient(840px 380px at 100% 100%, rgba(56, 130, 246, 0.14), transparent 60%),
+          var(--bg);
+      }
+      .topbar {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #81007b 0%, #690064 45%, #4a0048 100%);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 14px 30px rgba(48, 30, 98, 0.36);
+      }
+      .topbar::before {
+        content: "";
+        position: absolute;
+        width: 260px;
+        height: 260px;
+        right: -90px;
+        top: -120px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(246, 195, 67, 0.35) 0%, rgba(246, 195, 67, 0) 72%);
+      }
+      .topbar::after {
+        content: none;
+      }
+      .brand,
+      .topbar-actions,
+      .logout-btn,
+      .panel-switch-btn {
+        position: relative;
+        z-index: 1;
+      }
+      .sidebar {
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(242, 246, 255, 0.9));
+        border-right: 1px solid rgba(129, 0, 123, 0.16);
+        box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.55);
+        backdrop-filter: blur(3px);
+      }
+      .side-title,
+      .sidebar-role {
+        color: #5a0056;
+      }
+      .sidebar-description {
+        color: #4f5f7a;
+      }
+      .sidebar-toggle {
+        border: 1px solid rgba(129, 0, 123, 0.16);
+        background: linear-gradient(135deg, #ffffff, #edf2ff);
+      }
+      .nav-footer {
+        border-top: 1px solid rgba(129, 0, 123, 0.16);
+      }
+      .card {
+        border: 1px solid rgba(129, 0, 123, 0.14);
+      }
+      .btn {
+        box-shadow: 0 12px 22px rgba(129, 0, 123, 0.18);
+      }
     </style>
   </head>
 
@@ -505,10 +594,21 @@
         <img class="logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
         BISU Teacher Evaluation System
       </div>
-      <form method="post" action="{% url 'logout' %}" class="logout-form">
-        {% csrf_token %}
-        <button type="submit" class="logout-btn">Logout</button>
-      </form>
+      <div class="topbar-actions">
+        <a
+          href="{% url 'student_dashboard' %}?open_enroll=1"
+          class="panel-switch-btn"
+          id="openEnrollTopbarBtn"
+          title="Add Subject"
+          aria-label="Add Subject"
+        >
+          <i data-lucide="plus"></i>
+        </a>
+        <form method="post" action="{% url 'logout' %}" class="logout-form">
+          {% csrf_token %}
+          <button type="submit" class="logout-btn">Logout</button>
+        </form>
+      </div>
     </div>
 
     <div class="layout">

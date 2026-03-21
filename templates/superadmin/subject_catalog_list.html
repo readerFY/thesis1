@@ -1,0 +1,439 @@
+{% extends "superadmin/base_superadmin.html" %} {% block title %}Subject Catalog
+| BISU TES{% endblock %} {% block content %}
+<style>
+  .subject-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.16s ease,
+      visibility 0.16s ease;
+    z-index: 1300;
+  }
+
+  .subject-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .subject-modal-card {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
+  }
+
+  .subject-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .subject-modal-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 19px;
+  }
+
+  .subject-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .subject-modal-close:hover {
+    background: #f8fafc;
+  }
+
+  .subject-modal-hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .subject-field {
+    margin-bottom: 10px;
+  }
+
+  .subject-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+
+  .subject-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+</style>
+
+<div class="card">
+  <div
+    class="row"
+    style="justify-content: space-between; align-items: flex-end"
+  >
+    <div>
+      <h2 style="margin: 0; color: var(--p)">Subject Catalog</h2>
+      <div class="muted">
+        Manage standardized subject codes and titles for teacher assignment.
+      </div>
+    </div>
+    <div class="row">
+      <button
+        type="button"
+        class="btn secondary js-open-modal"
+        data-modal-target="subject-import-modal"
+      >
+        Import CSV
+      </button>
+      <button
+        type="button"
+        class="btn js-open-modal"
+        data-modal-target="subject-add-modal"
+      >
+        + Add Subject
+      </button>
+    </div>
+  </div>
+
+  <form method="get" style="margin-top: 12px">
+    <input
+      name="q"
+      value="{{ q }}"
+      placeholder="Search subject code or title..."
+    />
+  </form>
+
+  <div style="margin-top: 12px">
+    <table>
+      <thead>
+        <tr>
+          <th>Subject Code</th>
+          <th>Subject Title</th>
+          <th>Offerings</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><b>{{ row.subject_code }}</b></td>
+          <td>{{ row.subject_title }}</td>
+          <td>{{ row.offerings_count }}</td>
+          <td>
+            <div style="display: flex; gap: 6px">
+              <button
+                type="button"
+                class="icon-btn edit js-open-modal"
+                data-modal-target="subject-edit-{{ row.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="icon-btn delete js-open-modal"
+                data-modal-target="subject-delete-{{ row.pk }}"
+                title="Delete"
+              >
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" class="muted">No subjects found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="subject-modal" id="subject-add-modal" aria-hidden="true">
+  <div
+    class="subject-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="subject-add-title"
+  >
+    <div class="subject-modal-head">
+      <h3 class="subject-modal-title" id="subject-add-title">Add Subject</h3>
+      <button
+        type="button"
+        class="subject-modal-close js-modal-close"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+    <p class="subject-modal-hint">
+      Add a subject code and title to the master catalog.
+    </p>
+
+    <form method="post" action="{% url 'subject_catalog_add' %}">
+      {% csrf_token %}
+      <div class="subject-field">
+        <label class="subject-label" for="subject-add-code">Subject Code</label>
+        <input id="subject-add-code" type="text" name="subject_code" required />
+      </div>
+      <div class="subject-field">
+        <label class="subject-label" for="subject-add-title-input"
+          >Subject Title</label
+        >
+        <input
+          id="subject-add-title-input"
+          type="text"
+          name="subject_title"
+          required
+        />
+      </div>
+      <div class="subject-actions">
+        <button type="button" class="btn secondary js-modal-close">
+          Cancel
+        </button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="subject-modal" id="subject-import-modal" aria-hidden="true">
+  <div
+    class="subject-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="subject-import-title"
+  >
+    <div class="subject-modal-head">
+      <h3 class="subject-modal-title" id="subject-import-title">
+        Import Subject Catalog
+      </h3>
+      <button
+        type="button"
+        class="subject-modal-close js-modal-close"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+    <p class="subject-modal-hint">
+      Upload CSV with <b>subject_code</b> and <b>subject_title</b>. Aliases like
+      <b>course_code/course_name</b> are accepted.
+    </p>
+
+    <form
+      method="post"
+      enctype="multipart/form-data"
+      action="{% url 'subject_catalog_import' %}"
+    >
+      {% csrf_token %}
+      <div class="subject-field">
+        <label class="subject-label" for="subject-import-file">CSV File</label>
+        <input
+          id="subject-import-file"
+          type="file"
+          name="file"
+          accept=".csv"
+          required
+        />
+      </div>
+      <div class="subject-actions">
+        <button type="button" class="btn secondary js-modal-close">
+          Cancel
+        </button>
+        <button class="btn" type="submit">Upload & Import</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% for row in rows %}
+<div class="subject-modal" id="subject-edit-{{ row.pk }}" aria-hidden="true">
+  <div
+    class="subject-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="subject-edit-title-{{ row.pk }}"
+  >
+    <div class="subject-modal-head">
+      <h3 class="subject-modal-title" id="subject-edit-title-{{ row.pk }}">
+        Edit Subject
+      </h3>
+      <button
+        type="button"
+        class="subject-modal-close js-modal-close"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+    <p class="subject-modal-hint">
+      Update subject details for standardized assignment.
+    </p>
+
+    <form method="post" action="{% url 'subject_catalog_edit' row.pk %}">
+      {% csrf_token %}
+      <div class="subject-field">
+        <label class="subject-label" for="subject-edit-code-{{ row.pk }}"
+          >Subject Code</label
+        >
+        <input
+          id="subject-edit-code-{{ row.pk }}"
+          type="text"
+          name="subject_code"
+          value="{{ row.subject_code }}"
+          required
+        />
+      </div>
+      <div class="subject-field">
+        <label class="subject-label" for="subject-edit-title-input-{{ row.pk }}"
+          >Subject Title</label
+        >
+        <input
+          id="subject-edit-title-input-{{ row.pk }}"
+          type="text"
+          name="subject_title"
+          value="{{ row.subject_title }}"
+          required
+        />
+      </div>
+      <div class="subject-actions">
+        <button type="button" class="btn secondary js-modal-close">
+          Cancel
+        </button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="subject-modal" id="subject-delete-{{ row.pk }}" aria-hidden="true">
+  <div
+    class="subject-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="subject-delete-title-{{ row.pk }}"
+  >
+    <div class="subject-modal-head">
+      <h3 class="subject-modal-title" id="subject-delete-title-{{ row.pk }}">
+        Delete Subject
+      </h3>
+      <button
+        type="button"
+        class="subject-modal-close js-modal-close"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+    </div>
+    <p class="subject-modal-hint">
+      <b>{{ row.subject_code }}</b> - {{ row.subject_title }}
+    </p>
+
+    {% if row.offerings_count > 0 %}
+    <div class="card" style="background: #fff7ed; border-color: #fdba74">
+      <div style="color: #9a3412; font-weight: 700">
+        Cannot delete this subject because it is used by {{ row.offerings_count
+        }} course offering{{ row.offerings_count|pluralize }}.
+      </div>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'subject_catalog_delete' row.pk %}">
+      {% csrf_token %}
+      <div class="subject-actions">
+        <button type="button" class="btn secondary js-modal-close">
+          Cancel
+        </button>
+        {% if row.offerings_count == 0 %}
+        <button class="btn" type="submit">Confirm Delete</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  (function () {
+    const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
+    const modals = Array.from(document.querySelectorAll(".subject-modal"));
+    if (!openButtons.length || !modals.length) return;
+
+    const closeModal = (modal) => {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    openButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        const modalId = button.dataset.modalTarget;
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector(
+          "input, button, select, textarea",
+        );
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      });
+    });
+
+    modals.forEach((modal) => {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+
+      Array.from(modal.querySelectorAll(".js-modal-close")).forEach(
+        (button) => {
+          button.addEventListener("click", function () {
+            closeModal(modal);
+          });
+        },
+      );
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      modals.forEach((modal) => {
+        if (modal.classList.contains("show")) {
+          closeModal(modal);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

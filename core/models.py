@@ -130,8 +130,11 @@ class CourseOffering(models.Model):
         on_delete=models.SET_NULL,
         related_name="offerings",
     )
-    course_code = models.CharField(max_length=30)
-    course_name = models.CharField(max_length=200)
+    subject = models.ForeignKey(
+        "AcademicSubject",
+        on_delete=models.PROTECT,
+        related_name="offerings",
+    )
     year_level = models.CharField(max_length=30, blank=True, default="")
     section = models.CharField(max_length=50, blank=True, default="")
     academic_year_ref = models.ForeignKey(
@@ -150,6 +153,18 @@ class CourseOffering(models.Model):
         related_name="course_offerings",
     )
     semester = models.CharField(max_length=10, choices=SEMESTER_CHOICES, default="1st")
+
+    @property
+    def course_code(self):
+        if self.subject_id:
+            return (self.subject.subject_code or "").strip()
+        return ""
+
+    @property
+    def course_name(self):
+        if self.subject_id:
+            return (self.subject.subject_title or "").strip()
+        return ""
 
     def save(self, *args, **kwargs):
         academic_year_value = (self.academic_year or "").strip()
@@ -445,6 +460,22 @@ class AcademicCourse(models.Model):
         if self.code:
             return f"{self.code} - {self.name}"
         return self.name
+
+
+class AcademicSubject(models.Model):
+    subject_code = models.CharField(max_length=30, unique=True)
+    subject_title = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ("subject_code", "subject_title")
+
+    def save(self, *args, **kwargs):
+        self.subject_code = (self.subject_code or "").strip().upper()
+        self.subject_title = (self.subject_title or "").strip()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.subject_code} - {self.subject_title}"
 
 
 

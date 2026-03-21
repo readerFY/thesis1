@@ -38,6 +38,27 @@
     font-size: 12px;
     line-height: 1.45;
   }
+  .dashboard-kpi-row {
+    margin-top: 14px;
+  }
+  .dashboard-kpi-card {
+    flex: 1;
+    min-width: 220px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.08);
+  }
+  .dashboard-kpi-row .dashboard-kpi-card:nth-child(1) {
+    background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
+  }
+  .dashboard-kpi-row .dashboard-kpi-card:nth-child(2) {
+    background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
+  }
+  .dashboard-kpi-row .dashboard-kpi-card:nth-child(3) {
+    background: linear-gradient(135deg, #fff2f3 0%, #ffe7ea 100%);
+  }
+  .dashboard-kpi-row .dashboard-kpi-card:nth-child(4) {
+    background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
+  }
 </style>
 
 <div{% if request.GET.view != 'history' %} class="card"{% endif %}>
@@ -63,21 +84,21 @@
     </div>
   </div>
 
-  <div class="row" style="margin-top: 14px">
-    <div class="card" style="flex: 1; min-width: 220px">
+  <div class="row dashboard-kpi-row">
+    <div class="card dashboard-kpi-card">
       <div class="muted">Assigned Faculty</div>
       <div style="font-size: 28px; font-weight: 900">{{ assigned_count }}</div>
       <div class="muted">Faculty members available in your panel.</div>
     </div>
 
-    <div class="card" style="flex: 1; min-width: 220px">
+    <div class="card dashboard-kpi-card">
       <div class="muted">Pending Evaluations</div>
       <div style="font-size: 28px; font-weight: 900">{{ pending_count }}</div>
       <div class="muted">Faculty not yet evaluated this period.</div>
     </div>
 
     {% if supervisor_type == "dean" %}
-    <div class="card" style="flex: 1; min-width: 220px">
+    <div class="card dashboard-kpi-card">
       <div class="muted">Report Approvals</div>
       <div style="font-size: 28px; font-weight: 900">{{ approval_count }}</div>
       <div class="muted">Teachers awaiting dean approval this period.</div>
@@ -89,7 +110,7 @@
     </div>
     {% endif %}
 
-    <div class="card" style="flex: 1; min-width: 220px">
+    <div class="card dashboard-kpi-card">
       <div class="muted">Submitted Evaluations</div>
       <div style="font-size: 28px; font-weight: 900">{{ submission_count }}</div>
       <div class="muted">Faculty already evaluated this period.</div>

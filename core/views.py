@@ -38,6 +38,8 @@ from .forms import (
     FeedbackForm,
     QuestionnaireQuestionForm,
     SignUpForm,
+    SubjectCatalogForm,
+    SubjectCatalogUploadForm,
     TeacherInviteSignUpForm,
     UserProfileUpdateForm,
 )
@@ -45,6 +47,7 @@ from .models import (
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
+    AcademicSubject,
     AllowedEmail,
     CourseOffering,
     EvaluationCode,
@@ -306,7 +309,9 @@ def _teacher_code_overview(user, period=None):
         CourseOffering.objects.filter(teacher=user),
         period,
     )
-    offerings = list(offerings_qs.order_by("course_code", "academic_year", "semester", "id"))
+    offerings = list(
+        offerings_qs.order_by("subject__subject_code", "academic_year", "semester", "id")
+    )
     active_codes_by_offering = {}
     enrollment_stats_by_offering = {}
     feedback_stats_by_offering = {}
@@ -421,7 +426,7 @@ def _build_ifer_data(teacher, period):
     offerings = _filter_offerings_to_period_term(
         CourseOffering.objects.filter(teacher=teacher),
         period,
-    ).order_by("course_code", "academic_year", "semester", "id")
+    ).order_by("subject__subject_code", "academic_year", "semester", "id")
     rows = []
     total_students = 0
     total_weighted_set_score = 0.0
@@ -557,6 +562,13 @@ def _select_period_from_list(periods, request):
     period_id = (request.GET.get("period") or "").strip()
     selected_year = (request.GET.get("academic_year") or "").strip()
     selected_semester = (request.GET.get("semester") or "").strip()
+    has_explicit_filters = bool(period_id or selected_year or selected_semester)
+
+    open_period = None
+    for period in periods:
+        if getattr(period, "is_open", False):
+            open_period = period
+            break
 
     if period_id.isdigit():
         target_id = int(period_id)
@@ -572,10 +584,16 @@ def _select_period_from_list(periods, request):
         if selected_semester:
             filtered = [period for period in filtered if (period.semester or "").strip() == selected_semester]
         if filtered:
-            selected_period = filtered[0]
+            if not has_explicit_filters and open_period:
+                selected_period = next((period for period in filtered if period.id == open_period.id), None)
+            if not selected_period:
+                selected_period = filtered[0]
 
     if not selected_period and periods:
-        selected_period = periods[0]
+        if not has_explicit_filters and open_period:
+            selected_period = open_period
+        if not selected_period:
+            selected_period = periods[0]
 
     if selected_period:
         selected_year = selected_year or (selected_period.academic_year or "").strip()
@@ -742,7 +760,9 @@ def _build_faculty_report_rows(period, faculty_query=""):
 
 
 def _build_teacher_subject_rows(teacher, period):
-    offerings = CourseOffering.objects.filter(teacher=teacher).order_by("course_code", "semester", "id")
+    offerings = CourseOffering.objects.filter(teacher=teacher).order_by(
+        "subject__subject_code", "semester", "id"
+    )
     rows = []
     for offering in offerings:
         feedbacks = Feedback.objects.filter(
@@ -1564,9 +1584,9 @@ def supervisor_dashboard(request):
                 "is_submitted": latest is not None,
                 "score": latest.total_questionnaire_score if latest else None,
                 "rating": latest.computed_rating if latest else None,
-                "college": (getattr(profile, "college", "") or "").strip(),
-                "department": (getattr(profile, "department", "") or "").strip(),
-                "course": (getattr(profile, "course", "") or "").strip(),
+                "college": (getattr(getattr(profile, "college", None), "name", "") or "").strip(),
+                "department": (getattr(getattr(profile, "department", None), "name", "") or "").strip(),
+                "course": (getattr(getattr(profile, "course", None), "name", "") or "").strip(),
             }
         )
 
@@ -1598,9 +1618,9 @@ def supervisor_dashboard(request):
                     "teacher": teacher,
                     "approval": approval,
                     "is_approved": is_approved,
-                    "college": (getattr(profile, "college", "") or "").strip(),
-                    "department": (getattr(profile, "department", "") or "").strip(),
-                    "course": (getattr(profile, "course", "") or "").strip(),
+                    "college": (getattr(getattr(profile, "college", None), "name", "") or "").strip(),
+                    "department": (getattr(getattr(profile, "department", None), "name", "") or "").strip(),
+                    "course": (getattr(getattr(profile, "course", None), "name", "") or "").strip(),
                 }
             )
         approved_count = sum(1 for row in approval_rows if row["is_approved"])
@@ -2196,6 +2216,204 @@ def allowed_email_import(request):
 
 
 @login_required
+def subject_catalog_list(request):
+    if not _is_superadmin_role(request.user):
+        return redirect("home")
+
+    q = (request.GET.get("q") or "").strip()
+    rows_qs = AcademicSubject.objects.annotate(
+        offerings_count=Count("offerings", distinct=True),
+    )
+    if q:
+        rows_qs = rows_qs.filter(
+            Q(subject_code__icontains=q) | Q(subject_title__icontains=q)
+        )
+    rows = rows_qs.order_by("subject_code", "subject_title")
+
+    return render(
+        request,
+        _admin_template_for_request(request, "subject_catalog_list.html"),
+        {
+            "active": "subjects",
+            "q": q,
+            "rows": rows,
+        },
+    )
+
+
+@login_required
+def subject_catalog_add(request):
+    if not _is_superadmin_role(request.user):
+        return redirect("home")
+
+    form = SubjectCatalogForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Subject added to catalog.")
+        return redirect("subject_catalog_list")
+    if request.method == "POST":
+        errors = []
+        for field_errors in form.errors.values():
+            errors.extend(field_errors)
+        if errors:
+            messages.error(request, "Unable to add subject: " + " | ".join(str(err) for err in errors[:4]))
+        else:
+            messages.error(request, "Unable to add subject. Please check the form values.")
+        return redirect("subject_catalog_list")
+
+    return render(
+        request,
+        _admin_template_for_request(request, "subject_catalog_form.html"),
+        {
+            "active": "subjects",
+            "form": form,
+            "form_title": "Add Subject",
+            "form_subtitle": "Add a subject code and title to standardize teacher assignment.",
+        },
+    )
+
+
+@login_required
+def subject_catalog_edit(request, pk):
+    if not _is_superadmin_role(request.user):
+        return redirect("home")
+
+    obj = get_object_or_404(AcademicSubject, pk=pk)
+    form = SubjectCatalogForm(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Subject catalog entry updated.")
+        return redirect("subject_catalog_list")
+    if request.method == "POST":
+        errors = []
+        for field_errors in form.errors.values():
+            errors.extend(field_errors)
+        if errors:
+            messages.error(request, "Unable to update subject: " + " | ".join(str(err) for err in errors[:4]))
+        else:
+            messages.error(request, "Unable to update subject. Please check the form values.")
+        return redirect("subject_catalog_list")
+
+    return render(
+        request,
+        _admin_template_for_request(request, "subject_catalog_form.html"),
+        {
+            "active": "subjects",
+            "form": form,
+            "form_title": "Edit Subject",
+            "form_subtitle": "Update this subject catalog entry.",
+        },
+    )
+
+
+@login_required
+def subject_catalog_delete(request, pk):
+    if not _is_superadmin_role(request.user):
+        return redirect("home")
+
+    obj = get_object_or_404(AcademicSubject, pk=pk)
+    offering_count = CourseOffering.objects.filter(subject=obj).count()
+    can_delete = offering_count == 0
+
+    if request.method == "POST":
+        if not can_delete:
+            messages.error(
+                request,
+                "Cannot delete this subject because it is used in existing course offerings.",
+            )
+            return redirect("subject_catalog_list")
+        obj.delete()
+        messages.success(request, "Subject removed from catalog.")
+        return redirect("subject_catalog_list")
+
+    return render(
+        request,
+        _admin_template_for_request(request, "subject_catalog_delete.html"),
+        {
+            "active": "subjects",
+            "object": obj,
+            "offering_count": offering_count,
+            "can_delete": can_delete,
+        },
+    )
+
+
+@login_required
+def subject_catalog_import(request):
+    if not _is_superadmin_role(request.user):
+        return redirect("home")
+
+    form = SubjectCatalogUploadForm(request.POST or None, request.FILES or None)
+
+    if request.method == "POST" and form.is_valid():
+        f = form.cleaned_data["file"]
+        if not f.name.lower().endswith(".csv"):
+            messages.error(request, "Please upload a CSV file.")
+            return redirect("subject_catalog_list")
+
+        data = f.read().decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(data))
+
+        created = 0
+        updated = 0
+        skipped = 0
+
+        with transaction.atomic():
+            for row in reader:
+                subject_code = (
+                    row.get("subject_code")
+                    or row.get("course_code")
+                    or row.get("code")
+                    or ""
+                ).strip().upper()
+                subject_title = (
+                    row.get("subject_title")
+                    or row.get("subject_name")
+                    or row.get("course_name")
+                    or row.get("title")
+                    or row.get("name")
+                    or ""
+                ).strip()
+
+                if not subject_code or not subject_title:
+                    skipped += 1
+                    continue
+
+                obj, is_created = AcademicSubject.objects.get_or_create(
+                    subject_code=subject_code,
+                    defaults={"subject_title": subject_title},
+                )
+                if is_created:
+                    created += 1
+                    continue
+
+                if obj.subject_title != subject_title:
+                    obj.subject_title = subject_title
+                    obj.save(update_fields=["subject_title"])
+                    updated += 1
+                else:
+                    skipped += 1
+
+        messages.success(
+            request,
+            f"Subject import done. Created: {created}, Updated: {updated}, Skipped: {skipped}",
+        )
+        return redirect("subject_catalog_list")
+    if request.method == "POST":
+        messages.error(request, "Unable to import subjects. Please upload a valid CSV file.")
+        return redirect("subject_catalog_list")
+
+    return render(
+        request,
+        _admin_template_for_request(request, "subject_catalog_import.html"),
+        {
+            "active": "subjects",
+            "form": form,
+        },
+    )
+
+
+@login_required
 def academic_structure_list(request):
     if not _is_superadmin_role(request.user):
         return redirect("home")
@@ -2494,6 +2712,7 @@ def course_offering_list(request):
         "course",
         "course__department",
         "course__department__college",
+        "subject",
     ).annotate(
         feedback_count=Count("feedback_entries", distinct=True),
     )
@@ -2507,8 +2726,8 @@ def course_offering_list(request):
 
     if q:
         rows_qs = rows_qs.filter(
-            Q(course_code__icontains=q)
-            | Q(course_name__icontains=q)
+            Q(subject__subject_code__icontains=q)
+            | Q(subject__subject_title__icontains=q)
             | Q(year_level__icontains=q)
             | Q(section__icontains=q)
             | Q(course__name__icontains=q)
@@ -2527,7 +2746,7 @@ def course_offering_list(request):
         rows_qs.order_by(
             "course__department__college__name",
             "course__department__name",
-            "course_name",
+            "subject__subject_title",
             "academic_year",
             "semester",
             "id",
@@ -2566,20 +2785,45 @@ def course_offering_list(request):
             "teachers": teachers,
             "colleges": AcademicCollege.objects.all().order_by("name"),
             "add_form": add_form,
+            "subjects": AcademicSubject.objects.all().order_by("subject_code", "subject_title"),
             "open_period": open_period,
+            "subject_catalog_enabled": AcademicSubject.objects.exists(),
         },
     )
 
 
 @login_required
 def course_offering_generate_code(request, pk):
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
+
+    def respond(level, message_text, status=200, code_value="", offering_id=None):
+        if is_ajax:
+            return JsonResponse(
+                {
+                    "ok": level != "error",
+                    "level": level,
+                    "message": message_text,
+                    "code_value": code_value or "",
+                    "offering_id": offering_id,
+                },
+                status=status,
+            )
+        if level == "success":
+            messages.success(request, message_text)
+        elif level == "info":
+            messages.info(request, message_text)
+        else:
+            messages.error(request, message_text)
+        return _redirect_to_next_or_default(request, "course_offering_list")
+
     if not _is_secretary_role(request.user):
+        if is_ajax:
+            return JsonResponse({"ok": False, "level": "error", "message": "Unauthorized."}, status=403)
         return redirect("home")
 
     period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
     if not period:
-        messages.error(request, "No evaluation period is open.")
-        return _redirect_to_next_or_default(request, "course_offering_list")
+        return respond("error", "No evaluation period is open.", status=400)
 
     offering = get_object_or_404(CourseOffering, pk=pk)
     existing = (
@@ -2591,9 +2835,19 @@ def course_offering_generate_code(request, pk):
         if not existing.is_active:
             existing.is_active = True
             existing.save(update_fields=["is_active"])
-            messages.success(request, f"Existing code reactivated: {existing.code_value}")
+            return respond(
+                "success",
+                f"Existing code reactivated: {existing.code_value}",
+                code_value=existing.code_value,
+                offering_id=offering.id,
+            )
         else:
-            messages.info(request, f"Code already exists for this class: {existing.code_value}")
+            return respond(
+                "info",
+                f"Code already exists for this class: {existing.code_value}",
+                code_value=existing.code_value,
+                offering_id=offering.id,
+            )
     else:
         existing = EvaluationCode.objects.create(
             offering=offering,
@@ -2601,9 +2855,12 @@ def course_offering_generate_code(request, pk):
             created_by=request.user,
             is_active=True,
         )
-        messages.success(request, f"Code generated: {existing.code_value}")
-
-    return _redirect_to_next_or_default(request, "course_offering_list")
+        return respond(
+            "success",
+            f"Code generated: {existing.code_value}",
+            code_value=existing.code_value,
+            offering_id=offering.id,
+        )
 
 
 @login_required
@@ -2663,6 +2920,7 @@ def course_offering_edit(request, pk):
             "form_title": "Edit Course Offering",
             "form_subtitle": "Update assigned teacher, course, subject details, academic year, and semester.",
             "offering": obj,
+            "subject_catalog_enabled": AcademicSubject.objects.exists(),
         },
     )
 
@@ -2880,6 +3138,19 @@ def questionnaire_add(request):
         obj.save()
         messages.success(request, "Question added to questionnaire.")
         return redirect(f"{reverse('questionnaire_list')}?type={obj.evaluator_type}")
+
+    if request.method == "POST" and request.POST.get("_from_modal") == "1":
+        errors = []
+        for field_errors in form.errors.values():
+            errors.extend(field_errors)
+        if errors:
+            messages.error(
+                request,
+                "Unable to add question: " + " | ".join(str(err) for err in errors[:4]),
+            )
+        else:
+            messages.error(request, "Unable to add question. Please check the form values.")
+        return redirect(f"{reverse('questionnaire_list')}?type={initial_type}&open_add=1")
 
     return render(request, _admin_template_for_request(request, "questionnaire_add.html"),
         {
@@ -3826,7 +4097,8 @@ def student_evaluate_offering(request, offering_id):
         total_score, computed_rating, _ = _compute_score(questionnaire_answers)
 
         if not text:
-            text = "No additional comments."
+            messages.error(request, "Feedback comment is required.")
+            return redirect("student_evaluate_offering", offering_id=offering.id)
 
         X = tfidf.transform([text.lower()])
         pred = model.predict(X)[0]

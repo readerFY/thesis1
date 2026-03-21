@@ -1,4 +1,4 @@
-{% extends "superadmin/base_superadmin.html" %}
+﻿{% extends "superadmin/base_superadmin.html" %}
 {% block title %}{{ form_title }} | BISU TES{% endblock %}
 {% block content %}
 <div class="card" style="max-width: 760px">
@@ -55,20 +55,40 @@
       {% endif %}
     </div>
 
+    <div style="margin-top: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">
+        Subject (Catalog)
+      </label>
+      <input
+        id="id_subject_search"
+        type="text"
+        placeholder="Search subject code or title..."
+        autocomplete="off"
+        style="margin-bottom: 8px"
+      />
+      <div
+        id="id_subject_results"
+        style="display: none; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); max-height: 210px; overflow: auto; padding: 4px"
+      ></div>
+      <div style="display: none">
+        {{ form.subject }}
+      </div>
+      {% if form.subject.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.subject.errors }}</div>
+      {% endif %}
+      {% if subject_catalog_enabled %}
+      <div class="muted" style="margin-top: 6px">Code and title are auto-filled from selected subject.</div>
+      {% endif %}
+    </div>
+
     <div class="row" style="margin-top: 10px">
       <div style="flex: 1 1 220px">
         <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Subject Code</label>
-        {{ form.course_code }}
-        {% if form.course_code.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.course_code.errors }}</div>
-        {% endif %}
+        <input id="id_course_code" type="text" value="{{ offering.course_code|default:'' }}" readonly />
       </div>
       <div style="flex: 1 1 220px">
         <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Subject Title</label>
-        {{ form.course_name }}
-        {% if form.course_name.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.course_name.errors }}</div>
-        {% endif %}
+        <input id="id_course_name" type="text" value="{{ offering.course_name|default:'' }}" readonly />
       </div>
     </div>
 
@@ -118,8 +138,13 @@
     const teacherSelect = document.getElementById("id_teacher");
     const teacherSearchInput = document.getElementById("id_teacher_search");
     const teacherResults = document.getElementById("id_teacher_results");
+    const subjectSelect = document.getElementById("id_subject");
+    const subjectSearchInput = document.getElementById("id_subject_search");
+    const subjectResults = document.getElementById("id_subject_results");
+    const courseCodeInput = document.getElementById("id_course_code");
+    const courseNameInput = document.getElementById("id_course_name");
 
-    const createTeacherSearch = (select, searchInput, resultBox) => {
+    const createSelectSearch = (select, searchInput, resultBox, hoverColor) => {
       if (!select || !searchInput || !resultBox) return null;
 
       const hideResults = () => {
@@ -166,7 +191,7 @@
           button.style.fontFamily = "inherit";
           button.style.fontSize = "13px";
           button.addEventListener("mouseenter", function () {
-            button.style.background = "rgba(129, 0, 123, 0.08)";
+            button.style.background = hoverColor || "rgba(129, 0, 123, 0.08)";
           });
           button.addEventListener("mouseleave", function () {
             button.style.background = "transparent";
@@ -213,7 +238,67 @@
       return { syncFromSelect };
     };
 
-    createTeacherSearch(teacherSelect, teacherSearchInput, teacherResults);
+    const teacherSearch = createSelectSearch(
+      teacherSelect,
+      teacherSearchInput,
+      teacherResults,
+      "rgba(129, 0, 123, 0.08)",
+    );
+    const subjectSearch = createSelectSearch(
+      subjectSelect,
+      subjectSearchInput,
+      subjectResults,
+      "rgba(56, 130, 246, 0.12)",
+    );
+
+    const parseSubjectOption = (optionText) => {
+      const text = (optionText || "").trim();
+      if (!text) {
+        return { code: "", title: "" };
+      }
+      const separator = " - ";
+      const separatorIndex = text.indexOf(separator);
+      if (separatorIndex < 0) {
+        return { code: text, title: text };
+      }
+      return {
+        code: text.slice(0, separatorIndex).trim(),
+        title: text.slice(separatorIndex + separator.length).trim(),
+      };
+    };
+
+    const syncSubjectFields = () => {
+      if (!subjectSelect || !courseCodeInput || !courseNameInput) return;
+
+      courseCodeInput.readOnly = true;
+      courseNameInput.readOnly = true;
+      const selected = subjectSelect.options[subjectSelect.selectedIndex];
+      if (!selected || !selected.value) {
+        courseCodeInput.value = "";
+        courseNameInput.value = "";
+        return;
+      }
+
+      const parsed = parseSubjectOption(selected.textContent);
+      courseCodeInput.value = parsed.code;
+      courseNameInput.value = parsed.title;
+    };
+
+    if (subjectSelect) {
+      subjectSelect.addEventListener("change", function () {
+        syncSubjectFields();
+        if (subjectSearch) {
+          subjectSearch.syncFromSelect();
+        }
+      });
+      syncSubjectFields();
+    }
+    if (teacherSearch) {
+      teacherSearch.syncFromSelect();
+    }
+    if (subjectSearch) {
+      subjectSearch.syncFromSelect();
+    }
 
     if (!collegeSelect || !departmentSelect || !courseSelect) return;
 

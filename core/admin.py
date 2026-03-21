@@ -4,6 +4,7 @@ from .models import (
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
+    AcademicSubject,
     EvaluationPeriod,
     EvaluationReportApproval,
     Invite,
@@ -34,6 +35,7 @@ admin.site.register(QuestionnaireResponse)
 admin.site.register(AcademicCollege)
 admin.site.register(AcademicDepartment)
 admin.site.register(AcademicCourse)
+admin.site.register(AcademicSubject)
 admin.site.register(AcademicYear)
 admin.site.register(Semester)
 admin.site.register(EvaluationReportApproval)

@@ -1,0 +1,32 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}Delete Subject | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 720px">
+  <h2 style="margin: 0; color: #b91c1c">Delete Subject</h2>
+  <div class="muted" style="margin-top: 6px">
+    Subject: <b>{{ object.subject_code }} - {{ object.subject_title }}</b>
+  </div>
+
+  {% if not can_delete %}
+  <div class="card" style="margin-top: 12px; background: #fff7ed; border-color: #fdba74">
+    <div style="color: #9a3412; font-weight: 700">
+      This subject cannot be deleted because it is used by {{ offering_count }} course offering{{ offering_count|pluralize }}.
+    </div>
+  </div>
+  {% else %}
+  <div class="muted" style="margin-top: 12px">
+    This action cannot be undone.
+  </div>
+  {% endif %}
+
+  <form method="post" style="margin-top: 14px">
+    {% csrf_token %}
+    <div class="row">
+      {% if can_delete %}
+      <button class="btn" type="submit">Confirm Delete</button>
+      {% endif %}
+      <a class="btn secondary" href="{% url 'subject_catalog_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

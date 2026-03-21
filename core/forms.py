@@ -9,6 +9,7 @@ from .models import (
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
+    AcademicSubject,
     EvaluationPeriod,
     Feedback,
     AllowedEmail,
@@ -367,6 +368,24 @@ class AcademicCourseForm(forms.ModelForm):
         )
 
 
+class SubjectCatalogForm(forms.ModelForm):
+    class Meta:
+        model = AcademicSubject
+        fields = ("subject_code", "subject_title")
+        widgets = {
+            "subject_code": forms.TextInput(attrs={"placeholder": "e.g. CC101"}),
+            "subject_title": forms.TextInput(attrs={"placeholder": "e.g. Introduction to Computing"}),
+        }
+        labels = {
+            "subject_code": "Subject Code",
+            "subject_title": "Subject Title",
+        }
+
+
+class SubjectCatalogUploadForm(forms.Form):
+    file = forms.FileField()
+
+
 class CourseOfferingForm(forms.ModelForm):
     YEAR_LEVEL_CHOICES = (
         ("1", "1"),
@@ -388,6 +407,11 @@ class CourseOfferingForm(forms.ModelForm):
         queryset=AcademicDepartment.objects.none(),
         required=False,
         empty_label="Select Department",
+    )
+    subject = forms.ModelChoiceField(
+        queryset=AcademicSubject.objects.none(),
+        required=True,
+        empty_label="Select Subject",
     )
     academic_year = forms.CharField(
         required=True,
@@ -412,8 +436,7 @@ class CourseOfferingForm(forms.ModelForm):
         fields = (
             "teacher",
             "course",
-            "course_code",
-            "course_name",
+            "subject",
             "year_level",
             "section",
             "academic_year",
@@ -421,16 +444,11 @@ class CourseOfferingForm(forms.ModelForm):
         )
         labels = {
             "course": "Course",
-            "course_code": "Subject Code",
-            "course_name": "Subject Title",
+            "subject": "Subject",
             "year_level": "Year Level",
             "section": "Section",
             "academic_year": "Academic Year",
             "semester": "Semester",
-        }
-        widgets = {
-            "course_code": forms.TextInput(attrs={"placeholder": "e.g. CC101"}),
-            "course_name": forms.TextInput(attrs={"placeholder": "e.g. Introduction to Computing"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -440,10 +458,13 @@ class CourseOfferingForm(forms.ModelForm):
         ).order_by("last_name", "first_name", "username")
         self.fields["course"].required = True
         self.fields["course"].queryset = AcademicCourse.objects.none()
+        self.fields["subject"].queryset = AcademicSubject.objects.all().order_by("subject_code", "subject_title")
+        self.fields["subject"].widget.attrs["required"] = False
 
         selected_college = None
         selected_department = None
         selected_course = None
+        selected_subject = None
 
         if getattr(self.instance, "pk", None) and self.instance.course_id:
             selected_course = self.instance.course
@@ -456,6 +477,9 @@ class CourseOfferingForm(forms.ModelForm):
             self.initial.setdefault("section", self.instance.section)
             self.initial.setdefault("academic_year", self.instance.academic_year)
             self.initial.setdefault("semester", self.instance.semester)
+        if getattr(self.instance, "pk", None) and self.instance.subject_id:
+            selected_subject = self.instance.subject
+            self.initial.setdefault("subject", selected_subject)
 
         college_id = (self.data.get("college") if self.is_bound else None) or (
             str(selected_college.id) if selected_college else ""
@@ -496,26 +520,21 @@ class CourseOfferingForm(forms.ModelForm):
         college = cleaned_data.get("college")
         department = cleaned_data.get("department")
         course = cleaned_data.get("course")
+        subject = cleaned_data.get("subject")
 
         if not course:
             self.add_error("course", "Course is required.")
-
-        course_code = (cleaned_data.get("course_code") or "").strip()
-        course_name = (cleaned_data.get("course_name") or "").strip()
+        if not subject:
+            self.add_error("subject", "Subject is required.")
         year_level = (cleaned_data.get("year_level") or "").strip()
         section = (cleaned_data.get("section") or "").strip()
         semester = (cleaned_data.get("semester") or "").strip()
         academic_year = (cleaned_data.get("academic_year") or "").strip()
-        cleaned_data["course_code"] = course_code
-        cleaned_data["course_name"] = course_name
+        cleaned_data["subject"] = subject
         cleaned_data["year_level"] = year_level
         cleaned_data["section"] = section
         cleaned_data["semester"] = semester
         cleaned_data["academic_year"] = academic_year
-        if not course_code:
-            self.add_error("course_code", "Subject code is required.")
-        if not course_name:
-            self.add_error("course_name", "Subject title is required.")
         if not year_level:
             self.add_error("year_level", "Year level is required.")
         if not section:
@@ -538,8 +557,7 @@ class CourseOfferingForm(forms.ModelForm):
 
     def save(self, commit=True):
         obj = super().save(commit=False)
-        obj.course_code = (self.cleaned_data.get("course_code") or "").strip()
-        obj.course_name = (self.cleaned_data.get("course_name") or "").strip()
+        obj.subject = self.cleaned_data.get("subject")
         obj.year_level = (self.cleaned_data.get("year_level") or "").strip()
         obj.section = (self.cleaned_data.get("section") or "").strip().upper()
         obj.academic_year = (self.cleaned_data.get("academic_year") or "").strip()

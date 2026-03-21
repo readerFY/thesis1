@@ -10,6 +10,7 @@ from core.models import (
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
+    AcademicSubject,
     CourseOffering,
     EvaluationCode,
     EvaluationPeriod,
@@ -201,8 +202,8 @@ class Command(BaseCommand):
             {
                 "teacher": teacher_alvarez,
                 "course": course_bsit,
-                "course_code": "DEMO-IT101",
-                "course_name": "Introduction to Computing",
+                "subject_code": "DEMO-IT101",
+                "subject_title": "Introduction to Computing",
                 "year_level": "1",
                 "section": "A",
                 "semester": "1st",
@@ -210,8 +211,8 @@ class Command(BaseCommand):
             {
                 "teacher": teacher_alvarez,
                 "course": course_bsit,
-                "course_code": "DEMO-IT102",
-                "course_name": "Computer Programming 1",
+                "subject_code": "DEMO-IT102",
+                "subject_title": "Computer Programming 1",
                 "year_level": "1",
                 "section": "B",
                 "semester": "1st",
@@ -219,8 +220,8 @@ class Command(BaseCommand):
             {
                 "teacher": teacher_reyes,
                 "course": course_bscs,
-                "course_code": "DEMO-CS201",
-                "course_name": "Data Structures",
+                "subject_code": "DEMO-CS201",
+                "subject_title": "Data Structures",
                 "year_level": "2",
                 "section": "A",
                 "semester": "1st",
@@ -229,17 +230,21 @@ class Command(BaseCommand):
 
         offerings = []
         for item in definitions:
+            subject, _ = AcademicSubject.objects.get_or_create(
+                subject_code=item["subject_code"],
+                defaults={"subject_title": item["subject_title"]},
+            )
             offering, _ = CourseOffering.objects.get_or_create(
                 teacher=item["teacher"],
-                course_code=item["course_code"],
-                course_name=item["course_name"],
+                subject=subject,
                 semester=item["semester"],
                 year_level=item["year_level"],
                 section=item["section"],
                 defaults={"course": item["course"]},
             )
             offering.course = item["course"]
-            offering.save(update_fields=["course"])
+            offering.subject = subject
+            offering.save(update_fields=["course", "subject"])
             offerings.append(offering)
         return offerings
 

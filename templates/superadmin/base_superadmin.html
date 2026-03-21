@@ -626,6 +626,16 @@
             </span>
           </a>
           <a
+            href="{% url 'subject_catalog_list' %}"
+            class="{% if active == 'subjects' %}active{% endif %}"
+            title="Subject Catalog"
+          >
+            <span class="nav-main">
+              <i data-lucide="book-marked" class="nav-icon"></i>
+              <span class="nav-label">Subject Catalog</span>
+            </span>
+          </a>
+          <a
             href="{% url 'allowed_email_list' %}"
             class="{% if active == 'allowed' %}active{% endif %}"
             title="User Management"

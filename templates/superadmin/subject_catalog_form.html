@@ -1,0 +1,41 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}{{ form_title }} | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 720px">
+  <h2 style="margin: 0; color: var(--p)">{{ form_title }}</h2>
+  <div class="muted" style="margin-top: 6px">{{ form_subtitle }}</div>
+
+  {% if form.non_field_errors %}
+  <div class="muted" style="margin-top: 10px; color: #b91c1c">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <form method="post" style="margin-top: 12px">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">
+        {{ form.subject_code.label }}
+      </label>
+      {{ form.subject_code }}
+      {% if form.subject_code.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.subject_code.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">
+        {{ form.subject_title.label }}
+      </label>
+      {{ form.subject_title }}
+      {% if form.subject_title.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.subject_title.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row" style="margin-top: 14px">
+      <button class="btn" type="submit">Save</button>
+      <a class="btn secondary" href="{% url 'subject_catalog_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

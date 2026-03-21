@@ -1,0 +1,28 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}Import Subject Catalog | BISU TES{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 700px">
+  <h2 style="margin: 0; color: var(--p)">Bulk Import Subject Catalog</h2>
+  <p class="muted" style="margin-top: 6px">
+    Upload a CSV file. Supported columns: <b>subject_code</b> and <b>subject_title</b>.
+    You can also use <b>course_code</b> and <b>course_name</b>.
+  </p>
+
+  <div class="card" style="margin-top: 12px; background: #fafafa">
+    <div class="muted" style="font-weight: 800">Example CSV:</div>
+    <pre style="margin: 8px 0 0; white-space: pre-wrap">
+subject_code,subject_title
+CC101,Introduction to Computing
+IT211,Data Structures and Algorithms
+    </pre>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" style="margin-top: 12px">
+    {% csrf_token %} {{ form.as_p }}
+    <div class="row" style="margin-top: 10px">
+      <button class="btn" type="submit">Upload & Import</button>
+      <a class="btn secondary" href="{% url 'subject_catalog_list' %}">Back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
