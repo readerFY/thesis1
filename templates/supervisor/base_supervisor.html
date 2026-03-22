@@ -14,7 +14,7 @@
 
     <style>
       :root {
-        --p: #81007B;
+        --p: #81007b;
         --p2: #5a0056;
         --bg: #f5f6fa;
         --card: #fff;
@@ -77,7 +77,9 @@
         align-items: center;
         justify-content: center;
         text-decoration: none;
-        transition: transform 0.15s ease, background 0.15s ease;
+        transition:
+          transform 0.15s ease,
+          background 0.15s ease;
       }
       .panel-switch-btn:hover {
         background: rgba(255, 255, 255, 0.2);
@@ -96,7 +98,9 @@
         border-radius: 999px;
         font-weight: 800;
         cursor: pointer;
-        transition: transform 0.16s ease, background 0.16s ease;
+        transition:
+          transform 0.16s ease,
+          background 0.16s ease;
       }
       .logout-btn:hover {
         background: rgba(255, 255, 255, 0.14);
@@ -161,7 +165,10 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        transition:
+          transform 0.15s ease,
+          background 0.15s ease,
+          box-shadow 0.15s ease;
         position: absolute;
         top: 18px;
         left: calc(240px - 16px);
@@ -209,7 +216,9 @@
         gap: 10px;
         position: relative;
         overflow: visible;
-        transition: color 0.16s ease, transform 0.16s ease;
+        transition:
+          color 0.16s ease,
+          transform 0.16s ease;
       }
       .nav a::after,
       .nav .nav-logout-btn::after {
@@ -357,14 +366,65 @@
         font-size: 13px;
       }
       .messages {
-        margin-bottom: 12px;
+        position: fixed;
+        top: 70px;
+        right: 16px;
+        width: min(360px, calc(100vw - 24px));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 1600;
+        pointer-events: none;
       }
       .msg {
         padding: 10px 12px;
         border-radius: 12px;
-        border: 1px solid var(--border);
-        background: #fff;
+        border: 1px solid rgba(22, 163, 74, 0.34);
+        background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(22, 163, 74, 0.15));
+        color: #14532d;
         font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 12px 24px rgba(22, 101, 52, 0.18);
+        opacity: 0;
+        transform: translateY(-8px);
+        animation: toastIn 0.2s ease forwards, toastOut 0.28s ease forwards;
+        animation-delay: 0s, 4.6s;
+      }
+      .messages .msg:nth-child(2) {
+        animation-delay: 0.06s, 4.66s;
+      }
+      .messages .msg:nth-child(3) {
+        animation-delay: 0.12s, 4.72s;
+      }
+      .messages .msg:nth-child(4) {
+        animation-delay: 0.18s, 4.78s;
+      }
+      @keyframes toastIn {
+        from {
+          opacity: 0;
+          transform: translateY(-8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes toastOut {
+        from {
+          opacity: 1;
+          transform: translateY(0);
+        }
+        to {
+          opacity: 0;
+          transform: translateY(-6px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .msg {
+          animation: none;
+          opacity: 1;
+          transform: none;
+        }
       }
       table {
         width: 100%;
@@ -442,7 +502,9 @@
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
-        transition: opacity 0.18s ease, visibility 0.18s ease;
+        transition:
+          opacity 0.18s ease,
+          visibility 0.18s ease;
         z-index: 1400;
       }
       .confirm-modal.show {
@@ -540,14 +602,27 @@
       /* Unified shell theme across all role panels */
       body {
         background:
-          radial-gradient(900px 420px at 0% -10%, rgba(129, 0, 123, 0.18), transparent 62%),
-          radial-gradient(840px 380px at 100% 100%, rgba(56, 130, 246, 0.14), transparent 60%),
+          radial-gradient(
+            900px 420px at 0% -10%,
+            rgba(129, 0, 123, 0.18),
+            transparent 62%
+          ),
+          radial-gradient(
+            840px 380px at 100% 100%,
+            rgba(56, 130, 246, 0.14),
+            transparent 60%
+          ),
           var(--bg);
       }
       .topbar {
         position: relative;
         overflow: hidden;
-        background: linear-gradient(135deg, #81007b 0%, #690064 45%, #4a0048 100%);
+        background: linear-gradient(
+          135deg,
+          #81007b 0%,
+          #690064 45%,
+          #4a0048 100%
+        );
         border-bottom: 1px solid rgba(255, 255, 255, 0.22);
         box-shadow: 0 14px 30px rgba(48, 30, 98, 0.36);
       }
@@ -559,7 +634,11 @@
         right: -90px;
         top: -120px;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(246, 195, 67, 0.35) 0%, rgba(246, 195, 67, 0) 72%);
+        background: radial-gradient(
+          circle,
+          rgba(246, 195, 67, 0.35) 0%,
+          rgba(246, 195, 67, 0) 72%
+        );
       }
       .topbar::after {
         content: none;
@@ -572,8 +651,11 @@
         z-index: 1;
       }
       .sidebar {
-        background:
-          linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(242, 246, 255, 0.9));
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.88),
+          rgba(242, 246, 255, 0.9)
+        );
         border-right: 1px solid rgba(129, 0, 123, 0.16);
         box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.55);
         backdrop-filter: blur(3px);
@@ -629,7 +711,9 @@
         <div class="sidebar-head">
           <span class="sidebar-role">Supervisor</span>
         </div>
-        <div class="muted sidebar-description">Evaluate faculty using Annex B.</div>
+        <div class="muted sidebar-description">
+          Evaluate faculty using Annex B.
+        </div>
 
         <nav class="nav">
           <a
@@ -639,7 +723,7 @@
           >
             <span class="nav-main">
               <i data-lucide="layout-dashboard" class="nav-icon"></i>
-              <span class="nav-label">Dashboard</span>
+              <span class="nav-label">Home</span>
             </span>
           </a>
           <a
@@ -666,7 +750,11 @@
                 <span class="nav-label">My Profile</span>
               </span>
             </a>
-            <form method="post" action="{% url 'logout' %}" class="nav-logout-form logout-form">
+            <form
+              method="post"
+              action="{% url 'logout' %}"
+              class="nav-logout-form logout-form"
+            >
               {% csrf_token %}
               <button type="submit" class="nav-logout-btn" title="Logout">
                 <span class="nav-main">
@@ -690,7 +778,7 @@
 
       <main class="main">
         {% if messages %}
-        <div class="messages">
+        <div class="messages" role="status" aria-live="polite">
           {% for message in messages %}
           <div class="msg">{{ message }}</div>
           {% endfor %}
@@ -700,12 +788,25 @@
     </div>
 
     <div class="confirm-modal" id="logoutConfirmModal" aria-hidden="true">
-      <div class="confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle">
+      <div
+        class="confirm-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="logoutConfirmTitle"
+      >
         <h3 id="logoutConfirmTitle">Confirm Logout</h3>
         <p>Are you sure you want to log out?</p>
         <div class="confirm-modal-actions">
-          <button type="button" class="confirm-cancel-btn" id="logoutCancelBtn">Cancel</button>
-          <button type="button" class="confirm-logout-btn" id="logoutConfirmBtn">Log out</button>
+          <button type="button" class="confirm-cancel-btn" id="logoutCancelBtn">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="confirm-logout-btn"
+            id="logoutConfirmBtn"
+          >
+            Log out
+          </button>
         </div>
       </div>
     </div>
@@ -743,7 +844,9 @@
         const modal = document.getElementById("logoutConfirmModal");
         const cancelBtn = document.getElementById("logoutCancelBtn");
         const confirmBtn = document.getElementById("logoutConfirmBtn");
-        const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
+        const logoutForms = Array.from(
+          document.querySelectorAll("form.logout-form"),
+        );
         if (!modal || !cancelBtn || !confirmBtn || !logoutForms.length) return;
 
         let pendingForm = null;
@@ -791,4 +894,3 @@
     </script>
   </body>
 </html>
-

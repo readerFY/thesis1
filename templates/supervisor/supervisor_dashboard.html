@@ -20,18 +20,6 @@
     font-weight: 800;
     white-space: nowrap;
   }
-  .scope-note {
-    margin-top: 8px;
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: #fafafa;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 700;
-  }
   .teacher-meta {
     margin-top: 8px;
     color: var(--muted);
@@ -65,7 +53,7 @@
   {% if request.GET.view != 'history' %}
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Welcome, {{ request.user.username }}!</h2>
+      <h2 style="margin: 0; color: var(--p); font-size: 24px">Welcome, {{ request.user.username }}!</h2>
       <div class="muted">
         {% if supervisor_type == "dean" %}
         Review assigned evaluations and approve reports before secretary release.
@@ -73,7 +61,6 @@
         Evaluate your assigned faculty members using Annex B (SEF). No code entry required.
         {% endif %}
       </div>
-      <div class="scope-note">Assignment Scope: {{ assignment_scope }}</div>
     </div>
     <div class="period-mini">
       {% if period %}
@@ -191,6 +178,12 @@
           <div>College: <b>{{ row.college|default:"-" }}</b></div>
           <div>Department: <b>{{ row.department|default:"-" }}</b></div>
           <div>Course: <b>{{ row.course|default:"-" }}</b></div>
+        </div>
+
+        <div class="teacher-meta">
+          <div>SET Rating: <b>{% if row.overall_set_rating != None %}{{ row.overall_set_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
+          <div>SEF Rating: <b>{% if row.sef_rating != None %}{{ row.sef_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
+          <div>SET Respondents: <b>{{ row.total_students }}</b></div>
         </div>
 
         <div style="margin-top: 10px">

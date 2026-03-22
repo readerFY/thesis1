@@ -29,6 +29,7 @@ TES{% endblock %} {% block content %}
   }
   .admin-hero h2 {
     margin: 0;
+    font-size: 24px;
     color: #fff;
     position: relative;
     z-index: 1;
@@ -122,65 +123,42 @@ TES{% endblock %} {% block content %}
     color: #5d6b7d;
     font-size: 12px;
   }
-  .rank-chart {
+  .charts-grid {
     margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .section-chart-card {
+    margin-top: 0;
     border-radius: 16px;
     border: 1px solid #efddee;
-    background: linear-gradient(180deg, #ffffff 0%, #f7f8ff 100%);
+    background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
   }
-  .rank-row {
-    display: grid;
-    grid-template-columns: 38px minmax(180px, 240px) 1fr 90px;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 10px;
+  .section-chart-wrap {
+    margin-top: 12px;
+    height: 300px;
   }
-  .rank-num {
-    font-weight: 900;
-    color: var(--p);
+  .section-chart-wrap.compact {
+    height: 220px;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
   }
-  .rank-name {
-    font-weight: 700;
-    font-size: 13px;
+  .section-chart-meta {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .rank-track {
-    height: 12px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #f4ddf1 0%, #efd8ec 100%);
-    overflow: hidden;
-  }
-  .rank-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #81007b, #5a0056);
-  }
-  .rank-score {
-    text-align: right;
-    font-weight: 800;
-    font-size: 12px;
+  .section-chart-meta .pill {
+    background: #fff;
   }
   .top-badge {
     background: linear-gradient(135deg, #81007b, #5a0056);
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.28);
-  }
-  .action-row {
-    margin-top: 12px;
-    gap: 10px;
-  }
-  .action-row .btn {
-    border-radius: 999px;
-    box-shadow: 0 10px 18px rgba(90, 0, 86, 0.18);
-  }
-  .action-row .btn.secondary {
-    background: linear-gradient(135deg, #ffffff, #eef2ff);
-    border-color: rgba(129, 0, 123, 0.2);
-  }
-  .completion-chart {
-    margin-top: 14px;
-    border-radius: 16px;
-    border: 1px solid #efddee;
-    background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
   }
   .completion-summary {
     margin-top: 10px;
@@ -190,10 +168,6 @@ TES{% endblock %} {% block content %}
   }
   .completion-summary .pill {
     background: #fff;
-  }
-  .chart-canvas-wrap {
-    margin-top: 12px;
-    height: 360px;
   }
   .completion-table-wrap {
     margin-top: 12px;
@@ -221,12 +195,17 @@ TES{% endblock %} {% block content %}
     text-align: right;
     font-weight: 700;
   }
+  @media (max-width: 1100px) {
+    .charts-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 <div class="card dashboard-shell">
   <div class="admin-hero">
     <div class="hero-head">
       <div>
-        <h2>Admin Dashboard</h2>
+        <h2>Welcome, {{ request.user.username }}!</h2>
         <div class="muted">Overview of access control and system readiness.</div>
       </div>
       <form method="get" class="period-mini period-filter-form">
@@ -274,113 +253,83 @@ TES{% endblock %} {% block content %}
     </div>
   </div>
 
-  <div class="card rank-chart">
-    <div class="row" style="justify-content: space-between; align-items: center">
-      <div>
-        <h3 style="margin: 0; color: var(--p)">Highest Ranking Faculty (SET)</h3>
-        <div class="muted">
-          {% if selected_period %}
-          Based on {{ selected_period.display_label }}
-          {% else %}
-          Based on available student evaluation submissions
-          {% endif %}
-        </div>
+  <div class="charts-grid">
+    <div class="card section-chart-card">
+      <h3 class="section-title" style="font-size: 18px; margin: 0">Faculty Ranking by SET</h3>
+      <div class="muted section-subtitle">
+        Average computed rating (percentage) from student evaluations per faculty.
       </div>
-      {% if highest_rank_faculty %}
-      <span class="pill top-badge">
-        #1 {{ highest_rank_faculty.display_name }} - {{ highest_rank_faculty.avg_rating|floatformat:2 }}
-      </span>
+
+      {% if top_faculty_chart %}
+      <div class="section-chart-meta">
+        {% if highest_rank_faculty %}
+        <span class="pill top-badge">
+          #1 {{ highest_rank_faculty.display_name }} - {{ highest_rank_faculty.avg_rating|floatformat:2 }}%
+        </span>
+        {% endif %}
+      </div>
+      <div class="section-chart-wrap {% if top_faculty_chart_labels|length <= 2 %}compact{% endif %}">
+        <canvas id="adminFacultyRankingChart"></canvas>
+      </div>
+      {% else %}
+      <div class="muted" style="margin-top: 12px">No faculty ranking data yet.</div>
       {% endif %}
     </div>
 
-    {% if top_faculty_chart %}
-    <div style="margin-top: 12px">
-      {% for row in top_faculty_chart %}
-      <div class="rank-row">
-        <div class="rank-num">#{{ row.rank }}</div>
-        <div class="rank-name">{{ row.display_name }}</div>
-        <div class="rank-track">
-          <div class="rank-fill" style="width: {{ row.bar_width }}%"></div>
-        </div>
-        <div class="rank-score">{{ row.avg_rating|floatformat:2 }} / 5</div>
+    <div class="card section-chart-card">
+      <h3 class="section-title" style="font-size: 18px; margin: 0">Student Evaluation Completion by Course</h3>
+      <div class="muted section-subtitle">
+        Completion percentage from student enrollments for the selected evaluation period.
       </div>
-      {% endfor %}
-    </div>
-    <div class="muted">Ranking uses average computed rating from student evaluations.</div>
-    {% else %}
-    <div class="muted" style="margin-top: 12px">No faculty ranking data yet.</div>
-    {% endif %}
-  </div>
 
-  <div class="card completion-chart">
-    <div class="row" style="justify-content: space-between; align-items: center">
-      <div>
-        <h3 style="margin: 0; color: var(--p)">Student Evaluation Completion</h3>
-        <div class="muted">
-          {% if student_completion_period %}
-          Based on {{ student_completion_period.display_label }}
-          {% else %}
-          No evaluation period available yet.
-          {% endif %}
-        </div>
+      {% if student_completion_rows %}
+      <div class="section-chart-meta">
+        <span class="pill">Submitted: <b>{{ student_completion_overall_submitted }}</b></span>
+        <span class="pill">Pending: <b>{{ student_completion_overall_pending }}</b></span>
+        <span class="pill">Total: <b>{{ student_completion_overall_total }}</b></span>
+        <span class="pill top-badge">{{ student_completion_overall_percentage|floatformat:2 }}% completed</span>
       </div>
-      <span class="pill top-badge">{{ student_completion_overall_percentage|floatformat:2 }}% completed</span>
-    </div>
 
-    {% if student_completion_rows %}
-    <div class="completion-summary">
-      <span class="pill">Submitted: <b>{{ student_completion_overall_submitted }}</b></span>
-      <span class="pill">Pending: <b>{{ student_completion_overall_pending }}</b></span>
-      <span class="pill">Total Enrollments: <b>{{ student_completion_overall_total }}</b></span>
-    </div>
+      <div class="section-chart-wrap {% if student_completion_labels|length <= 2 %}compact{% endif %}">
+        <canvas id="studentCompletionChart"></canvas>
+      </div>
 
-    <div class="chart-canvas-wrap">
-      <canvas id="studentCompletionChart"></canvas>
+      <div class="completion-table-wrap">
+        <table class="completion-table">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Submitted</th>
+              <th>Pending</th>
+              <th>Total</th>
+              <th>Completion</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in student_completion_rows %}
+            <tr>
+              <td>{{ row.course_label }}</td>
+              <td>{{ row.submitted }}</td>
+              <td>{{ row.pending }}</td>
+              <td>{{ row.total }}</td>
+              <td>{{ row.percentage|floatformat:2 }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="muted" style="margin-top: 12px">
+        No enrollment data found for the selected evaluation period.
+      </div>
+      {% endif %}
     </div>
-
-    <div class="completion-table-wrap">
-      <table class="completion-table">
-        <thead>
-          <tr>
-            <th>Course</th>
-            <th>Submitted</th>
-            <th>Pending</th>
-            <th>Total</th>
-            <th>Completion</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in student_completion_rows %}
-          <tr>
-            <td>{{ row.course_label }}</td>
-            <td>{{ row.submitted }}</td>
-            <td>{{ row.pending }}</td>
-            <td>{{ row.total }}</td>
-            <td>{{ row.percentage|floatformat:2 }}%</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="muted" style="margin-top: 12px">
-      No enrollment data found for the selected evaluation period.
-    </div>
-    {% endif %}
   </div>
 
-  <div class="row action-row">
-    <a class="btn secondary" href="{% url 'course_offering_list' %}"
-      >Course Offerings</a
-    >
-    <a class="btn secondary" href="{% url 'questionnaire_list' %}"
-      >Manage Questionnaire</a
-    >
-    <a class="btn secondary" href="{% url 'admin_faculty_reports' %}{% if dashboard_period_query %}?{{ dashboard_period_query }}{% endif %}"
-      >View FER Reports</a
-    >
-  </div>
 </div>
+{{ top_faculty_chart_labels|json_script:"top-faculty-chart-labels" }}
+{{ top_faculty_chart_values|json_script:"top-faculty-chart-values" }}
+{{ top_faculty_chart_responses|json_script:"top-faculty-chart-responses" }}
 {{ student_completion_labels|json_script:"student-completion-labels" }}
 {{ student_completion_percentages|json_script:"student-completion-percentages" }}
 {{ student_completion_submitted_counts|json_script:"student-completion-submitted-counts" }}
@@ -388,75 +337,214 @@ TES{% endblock %} {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
   (function () {
-    const canvas = document.getElementById("studentCompletionChart");
-    const labelsNode = document.getElementById("student-completion-labels");
-    const percentagesNode = document.getElementById("student-completion-percentages");
-    const submittedNode = document.getElementById("student-completion-submitted-counts");
-    const pendingNode = document.getElementById("student-completion-pending-counts");
+    if (typeof Chart === "undefined") return;
 
-    if (!canvas || !labelsNode || !percentagesNode || typeof Chart === "undefined") return;
+    const readJsonArray = function (elementId) {
+      const node = document.getElementById(elementId);
+      if (!node) return [];
+      try {
+        return JSON.parse(node.textContent || "[]");
+      } catch (error) {
+        return [];
+      }
+    };
 
-    const labels = JSON.parse(labelsNode.textContent || "[]");
-    const percentages = JSON.parse(percentagesNode.textContent || "[]");
-    const submittedCounts = submittedNode ? JSON.parse(submittedNode.textContent || "[]") : [];
-    const pendingCounts = pendingNode ? JSON.parse(pendingNode.textContent || "[]") : [];
-    if (!labels.length) return;
+    const rankingCanvas = document.getElementById("adminFacultyRankingChart");
+    const rankingLabels = readJsonArray("top-faculty-chart-labels");
+    const rankingValues = readJsonArray("top-faculty-chart-values");
+    const rankingResponses = readJsonArray("top-faculty-chart-responses");
 
-    new Chart(canvas.getContext("2d"), {
-      type: "bar",
-      data: {
-        labels: labels,
-        datasets: [
-          {
-            label: "Completion (%)",
-            data: percentages,
-            backgroundColor: "rgba(129, 0, 123, 0.78)",
-            borderColor: "#81007b",
-            borderWidth: 1,
-            borderRadius: 6,
-            barThickness: 16,
+    if (rankingCanvas && rankingLabels.length) {
+      const buildFacultyRankingChart = function () {
+        const zeroValues = rankingValues.map(function () {
+          return 0;
+        });
+        const chart = new Chart(rankingCanvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: rankingLabels,
+            datasets: [
+              {
+                label: "Average SET Rating (%)",
+                data: zeroValues,
+                backgroundColor: rankingValues.map(function (_value, idx) {
+                  return idx === 0 ? "rgba(22, 163, 74, 0.82)" : "rgba(59, 130, 246, 0.78)";
+                }),
+                borderColor: rankingValues.map(function (_value, idx) {
+                  return idx === 0 ? "#15803d" : "#2563eb";
+                }),
+                borderWidth: 1,
+                borderRadius: 8,
+                maxBarThickness: 44,
+              },
+            ],
           },
-        ],
-      },
-      options: {
-        indexAxis: "y",
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: {
-            min: 0,
-            max: 100,
-            ticks: {
-              callback: function (value) {
-                return value + "%";
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+              duration: 1300,
+              easing: "easeOutQuart",
+              delay: function (context) {
+                if (context.type === "data" && context.mode === "default") {
+                  return context.dataIndex * 120;
+                }
+                return 0;
+              },
+            },
+            scales: {
+              x: {
+                ticks: {
+                  maxRotation: 32,
+                  minRotation: 32,
+                },
+              },
+              y: {
+                beginAtZero: true,
+                min: 0,
+                max: 100,
+                ticks: {
+                  callback: function (value) {
+                    return value + "%";
+                  },
+                },
+              },
+            },
+            plugins: {
+              legend: {
+                display: false,
+              },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    const idx = context.dataIndex;
+                    const responses = rankingResponses[idx] || 0;
+                    return context.parsed.y + "% | Responses: " + responses;
+                  },
+                },
               },
             },
           },
-          y: {
-            ticks: {
-              autoSkip: false,
-              font: {
-                size: 11,
+        });
+
+        requestAnimationFrame(function () {
+          chart.data.datasets[0].data = rankingValues.slice();
+          chart.update();
+        });
+        return chart;
+      };
+
+      let facultyRankingChartInstance = buildFacultyRankingChart();
+      window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+          if (facultyRankingChartInstance) {
+            facultyRankingChartInstance.destroy();
+          }
+          facultyRankingChartInstance = buildFacultyRankingChart();
+        }
+      });
+    }
+
+    const completionCanvas = document.getElementById("studentCompletionChart");
+    const completionLabels = readJsonArray("student-completion-labels");
+    const completionPercentages = readJsonArray("student-completion-percentages");
+    const completionSubmittedCounts = readJsonArray("student-completion-submitted-counts");
+    const completionPendingCounts = readJsonArray("student-completion-pending-counts");
+    if (!completionCanvas || !completionLabels.length) return;
+
+    const completionDisplayLabels = completionLabels.map(function (label) {
+      if (!label) return "";
+      return label.length > 24 ? label.slice(0, 24) + "..." : label;
+    });
+
+    const buildStudentCompletionChart = function () {
+      const zeroValues = completionPercentages.map(function () {
+        return 0;
+      });
+      const chart = new Chart(completionCanvas.getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: completionDisplayLabels,
+          datasets: [
+            {
+              label: "Completion (%)",
+              data: zeroValues,
+              backgroundColor: "rgba(37, 99, 235, 0.78)",
+              borderColor: "#2563eb",
+              borderWidth: 1,
+              borderRadius: 6,
+              maxBarThickness: 56,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 1300,
+            easing: "easeOutQuart",
+            delay: function (context) {
+              if (context.type === "data" && context.mode === "default") {
+                return context.dataIndex * 120;
+              }
+              return 0;
+            },
+          },
+          scales: {
+            x: {
+              ticks: {
+                maxRotation: 32,
+                minRotation: 32,
+              },
+            },
+            y: {
+              beginAtZero: true,
+              min: 0,
+              max: 100,
+              ticks: {
+                callback: function (value) {
+                  return value + "%";
+                },
+              },
+            },
+          },
+          plugins: {
+            legend: {
+              display: false,
+            },
+            tooltip: {
+              callbacks: {
+                title: function (tooltipItems) {
+                  const idx = tooltipItems[0] ? tooltipItems[0].dataIndex : 0;
+                  return completionLabels[idx] || "";
+                },
+                label: function (context) {
+                  const idx = context.dataIndex;
+                  const submitted = completionSubmittedCounts[idx] || 0;
+                  const pending = completionPendingCounts[idx] || 0;
+                  return context.parsed.y + "% | Submitted: " + submitted + " | Pending: " + pending;
+                },
               },
             },
           },
         },
-        plugins: {
-          legend: {
-            display: false,
-          },
-          tooltip: {
-            callbacks: {
-              label: function (context) {
-                const idx = context.dataIndex;
-                const submitted = submittedCounts[idx] || 0;
-                const pending = pendingCounts[idx] || 0;
-                return context.parsed.x + "% | Submitted: " + submitted + " | Pending: " + pending;
-              },
-            },
-          },
-        },
-      },
+      });
+
+      requestAnimationFrame(function () {
+        chart.data.datasets[0].data = completionPercentages.slice();
+        chart.update();
+      });
+      return chart;
+    };
+
+    let completionChartInstance = buildStudentCompletionChart();
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) {
+        if (completionChartInstance) {
+          completionChartInstance.destroy();
+        }
+        completionChartInstance = buildStudentCompletionChart();
+      }
     });
   })();
 </script>

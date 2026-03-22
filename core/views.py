@@ -403,6 +403,80 @@ def _teacher_code_overview(user, period=None):
     }
 
 
+def _teacher_faculty_ranking(period, teacher, chart_limit=8):
+    if not period:
+        return {
+            "total_faculty": 0,
+            "teacher_rank": None,
+            "highest_rank_faculty": None,
+            "chart_labels": [],
+            "chart_values": [],
+            "chart_ranks": [],
+            "chart_highlights": [],
+        }
+
+    teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
+    ranking_qs = (
+        Feedback.objects.filter(
+            evaluator_role="student",
+            computed_rating__gt=0,
+            period=period,
+        )
+        .filter(Q(teacher__userprofile__role="teacher") | Q(teacher_id__in=teaching_user_ids))
+    )
+    ranking_rows = list(
+        ranking_qs.values(
+            "teacher_id",
+            "teacher__username",
+            "teacher__first_name",
+            "teacher__last_name",
+        )
+        .annotate(avg_rating=Avg("computed_rating"), responses=Count("id"))
+        .order_by("-avg_rating", "-responses", "teacher__last_name", "teacher__first_name", "teacher__username")
+    )
+
+    normalized_rows = []
+    teacher_rank = None
+    teacher_row = None
+    for idx, row in enumerate(ranking_rows, start=1):
+        first_name = (row.get("teacher__first_name") or "").strip()
+        last_name = (row.get("teacher__last_name") or "").strip()
+        full_name = f"{first_name} {last_name}".strip()
+        teacher_id = row.get("teacher_id")
+        display_name = full_name or row.get("teacher__username") or f"Teacher #{teacher_id}"
+        avg_rating = round(float(row.get("avg_rating") or 0.0), 2)
+        normalized = {
+            "rank": idx,
+            "teacher_id": teacher_id,
+            "display_name": display_name,
+            "avg_rating": avg_rating,
+        }
+        normalized_rows.append(normalized)
+
+        if teacher_id == teacher.id:
+            teacher_rank = idx
+            teacher_row = normalized
+
+    chart_rows = normalized_rows[:chart_limit]
+    if teacher_row and teacher_rank and teacher_rank > chart_limit:
+        chart_rows.append(teacher_row)
+
+    chart_labels = []
+    for row in chart_rows:
+        suffix = " (You)" if row["teacher_id"] == teacher.id else ""
+        chart_labels.append(f"#{row['rank']} {row['display_name']}{suffix}")
+
+    return {
+        "total_faculty": len(normalized_rows),
+        "teacher_rank": teacher_rank,
+        "highest_rank_faculty": normalized_rows[0] if normalized_rows else None,
+        "chart_labels": chart_labels,
+        "chart_values": [row["avg_rating"] for row in chart_rows],
+        "chart_ranks": [row["rank"] for row in chart_rows],
+        "chart_highlights": [row["teacher_id"] == teacher.id for row in chart_rows],
+    }
+
+
 def _group_questionnaire(questions):
     grouped = []
     seen = {}
@@ -1490,6 +1564,14 @@ def teacher_dashboard(request):
     )
 
     can_view_ratings = bool(period and report_release)
+    context["faculty_ranking_total"] = 0
+    context["teacher_faculty_rank"] = None
+    context["highest_rank_faculty_name"] = ""
+    context["highest_rank_faculty_rating"] = None
+    context["faculty_rank_chart_labels"] = []
+    context["faculty_rank_chart_values"] = []
+    context["faculty_rank_chart_ranks"] = []
+    context["faculty_rank_chart_highlights"] = []
     if can_view_ratings:
         set_qs = Feedback.objects.filter(
             teacher=request.user,
@@ -1508,6 +1590,17 @@ def teacher_dashboard(request):
         context["set_responses"] = set_qs.count()
         context["sef_responses"] = sef_qs.count()
         context["rating_status_message"] = ""
+
+        ranking_data = _teacher_faculty_ranking(period, request.user)
+        highest_rank_faculty = ranking_data["highest_rank_faculty"] or {}
+        context["faculty_ranking_total"] = ranking_data["total_faculty"]
+        context["teacher_faculty_rank"] = ranking_data["teacher_rank"]
+        context["highest_rank_faculty_name"] = highest_rank_faculty.get("display_name", "")
+        context["highest_rank_faculty_rating"] = highest_rank_faculty.get("avg_rating")
+        context["faculty_rank_chart_labels"] = ranking_data["chart_labels"]
+        context["faculty_rank_chart_values"] = ranking_data["chart_values"]
+        context["faculty_rank_chart_ranks"] = ranking_data["chart_ranks"]
+        context["faculty_rank_chart_highlights"] = ranking_data["chart_highlights"]
     elif not period:
         context["overall_set_rating"] = None
         context["overall_sef_rating"] = None
@@ -1601,7 +1694,10 @@ def supervisor_dashboard(request):
     if supervisor_type == "dean":
         approvable_teachers = list(_dean_approvable_teachers(request.user, period))
         approval_map = {}
+        set_result_map = {}
+        sef_result_map = {}
         if period and approvable_teachers:
+            approvable_teacher_ids = [teacher.id for teacher in approvable_teachers]
             approvals = EvaluationReportApproval.objects.filter(
                 period=period,
                 teacher__in=approvable_teachers,
@@ -1609,8 +1705,45 @@ def supervisor_dashboard(request):
             approval_map = {approval.teacher_id: approval for approval in approvals}
             latest_approval = approvals.order_by("-approved_at", "-updated_at").first()
 
+            set_result_map = {
+                row["teacher_id"]: {
+                    "overall_set_rating": row["overall_set_rating"],
+                    "total_students": row["total_students"],
+                }
+                for row in (
+                    Feedback.objects.filter(
+                        teacher_id__in=approvable_teacher_ids,
+                        evaluator_role="student",
+                        period=period,
+                        computed_rating__gt=0,
+                    )
+                    .values("teacher_id")
+                    .annotate(
+                        overall_set_rating=Avg("computed_rating"),
+                        total_students=Count("id"),
+                    )
+                )
+            }
+            sef_result_map = {
+                row["teacher_id"]: row["sef_rating"]
+                for row in (
+                    Feedback.objects.filter(
+                        teacher_id__in=approvable_teacher_ids,
+                        evaluator_role="supervisor",
+                        period=period,
+                        computed_rating__gt=0,
+                    )
+                    .values("teacher_id")
+                    .annotate(sef_rating=Avg("computed_rating"))
+                )
+            }
+
         for teacher in approvable_teachers:
             approval = approval_map.get(teacher.id)
+            set_result = set_result_map.get(teacher.id, {})
+            overall_set_rating = set_result.get("overall_set_rating")
+            total_students = int(set_result.get("total_students") or 0)
+            sef_rating = sef_result_map.get(teacher.id)
             profile = getattr(teacher, "userprofile", None)
             is_approved = bool(approval and approval.status == "approved")
             approval_rows.append(
@@ -1621,6 +1754,9 @@ def supervisor_dashboard(request):
                     "college": (getattr(getattr(profile, "college", None), "name", "") or "").strip(),
                     "department": (getattr(getattr(profile, "department", None), "name", "") or "").strip(),
                     "course": (getattr(getattr(profile, "course", None), "name", "") or "").strip(),
+                    "overall_set_rating": overall_set_rating,
+                    "sef_rating": sef_rating,
+                    "total_students": total_students,
                 }
             )
         approved_count = sum(1 for row in approval_rows if row["is_approved"])
@@ -1727,7 +1863,7 @@ def admin_dashboard(request):
         full_name = f"{first_name} {last_name}".strip()
         display_name = full_name or row.get("teacher__username") or f"Teacher #{row.get('teacher_id')}"
         avg_rating = float(row.get("avg_rating") or 0)
-        bar_width = max(6.0, min(100.0, (avg_rating / 5.0) * 100.0)) if avg_rating > 0 else 0.0
+        bar_width = max(6.0, min(100.0, avg_rating)) if avg_rating > 0 else 0.0
         top_faculty_chart.append(
             {
                 "rank": idx,
@@ -1768,6 +1904,9 @@ def admin_dashboard(request):
             "dashboard_scope_label": dashboard_scope_label,
             "dashboard_period_query": dashboard_period_query,
             "top_faculty_chart": top_faculty_chart,
+            "top_faculty_chart_labels": [f"#{row['rank']} {row['display_name']}" for row in top_faculty_chart],
+            "top_faculty_chart_values": [round(row["avg_rating"], 2) for row in top_faculty_chart],
+            "top_faculty_chart_responses": [row["responses"] for row in top_faculty_chart],
             "highest_rank_faculty": highest_rank_faculty,
             "student_completion_period": completion_period,
             "student_completion_rows": completion_data["rows"],
