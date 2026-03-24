@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.models import (
+    AcademicYear,
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
@@ -17,6 +18,7 @@ from core.models import (
     EvaluationReportApproval,
     EvaluationReportRelease,
     Feedback,
+    Semester,
     StudentEnrollment,
     UserProfile,
 )
@@ -133,10 +135,15 @@ class Command(BaseCommand):
             self.stdout.write("    Released reports: 2")
 
     def _upsert_period(self, period_cfg):
+        academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=period_cfg["academic_year"])
+        semester_ref, _ = Semester.objects.get_or_create(
+            semester_name=period_cfg["semester"],
+            academic_year=academic_year_ref,
+        )
         period, _ = EvaluationPeriod.objects.get_or_create(
             name=period_cfg["name"],
-            academic_year=period_cfg["academic_year"],
-            semester=period_cfg["semester"],
+            academic_year_ref=academic_year_ref,
+            semester_ref=semester_ref,
             defaults={
                 "start_date": period_cfg["start_date"],
                 "end_date": period_cfg["end_date"],
@@ -144,11 +151,22 @@ class Command(BaseCommand):
                 "description": period_cfg["description"],
             },
         )
+        period.academic_year_ref = academic_year_ref
+        period.semester_ref = semester_ref
         period.start_date = period_cfg["start_date"]
         period.end_date = period_cfg["end_date"]
         period.is_open = period_cfg["is_open"]
         period.description = period_cfg["description"]
-        period.save(update_fields=["start_date", "end_date", "is_open", "description"])
+        period.save(
+            update_fields=[
+                "academic_year_ref",
+                "semester_ref",
+                "start_date",
+                "end_date",
+                "is_open",
+                "description",
+            ]
+        )
         return period
 
     def _upsert_user(
@@ -234,17 +252,31 @@ class Command(BaseCommand):
                 subject_code=item["subject_code"],
                 defaults={"subject_title": item["subject_title"]},
             )
+            semester_ref = (
+                Semester.objects.filter(
+                    semester_name=item["semester"],
+                    academic_year__isnull=True,
+                )
+                .order_by("semester_id")
+                .first()
+            )
+            if semester_ref is None:
+                semester_ref = Semester.objects.create(
+                    semester_name=item["semester"],
+                    academic_year=None,
+                )
             offering, _ = CourseOffering.objects.get_or_create(
                 teacher=item["teacher"],
                 subject=subject,
-                semester=item["semester"],
+                semester_ref=semester_ref,
                 year_level=item["year_level"],
                 section=item["section"],
                 defaults={"course": item["course"]},
             )
             offering.course = item["course"]
             offering.subject = subject
-            offering.save(update_fields=["course", "subject"])
+            offering.semester_ref = semester_ref
+            offering.save(update_fields=["course", "subject", "semester_ref"])
             offerings.append(offering)
         return offerings
 

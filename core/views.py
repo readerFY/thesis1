@@ -176,9 +176,7 @@ def _apply_user_scope(users_qs, profile):
 
 
 def _teaching_user_ids_for_period(period):
-    offerings = CourseOffering.objects.all()
-    if period and getattr(period, "semester", ""):
-        offerings = offerings.filter(semester=period.semester)
+    offerings = _filter_offerings_to_period_term(CourseOffering.objects.all(), period)
     return offerings.values_list("teacher_id", flat=True).distinct()
 
 
@@ -296,9 +294,9 @@ def _filter_offerings_to_period_term(offerings_qs, period):
     period_academic_year = (getattr(period, "academic_year", "") or "").strip()
 
     if period_semester:
-        offerings_qs = offerings_qs.filter(semester=period_semester)
+        offerings_qs = offerings_qs.filter(semester_ref__semester_name=period_semester)
     if period_academic_year:
-        offerings_qs = offerings_qs.filter(academic_year=period_academic_year)
+        offerings_qs = offerings_qs.filter(academic_year_ref__ay_name=period_academic_year)
     return offerings_qs
 
 
@@ -310,7 +308,12 @@ def _teacher_code_overview(user, period=None):
         period,
     )
     offerings = list(
-        offerings_qs.order_by("subject__subject_code", "academic_year", "semester", "id")
+        offerings_qs.order_by(
+            "subject__subject_code",
+            "academic_year_ref__ay_name",
+            "semester_ref__semester_name",
+            "id",
+        )
     )
     active_codes_by_offering = {}
     enrollment_stats_by_offering = {}
@@ -500,7 +503,12 @@ def _build_ifer_data(teacher, period):
     offerings = _filter_offerings_to_period_term(
         CourseOffering.objects.filter(teacher=teacher),
         period,
-    ).order_by("subject__subject_code", "academic_year", "semester", "id")
+    ).order_by(
+        "subject__subject_code",
+        "academic_year_ref__ay_name",
+        "semester_ref__semester_name",
+        "id",
+    )
     rows = []
     total_students = 0
     total_weighted_set_score = 0.0
@@ -569,7 +577,7 @@ def _teacher_available_periods(teacher):
     teacher_term_pairs = set()
     for academic_year_value, semester_value in (
         CourseOffering.objects.filter(teacher=teacher)
-        .values_list("academic_year", "semester")
+        .values_list("academic_year_ref__ay_name", "semester_ref__semester_name")
         .distinct()
     ):
         semester_clean = (semester_value or "").strip()
@@ -587,10 +595,13 @@ def _teacher_available_periods(teacher):
     if teacher_term_pairs:
         term_filters = Q()
         for academic_year_value, semester_value in teacher_term_pairs:
-            term_filters |= Q(academic_year=academic_year_value, semester=semester_value)
+            term_filters |= Q(
+                academic_year_ref__ay_name=academic_year_value,
+                semester_ref__semester_name=semester_value,
+            )
         period_filters |= term_filters
     elif teacher_semesters:
-        period_filters |= Q(semester__in=teacher_semesters)
+        period_filters |= Q(semester_ref__semester_name__in=teacher_semesters)
 
     periods = list(
         EvaluationPeriod.objects.filter(period_filters)
@@ -835,7 +846,7 @@ def _build_faculty_report_rows(period, faculty_query=""):
 
 def _build_teacher_subject_rows(teacher, period):
     offerings = CourseOffering.objects.filter(teacher=teacher).order_by(
-        "subject__subject_code", "semester", "id"
+        "subject__subject_code", "semester_ref__semester_name", "id"
     )
     rows = []
     for offering in offerings:
@@ -2828,10 +2839,10 @@ def course_offering_list(request):
         semester_filter = ""
 
     academic_year_options = list(
-        CourseOffering.objects.exclude(academic_year="")
-        .values_list("academic_year", flat=True)
+        CourseOffering.objects.filter(academic_year_ref__isnull=False)
+        .values_list("academic_year_ref__ay_name", flat=True)
         .distinct()
-        .order_by("-academic_year")
+        .order_by("-academic_year_ref__ay_name")
     )
     if academic_year_filter and academic_year_filter not in academic_year_options:
         academic_year_filter = ""
@@ -2859,9 +2870,9 @@ def course_offering_list(request):
     if teacher_filter:
         rows_qs = rows_qs.filter(teacher_id=int(teacher_filter))
     if academic_year_filter:
-        rows_qs = rows_qs.filter(academic_year=academic_year_filter)
+        rows_qs = rows_qs.filter(academic_year_ref__ay_name=academic_year_filter)
     if semester_filter:
-        rows_qs = rows_qs.filter(semester=semester_filter)
+        rows_qs = rows_qs.filter(semester_ref__semester_name=semester_filter)
 
     if q:
         rows_qs = rows_qs.filter(
@@ -2873,8 +2884,8 @@ def course_offering_list(request):
             | Q(course__code__icontains=q)
             | Q(course__department__name__icontains=q)
             | Q(course__department__college__name__icontains=q)
-            | Q(academic_year__icontains=q)
-            | Q(semester__icontains=q)
+            | Q(academic_year_ref__ay_name__icontains=q)
+            | Q(semester_ref__semester_name__icontains=q)
             | Q(teacher__username__icontains=q)
             | Q(teacher__first_name__icontains=q)
             | Q(teacher__last_name__icontains=q)
@@ -2886,8 +2897,8 @@ def course_offering_list(request):
             "course__department__college__name",
             "course__department__name",
             "subject__subject_title",
-            "academic_year",
-            "semester",
+            "academic_year_ref__ay_name",
+            "semester_ref__semester_name",
             "id",
         )
     )
@@ -3109,8 +3120,8 @@ def evaluation_period_list(request):
     if q:
         rows = rows.filter(
             Q(name__icontains=q)
-            | Q(academic_year__icontains=q)
-            | Q(semester__icontains=q)
+            | Q(academic_year_ref__ay_name__icontains=q)
+            | Q(semester_ref__semester_name__icontains=q)
         )
 
     return render(request, _admin_template_for_request(request, "evaluation_period_list.html"),

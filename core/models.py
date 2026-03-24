@@ -26,7 +26,6 @@ class EvaluationPeriod(models.Model):
         on_delete=models.SET_NULL,
         related_name="evaluation_periods",
     )
-    semester = models.CharField(max_length=20, choices=SEMESTER_CHOICES, default="1st")
     academic_year_ref = models.ForeignKey(
         "AcademicYear",
         null=True,
@@ -34,11 +33,55 @@ class EvaluationPeriod(models.Model):
         on_delete=models.SET_NULL,
         related_name="evaluation_periods",
     )
-    academic_year = models.CharField(max_length=9, blank=True, default="")
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     is_open = models.BooleanField(default=False)
     description = models.TextField(blank=True, default="")
+
+    @property
+    def academic_year(self):
+        if self.academic_year_ref_id and self.academic_year_ref:
+            return (self.academic_year_ref.ay_name or "").strip()
+        return ""
+
+    @academic_year.setter
+    def academic_year(self, value):
+        normalized = (value or "").strip()
+        if not normalized:
+            self.academic_year_ref = None
+            return
+        self.academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=normalized)
+
+    @property
+    def semester(self):
+        if self.semester_ref_id and self.semester_ref:
+            return (self.semester_ref.semester_name or "").strip()
+        return ""
+
+    @semester.setter
+    def semester(self, value):
+        normalized = (value or "").strip()
+        if not normalized:
+            self.semester_ref = None
+            return
+        semester_ref = (
+            Semester.objects.filter(
+                semester_name=normalized,
+                academic_year=self.academic_year_ref,
+            )
+            .order_by("semester_id")
+            .first()
+        )
+        if semester_ref is None:
+            semester_ref = Semester.objects.create(
+                semester_name=normalized,
+                academic_year=self.academic_year_ref,
+            )
+        self.semester_ref = semester_ref
+
+    def get_semester_display(self):
+        semester_value = (self.semester or "").strip()
+        return dict(self.SEMESTER_CHOICES).get(semester_value, semester_value)
 
     @property
     def display_label(self):
@@ -53,32 +96,26 @@ class EvaluationPeriod(models.Model):
         return " | ".join(parts) or "Evaluation Period"
 
     def save(self, *args, **kwargs):
-        academic_year_value = (self.academic_year or "").strip()
-        if self.academic_year_ref_id:
-            ay_name = (self.academic_year_ref.ay_name or "").strip()
-            if ay_name:
-                self.academic_year = ay_name
-        elif academic_year_value:
-            academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=academic_year_value)
-            self.academic_year_ref = academic_year_ref
+        if self.semester_ref_id and not self.academic_year_ref_id and self.semester_ref.academic_year_id:
+            self.academic_year_ref = self.semester_ref.academic_year
 
-        semester_value = (self.semester or "").strip()
-        if self.semester_ref_id:
-            semester_name = (self.semester_ref.semester_name or "").strip()
-            if semester_name:
-                self.semester = semester_name
-        elif semester_value:
-            semester_qs = Semester.objects.filter(
-                semester_name=semester_value,
-                academic_year=self.academic_year_ref,
-            ).order_by("semester_id")
-            semester_ref = semester_qs.first()
-            if semester_ref is None:
-                semester_ref = Semester.objects.create(
-                    semester_name=semester_value,
-                    academic_year=self.academic_year_ref,
+        if self.semester_ref_id and self.academic_year_ref_id:
+            if self.semester_ref.academic_year_id != self.academic_year_ref_id:
+                semester_name = (self.semester_ref.semester_name or "").strip()
+                semester_ref = (
+                    Semester.objects.filter(
+                        semester_name=semester_name,
+                        academic_year_id=self.academic_year_ref_id,
+                    )
+                    .order_by("semester_id")
+                    .first()
                 )
-            self.semester_ref = semester_ref
+                if semester_ref is None:
+                    semester_ref = Semester.objects.create(
+                        semester_name=semester_name,
+                        academic_year_id=self.academic_year_ref_id,
+                    )
+                self.semester_ref = semester_ref
 
         # Keep reference tables in sync with period-level schedule fields.
         if self.academic_year_ref_id:
@@ -144,7 +181,6 @@ class CourseOffering(models.Model):
         on_delete=models.SET_NULL,
         related_name="course_offerings",
     )
-    academic_year = models.CharField(max_length=9, blank=True, default="")
     semester_ref = models.ForeignKey(
         "Semester",
         null=True,
@@ -152,7 +188,51 @@ class CourseOffering(models.Model):
         on_delete=models.SET_NULL,
         related_name="course_offerings",
     )
-    semester = models.CharField(max_length=10, choices=SEMESTER_CHOICES, default="1st")
+
+    @property
+    def academic_year(self):
+        if self.academic_year_ref_id and self.academic_year_ref:
+            return (self.academic_year_ref.ay_name or "").strip()
+        return ""
+
+    @academic_year.setter
+    def academic_year(self, value):
+        normalized = (value or "").strip()
+        if not normalized:
+            self.academic_year_ref = None
+            return
+        self.academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=normalized)
+
+    @property
+    def semester(self):
+        if self.semester_ref_id and self.semester_ref:
+            return (self.semester_ref.semester_name or "").strip()
+        return ""
+
+    @semester.setter
+    def semester(self, value):
+        normalized = (value or "").strip()
+        if not normalized:
+            self.semester_ref = None
+            return
+        semester_ref = (
+            Semester.objects.filter(
+                semester_name=normalized,
+                academic_year=self.academic_year_ref,
+            )
+            .order_by("semester_id")
+            .first()
+        )
+        if semester_ref is None:
+            semester_ref = Semester.objects.create(
+                semester_name=normalized,
+                academic_year=self.academic_year_ref,
+            )
+        self.semester_ref = semester_ref
+
+    def get_semester_display(self):
+        semester_value = (self.semester or "").strip()
+        return dict(self.SEMESTER_CHOICES).get(semester_value, semester_value)
 
     @property
     def course_code(self):
@@ -167,42 +247,16 @@ class CourseOffering(models.Model):
         return ""
 
     def save(self, *args, **kwargs):
-        academic_year_value = (self.academic_year or "").strip()
-        if self.academic_year_ref_id:
-            ay_name = (self.academic_year_ref.ay_name or "").strip()
-            if ay_name:
-                self.academic_year = ay_name
-        elif academic_year_value:
-            academic_year_ref, _ = AcademicYear.objects.get_or_create(ay_name=academic_year_value)
-            self.academic_year_ref = academic_year_ref
-
-        semester_value = (self.semester or "").strip()
-        if self.semester_ref_id:
-            semester_name = (self.semester_ref.semester_name or "").strip()
-            if semester_name:
-                self.semester = semester_name
-            if not self.academic_year_ref_id and self.semester_ref.academic_year_id:
-                self.academic_year_ref = self.semester_ref.academic_year
-                self.academic_year = self.semester_ref.academic_year.ay_name
-        elif semester_value:
-            semester_qs = Semester.objects.filter(
-                semester_name=semester_value,
-                academic_year=self.academic_year_ref,
-            ).order_by("semester_id")
-            semester_ref = semester_qs.first()
-            if semester_ref is None:
-                semester_ref = Semester.objects.create(
-                    semester_name=semester_value,
-                    academic_year=self.academic_year_ref,
-                )
-            self.semester_ref = semester_ref
+        if self.semester_ref_id and not self.academic_year_ref_id and self.semester_ref.academic_year_id:
+            self.academic_year_ref = self.semester_ref.academic_year
 
         # Keep semester and academic year references aligned.
         if self.semester_ref_id and self.academic_year_ref_id:
             if self.semester_ref.academic_year_id != self.academic_year_ref_id:
+                semester_name = (self.semester_ref.semester_name or "").strip()
                 semester_ref = (
                     Semester.objects.filter(
-                        semester_name=self.semester,
+                        semester_name=semester_name,
                         academic_year_id=self.academic_year_ref_id,
                     )
                     .order_by("semester_id")
@@ -210,7 +264,7 @@ class CourseOffering(models.Model):
                 )
                 if semester_ref is None:
                     semester_ref = Semester.objects.create(
-                        semester_name=self.semester,
+                        semester_name=semester_name,
                         academic_year_id=self.academic_year_ref_id,
                     )
                 self.semester_ref = semester_ref

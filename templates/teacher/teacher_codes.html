@@ -86,6 +86,40 @@
     font-size: 12px;
     padding: 6px 10px;
   }
+  .code-chip-copy {
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+  .code-chip-copy:hover {
+    transform: translateY(-1px);
+    background: rgba(129, 0, 123, 0.14);
+    box-shadow: 0 6px 14px rgba(90, 0, 86, 0.14);
+  }
+  .code-chip-copy:focus-visible {
+    outline: 2px solid #16a34a;
+    outline-offset: 2px;
+  }
+  .copy-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    background: #16a34a;
+    color: #ffffff;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 10px 25px rgba(2, 132, 80, 0.3);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 50;
+  }
+  .copy-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
   .subject-actions {
     display: flex;
     gap: 8px;
@@ -169,14 +203,15 @@
 
         {% if r.code %}
         <div class="code-row">
-          <span class="code-chip mono">{{ r.code.code_value }}</span>
-          <a
-            class="btn secondary"
-            href="#"
-            onclick="navigator.clipboard.writeText('{{ r.code.code_value }}'); return false;"
+          <button
+            type="button"
+            class="code-chip code-chip-copy mono js-copy-code"
+            data-code="{{ r.code.code_value }}"
+            title="Click to copy code"
+            aria-label="Copy class code {{ r.code.code_value }}"
           >
-            Copy
-          </a>
+            {{ r.code.code_value }}
+          </button>
         </div>
         {% else %}
         <div class="muted" style="margin-bottom: 10px">No code yet. Ask admin/secretary to generate it.</div>
@@ -194,4 +229,60 @@
     Copy the assigned class code and share it with your students so they can evaluate the correct class.
   </p>
 </div>
+<div id="copy-toast" class="copy-toast" role="status" aria-live="polite" aria-atomic="true">Code copied!</div>
+<script>
+  (function () {
+    const copyButtons = document.querySelectorAll(".js-copy-code");
+    const toast = document.getElementById("copy-toast");
+    let toastTimer = null;
+
+    const showToast = (message) => {
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.add("show");
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+      }
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 1500);
+    };
+
+    const fallbackCopy = (value) => {
+      const input = document.createElement("textarea");
+      input.value = value;
+      input.setAttribute("readonly", "");
+      input.style.position = "absolute";
+      input.style.left = "-9999px";
+      document.body.appendChild(input);
+      input.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(input);
+      return copied;
+    };
+
+    copyButtons.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const code = (btn.dataset.code || "").trim();
+        if (!code) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(code);
+            showToast("Code copied!");
+          } else if (fallbackCopy(code)) {
+            showToast("Code copied!");
+          } else {
+            showToast("Unable to copy code.");
+          }
+        } catch (error) {
+          if (fallbackCopy(code)) {
+            showToast("Code copied!");
+          } else {
+            showToast("Unable to copy code.");
+          }
+        }
+      });
+    });
+  })();
+</script>
 {% endblock %}

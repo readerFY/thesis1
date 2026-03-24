@@ -574,10 +574,23 @@ class EvaluationPeriodForm(forms.ModelForm):
         ("2nd", "2nd Semester"),
     )
 
+    semester = forms.ChoiceField(
+        choices=ALLOWED_SEMESTER_CHOICES,
+        required=True,
+    )
+    academic_year = forms.CharField(
+        required=True,
+        max_length=9,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. 2025-2026"}),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Evaluation periods are strictly semester-end cycles.
         self.fields["semester"].choices = self.ALLOWED_SEMESTER_CHOICES
+        if getattr(self.instance, "pk", None):
+            self.initial.setdefault("semester", self.instance.semester)
+            self.initial.setdefault("academic_year", self.instance.academic_year)
 
     @staticmethod
     def _generated_period_name(semester, academic_year):
@@ -596,7 +609,6 @@ class EvaluationPeriodForm(forms.ModelForm):
             "description",
         )
         widgets = {
-            "academic_year": forms.TextInput(attrs={"placeholder": "e.g. 2025-2026"}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "end_date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(
@@ -639,8 +651,8 @@ class EvaluationPeriodForm(forms.ModelForm):
 
         if academic_year and semester in dict(self.ALLOWED_SEMESTER_CHOICES):
             duplicate_qs = EvaluationPeriod.objects.filter(
-                academic_year=academic_year,
-                semester=semester,
+                academic_year_ref__ay_name=academic_year,
+                semester_ref__semester_name=semester,
             )
             if self.instance and self.instance.pk:
                 duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
@@ -657,6 +669,8 @@ class EvaluationPeriodForm(forms.ModelForm):
         obj = super().save(commit=False)
         semester = (self.cleaned_data.get("semester") or "").strip()
         academic_year = (self.cleaned_data.get("academic_year") or "").strip()
+        obj.academic_year = academic_year
+        obj.semester = semester
         obj.name = self._generated_period_name(semester, academic_year)
         if commit:
             obj.save()
