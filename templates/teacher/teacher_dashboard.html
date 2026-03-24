@@ -106,6 +106,9 @@ BISU TES{% endblock %} {% block content %}
     margin-top: 12px;
     height: 260px;
   }
+  .ranking-chart-wrap {
+    height: 300px;
+  }
   .section-chart-wrap.tall {
     height: 340px;
   }
@@ -216,7 +219,6 @@ BISU TES{% endblock %} {% block content %}
       <div class="label">Overall SET Rating</div>
       {% if can_view_ratings %}
       <div class="value">{{ overall_set_rating|floatformat:2 }}</div>
-      <div class="hint">From {{ set_responses }} student response(s)</div>
       {% else %}
       <div class="value">N/A</div>
       <div class="hint">{{ rating_status_message }}</div>
@@ -226,7 +228,6 @@ BISU TES{% endblock %} {% block content %}
       <div class="label">Overall SEF Rating</div>
       {% if can_view_ratings %}
       <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
-      <div class="hint">From {{ sef_responses }} supervisor response(s)</div>
       {% else %}
       <div class="value">N/A</div>
       <div class="hint">{{ rating_status_message }}</div>
@@ -245,26 +246,7 @@ BISU TES{% endblock %} {% block content %}
     </div>
 
     {% if can_view_ratings and faculty_rank_chart_labels %}
-    <div class="section-chart-meta">
-      <span class="code-chip">
-        Your Rank:
-        {% if teacher_faculty_rank %}
-        #{{ teacher_faculty_rank }}
-        {% else %}
-        Not ranked yet
-        {% endif %}
-      </span>
-      <span class="code-chip">Ranked Faculty: {{ faculty_ranking_total|default:"0" }}</span>
-      <span class="code-chip">
-        Top Faculty:
-        {% if highest_rank_faculty_name %}
-        {{ highest_rank_faculty_name }} ({{ highest_rank_faculty_rating|floatformat:2 }}%)
-        {% else %}
-        N/A
-        {% endif %}
-      </span>
-    </div>
-    <div class="section-chart-wrap {% if faculty_rank_chart_labels|length > 4 %}tall{% elif faculty_rank_chart_labels|length <= 2 %}compact{% endif %}">
+    <div class="section-chart-wrap ranking-chart-wrap {% if faculty_rank_chart_labels|length > 4 %}tall{% endif %}">
       <canvas id="teacherFacultyRankingChart"></canvas>
     </div>
     {% elif can_view_ratings %}
@@ -288,7 +270,6 @@ BISU TES{% endblock %} {% block content %}
 
     {% if can_view_ratings and class_rating_chart_labels %}
     <div class="section-chart-meta">
-      <span class="code-chip">Total SET Responses: {{ set_responses|default:"0" }}</span>
       <span class="code-chip">Overall SET Rating: {{ overall_set_rating|floatformat:2 }}%</span>
     </div>
     <div class="section-chart-wrap {% if class_rating_chart_labels|length <= 1 %}compact{% endif %}">
@@ -351,7 +332,9 @@ BISU TES{% endblock %} {% block content %}
                 }),
                 borderWidth: 1,
                 borderRadius: 8,
-                maxBarThickness: 44,
+                maxBarThickness: 68,
+                barPercentage: 0.72,
+                categoryPercentage: 0.8,
               },
             ],
           },

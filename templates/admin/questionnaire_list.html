@@ -100,10 +100,6 @@
       </div>
     </div>
     <div class="row">
-      <form method="post" action="{% url 'questionnaire_load_cmo_defaults' %}">
-        {% csrf_token %}
-        <button class="btn secondary" type="submit">Load CMO Default Set</button>
-      </form>
       <button type="button" class="btn js-open-edit" data-modal-target="add-question-modal">+ Add Question</button>
     </div>
   </div>

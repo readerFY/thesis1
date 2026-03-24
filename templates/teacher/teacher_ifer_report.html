@@ -20,7 +20,7 @@
     color: #5a0056;
     font-weight: 800;
     outline: none;
-    min-width: 140px;
+    min-width: 210px;
   }
   .period-mini select option {
     color: #0f172a;
@@ -31,6 +31,7 @@
     background: #81007b;
   }
 </style>
+
 <div class="card">
   <div class="row" style="justify-content: space-between; align-items: flex-start">
     <div>
@@ -47,24 +48,20 @@
       <div class="muted section-subtitle"><b>No evaluation report has been released yet.</b></div>
       {% endif %}
     </div>
+
     {% if released_reports %}
     <form method="get" class="period-mini" style="gap: 8px; margin: 0">
-      <span>Filter:</span>
-      <select name="academic_year" onchange="this.form.submit()">
-        <option value="">All AY</option>
-        {% for year in period_year_options %}
-        <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
-          {{ year }}
+      <span>Period:</span>
+      <select name="period" onchange="this.form.submit()">
+        {% if released_period_options %}
+        {% for p in released_period_options %}
+        <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
+          {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
         </option>
         {% endfor %}
-      </select>
-      <select name="semester" onchange="this.form.submit()">
-        <option value="">All Terms</option>
-        {% for value, label in period_semester_options %}
-        <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>
-          {{ label }}
-        </option>
-        {% endfor %}
+        {% else %}
+        <option value="">No Period Selected</option>
+        {% endif %}
       </select>
     </form>
     {% else %}
@@ -74,16 +71,10 @@
 
   {% if period and ifer %}
   <div class="row" style="margin-top: 12px; justify-content: flex-end">
-    <a
-      class="btn secondary"
-      href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}"
-    >
+    <a class="btn secondary" href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}">
       Export PDF
     </a>
-    <a
-      class="btn secondary"
-      href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}"
-    >
+    <a class="btn secondary" href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}">
       Export Excel
     </a>
   </div>
@@ -208,6 +199,22 @@
       {% endif %}
     </div>
   </div>
+</div>
+
+<div class="card">
+  <h3 class="section-title" style="font-size: 18px; margin: 0">E. Anonymous Comments</h3>
+  <div class="muted section-subtitle">
+    Comments are shown randomly per refresh and no evaluator identity is displayed.
+  </div>
+  {% if ifer.anonymous_random_comments %}
+  <ul style="margin: 10px 0 0; padding-left: 20px">
+    {% for comment in ifer.anonymous_random_comments %}
+    <li style="margin-bottom: 8px">{{ comment }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="muted" style="margin-top: 10px">No comments available yet.</div>
+  {% endif %}
 </div>
 {% endif %}
 {% endblock %}

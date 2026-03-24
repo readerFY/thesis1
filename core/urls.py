@@ -18,6 +18,11 @@ urlpatterns = [
     path("superadmin-dashboard/", views.superadmin_dashboard, name="superadmin_dashboard"),
     path("supervisor/evaluate/<int:teacher_id>/", views.supervisor_evaluate_teacher, name="supervisor_evaluate_teacher"),
     path(
+        "supervisor/reports/<int:teacher_id>/view/",
+        views.supervisor_view_evaluation_report,
+        name="supervisor_view_evaluation_report",
+    ),
+    path(
         "supervisor/reports/<int:teacher_id>/approve/",
         views.supervisor_approve_evaluation_report,
         name="supervisor_approve_evaluation_report",

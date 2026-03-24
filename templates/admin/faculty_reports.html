@@ -132,6 +132,43 @@
     border-color: var(--border);
     color: #64748b;
   }
+  .period-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: rgba(129, 0, 123, 0.07);
+    color: #5a0056;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .period-mini select {
+    border: 0;
+    background: transparent;
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 800;
+    outline: none;
+    min-width: 148px;
+    padding-right: 18px;
+    line-height: 1.25;
+  }
+  .period-mini select option {
+    color: #0f172a;
+    background: #ffffff;
+  }
+  .period-mini select option:checked {
+    color: #ffffff;
+    background: #81007b;
+  }
+  .period-mini .period-divider {
+    opacity: 0.55;
+    font-weight: 700;
+  }
   @media (max-width: 980px) {
     .faculty-name {
       font-size: 16px;
@@ -151,25 +188,25 @@
         Select a faculty member and send the evaluation report.
       </div>
     </div>
-    <form method="get" style="display: flex; align-items: center; gap: 8px; margin: 0">
+    <form method="get" class="period-mini" style="margin: 0">
       {% if q %}
       <input type="hidden" name="q" value="{{ q }}" />
       {% endif %}
       {% if selected_teacher %}
       <input type="hidden" name="teacher" value="{{ selected_teacher.id }}" />
       {% endif %}
-      <label for="year-filter" class="muted" style="font-size: 12px">AY:</label>
+      <span>Period:</span>
       <select id="year-filter" name="academic_year" onchange="this.form.submit()">
-        <option value="">All</option>
+        <option value="">All AY</option>
         {% for year in period_year_options %}
         <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
           {{ year }}
         </option>
         {% endfor %}
       </select>
-      <label for="semester-filter" class="muted" style="font-size: 12px">Semester:</label>
+      <span class="period-divider">|</span>
       <select id="semester-filter" name="semester" onchange="this.form.submit()">
-        <option value="">All</option>
+        <option value="">All Terms</option>
         {% for value, label in period_semester_options %}
         <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>
           {{ label }}

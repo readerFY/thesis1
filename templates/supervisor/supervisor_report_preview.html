@@ -1,0 +1,250 @@
+{% extends "supervisor/base_supervisor.html" %}
+{% block title %}Report Preview | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .section-title {
+    margin: 0;
+    font-size: 20px;
+    color: var(--p);
+  }
+  .section-subtitle {
+    margin-top: 5px;
+  }
+  .table-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+  }
+  .preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .preview-table th,
+  .preview-table td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .preview-table th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 800;
+  }
+  .kpi-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, #ffffff, #fafbff);
+  }
+  .kpi .label {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+  }
+  .kpi .value {
+    margin-top: 8px;
+    font-size: 30px;
+    line-height: 1.05;
+    font-weight: 900;
+    color: #111827;
+  }
+  .kpi .hint {
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .aspect-cards {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .aspect-card-title {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .aspect-list {
+    margin: 8px 0 0;
+    padding-left: 18px;
+  }
+  .aspect-list li {
+    margin-bottom: 6px;
+  }
+</style>
+
+<div class="card">
+  <div class="row" style="justify-content: space-between; align-items: flex-start">
+    <div>
+      <h2 class="section-title">Evaluation Report Preview</h2>
+      <div class="muted section-subtitle">Review the report contents before approving for release.</div>
+      <div class="muted section-subtitle">Faculty: <b>{{ teacher.get_full_name|default:teacher.username }}</b></div>
+      <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
+    </div>
+    <a class="btn secondary" href="{{ next_url }}">Back</a>
+  </div>
+</div>
+
+<div class="card">
+  <h3 class="section-title" style="font-size: 18px; margin: 0">B. Summary of Average SET Rating</h3>
+  <div class="table-wrap">
+    <table class="preview-table">
+      <thead>
+        <tr>
+          <th>Seq</th>
+          <th>Course Code</th>
+          <th>Semester</th>
+          <th>No. of Students</th>
+          <th>Average SET Rating</th>
+          <th>Weighted SET Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in ifer.rows %}
+        <tr>
+          <td>{{ row.seq }}</td>
+          <td>{{ row.offering.course_code }}</td>
+          <td>{{ row.offering.get_semester_display }}</td>
+          <td>{{ row.num_students }}</td>
+          <td>{{ row.avg_set_rating|floatformat:2 }}</td>
+          <td>{{ row.weighted_set_score|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="muted">No SET submissions yet.</td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td colspan="3"><b>TOTAL</b></td>
+          <td><b>{{ ifer.total_students }}</b></td>
+          <td><b>--</b></td>
+          <td><b>{{ ifer.total_weighted_set_score|floatformat:2 }}</b></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3 class="section-title" style="font-size: 18px; margin: 0">C. SET and SEF Ratings</h3>
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="label">Overall SET Rating</div>
+      <div class="value">{{ ifer.overall_set_rating|floatformat:2 }}</div>
+      <div class="hint">Computed from weighted class SET values</div>
+    </div>
+    <div class="kpi">
+      <div class="label">SEF Rating</div>
+      <div class="value">{{ ifer.sef_rating|floatformat:2 }}</div>
+      <div class="hint">Based on supervisor evaluations</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 class="section-title" style="font-size: 18px; margin: 0">D. Keyword/Aspect Summary</h3>
+  <div class="muted section-subtitle">
+    Comments analyzed: <b>{{ ifer.aspect_summary.total_comments }}</b> |
+    Aspect-tagged: <b>{{ ifer.aspect_summary.categorized_comments }}</b> |
+    No aspect match: <b>{{ ifer.aspect_summary.uncategorized_comments }}</b>
+  </div>
+  {% if ifer.aspect_summary.rows %}
+  <div class="table-wrap">
+    <table class="preview-table">
+      <thead>
+        <tr>
+          <th>Aspect</th>
+          <th>Positive</th>
+          <th>Negative</th>
+          <th>Total Mentions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for aspect_row in ifer.aspect_summary.rows %}
+        <tr>
+          <td>{{ aspect_row.aspect }}</td>
+          <td>{{ aspect_row.positive }}</td>
+          <td>{{ aspect_row.negative }}</td>
+          <td>{{ aspect_row.total }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="muted" style="margin-top: 10px">No keyword/aspect matches yet.</div>
+  {% endif %}
+
+  <div class="aspect-cards">
+    <div class="card" style="margin: 0">
+      <div class="aspect-card-title">Top Strengths</div>
+      {% if ifer.aspect_summary.top_strengths %}
+      <ul class="aspect-list">
+        {% for row in ifer.aspect_summary.top_strengths %}
+        <li>{{ row.aspect }} ({{ row.positive }} positive)</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="muted" style="margin-top: 8px">No strengths identified yet.</div>
+      {% endif %}
+    </div>
+    <div class="card" style="margin: 0">
+      <div class="aspect-card-title">Top Concerns</div>
+      {% if ifer.aspect_summary.top_concerns %}
+      <ul class="aspect-list">
+        {% for row in ifer.aspect_summary.top_concerns %}
+        <li>{{ row.aspect }} ({{ row.negative }} negative)</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="muted" style="margin-top: 8px">No concerns identified yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 class="section-title" style="font-size: 18px; margin: 0">E. Anonymous Comments</h3>
+  <div class="muted section-subtitle">
+    Comments are shown randomly per refresh and no evaluator identity is displayed.
+  </div>
+  {% if ifer.anonymous_random_comments %}
+  <ul style="margin: 10px 0 0; padding-left: 20px">
+    {% for comment in ifer.anonymous_random_comments %}
+    <li style="margin-bottom: 8px">{{ comment }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="muted" style="margin-top: 10px">No comments available yet.</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content: flex-end; align-items: center">
+    {% if approval and approval.status == "approved" %}
+    <span class="pill">Approved</span>
+    <span class="muted">
+      {% if approval.approved_at %}Approved at {{ approval.approved_at|date:"M d, Y h:i A" }}{% endif %}
+    </span>
+    {% else %}
+    <form method="post" action="{{ approve_action_url }}" style="margin: 0">
+      {% csrf_token %}
+      <input type="hidden" name="period_id" value="{{ period.id }}" />
+      <button class="btn" type="submit">Approve Report</button>
+    </form>
+    {% endif %}
+    <a class="btn secondary" href="{{ next_url }}">Back to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

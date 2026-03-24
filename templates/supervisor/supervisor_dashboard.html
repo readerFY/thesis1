@@ -47,6 +47,179 @@
   .dashboard-kpi-row .dashboard-kpi-card:nth-child(4) {
     background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
   }
+  .report-preview-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(15, 23, 42, 0.56);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+  }
+  .report-preview-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .report-preview-card {
+    width: min(980px, 100%);
+    max-height: calc(100vh - 28px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.26);
+    padding: 16px;
+  }
+  .report-preview-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .report-preview-close:hover {
+    background: #f8fafc;
+  }
+  .report-preview-action {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none;
+  }
+  .report-preview-action i,
+  .report-preview-action svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.3;
+  }
+  .report-preview-action:hover {
+    box-shadow: none;
+  }
+  .preview-report-section {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    background: #fff;
+  }
+  .preview-section-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 17px;
+  }
+  .preview-kpi-grid {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .preview-kpi {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    background: linear-gradient(180deg, #ffffff, #fafbff);
+  }
+  .preview-kpi .label {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+  }
+  .preview-kpi .value {
+    margin-top: 8px;
+    font-size: 30px;
+    line-height: 1.05;
+    font-weight: 900;
+    color: #111827;
+  }
+  .preview-kpi .hint {
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .preview-table-wrap {
+    margin-top: 8px;
+    overflow-x: auto;
+  }
+  .preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .preview-table th,
+  .preview-table td {
+    border-bottom: 1px solid var(--border);
+    padding: 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .preview-table th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 800;
+  }
+  .preview-hint {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .preview-meta-cards {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .preview-meta-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    background: #fff;
+  }
+  .preview-meta-card-title {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 800;
+  }
+  .preview-list {
+    margin: 8px 0 0;
+    padding-left: 18px;
+  }
+  .preview-list li {
+    margin-bottom: 6px;
+  }
+  .preview-comments-list {
+    margin: 10px 0 0;
+    padding-left: 20px;
+  }
+  .preview-comments-list li {
+    margin-bottom: 8px;
+  }
+  .is-hidden {
+    display: none !important;
+  }
+  @media (max-width: 860px) {
+    .preview-kpi-grid,
+    .preview-meta-cards {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 
 <div{% if request.GET.view != 'history' %} class="card"{% endif %}>
@@ -184,6 +357,10 @@
           <div>SET Rating: <b>{% if row.overall_set_rating != None %}{{ row.overall_set_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SEF Rating: <b>{% if row.sef_rating != None %}{{ row.sef_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SET Respondents: <b>{{ row.total_students }}</b></div>
+          <div>
+            Report Preview:
+            <b id="preview-status-{{ row.teacher.id }}">{% if row.is_viewed_for_approval %}Viewed{% else %}Not yet viewed{% endif %}</b>
+          </div>
         </div>
 
         <div style="margin-top: 10px">
@@ -202,12 +379,45 @@
 
         <div style="margin-top: 12px">
           {% if period and not row.is_approved %}
-          <form method="post" action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}" style="margin: 0">
-            {% csrf_token %}
-            <input type="hidden" name="period_id" value="{{ period.id }}" />
-            <input type="hidden" name="next" value="{{ request.get_full_path }}" />
-            <button class="btn" type="submit">Approve Report</button>
-          </form>
+          <div class="row" style="gap: 8px; flex-wrap: wrap; margin: 0">
+            <button
+              type="button"
+              class="btn secondary report-preview-action js-open-report-preview"
+              data-preview-url="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
+              data-teacher-id="{{ row.teacher.id }}"
+              data-teacher-name="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
+              title="View Evaluation Report"
+              aria-label="View Evaluation Report"
+            >
+              <i data-lucide="eye"></i>
+            </button>
+            <form
+              id="approve-form-{{ row.teacher.id }}"
+              method="post"
+              action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}?next={{ request.get_full_path|urlencode }}"
+              style="margin: 0"
+              class="{% if not row.is_viewed_for_approval %}is-hidden{% endif %}"
+            >
+              {% csrf_token %}
+              <input type="hidden" name="period_id" value="{{ period.id }}" />
+              <button class="btn" type="submit">Approve Report</button>
+            </form>
+            <button
+              id="approve-disabled-{{ row.teacher.id }}"
+              class="btn {% if row.is_viewed_for_approval %}is-hidden{% endif %}"
+              type="button"
+              disabled
+            >
+              Approve Report
+            </button>
+          </div>
+          <div
+            id="approve-note-{{ row.teacher.id }}"
+            class="muted {% if row.is_viewed_for_approval %}is-hidden{% endif %}"
+            style="margin-top: 6px"
+          >
+            View the report contents first to enable approval.
+          </div>
           {% elif row.is_approved %}
           <span class="muted">Already approved</span>
           {% else %}
@@ -261,4 +471,371 @@
   </div>
   {% endif %}
 </div>
+<div class="report-preview-modal" id="report-preview-modal" aria-hidden="true">
+  <div class="report-preview-card" role="dialog" aria-modal="true" aria-labelledby="report-preview-title">
+    <div class="row" style="justify-content: space-between; align-items: center">
+      <h3 id="report-preview-title" style="margin: 0; color: var(--p)">Evaluation Report Preview</h3>
+      <button type="button" class="report-preview-close js-close-report-preview" aria-label="Close">&times;</button>
+    </div>
+    <div id="report-preview-subtitle" class="preview-hint"></div>
+
+    <div id="report-preview-loading" class="preview-hint" style="margin-top: 10px">Loading report preview...</div>
+    <div id="report-preview-error" class="preview-hint is-hidden" style="margin-top: 10px; color: #b91c1c"></div>
+
+    <div id="report-preview-content" class="is-hidden">
+      <div class="preview-report-section">
+        <h4 class="preview-section-title">B. Summary of Average SET Rating</h4>
+        <div class="preview-table-wrap">
+          <table class="preview-table">
+            <thead>
+              <tr>
+                <th>Seq</th>
+                <th>Course Code</th>
+                <th>Semester</th>
+                <th>No. of Students</th>
+                <th>Average SET Rating</th>
+                <th>Weighted SET Score</th>
+              </tr>
+            </thead>
+            <tbody id="preview-class-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="preview-report-section">
+        <h4 class="preview-section-title">C. SET and SEF Ratings</h4>
+        <div class="preview-kpi-grid">
+          <div class="preview-kpi">
+            <div class="label">Overall SET Rating</div>
+            <div class="value" id="preview-overall-set">0.00</div>
+            <div class="hint">Computed from weighted class SET values</div>
+          </div>
+          <div class="preview-kpi">
+          <div class="label">SEF Rating</div>
+            <div class="value" id="preview-sef-rating">0.00</div>
+            <div class="hint">Based on supervisor evaluations</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-report-section">
+        <h4 class="preview-section-title">D. Keyword/Aspect Summary</h4>
+        <div id="preview-aspect-summary-hint" class="preview-hint"></div>
+        <div class="preview-table-wrap">
+          <table class="preview-table">
+            <thead>
+              <tr>
+                <th>Aspect</th>
+                <th>Positive</th>
+                <th>Negative</th>
+                <th>Total Mentions</th>
+              </tr>
+            </thead>
+            <tbody id="preview-aspect-table-body"></tbody>
+          </table>
+        </div>
+        <div class="preview-meta-cards">
+          <div class="preview-meta-card">
+            <div class="preview-meta-card-title">Top Strengths</div>
+            <ul id="preview-top-strengths-list" class="preview-list is-hidden"></ul>
+            <div id="preview-top-strengths-empty" class="preview-hint">No strengths identified yet.</div>
+          </div>
+          <div class="preview-meta-card">
+            <div class="preview-meta-card-title">Top Concerns</div>
+            <ul id="preview-top-concerns-list" class="preview-list is-hidden"></ul>
+            <div id="preview-top-concerns-empty" class="preview-hint">No concerns identified yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-report-section">
+        <h4 class="preview-section-title">E. Anonymous Comments</h4>
+        <div class="preview-hint">Comments are shown randomly per refresh and no evaluator identity is displayed.</div>
+        <ul id="preview-comments-list" class="preview-comments-list is-hidden"></ul>
+        <div id="preview-comments-empty" class="preview-hint">No comments available yet.</div>
+      </div>
+    </div>
+
+    <div class="row" style="justify-content: space-between; align-items: center; margin-top: 12px">
+      <span id="preview-approved-pill" class="pill is-hidden">Approved</span>
+      <form id="preview-approve-form" method="post" action="" style="margin: 0" class="is-hidden">
+        {% csrf_token %}
+        <input type="hidden" name="period_id" id="preview-approve-period-id" value="" />
+        <button class="btn" type="submit">Approve Report</button>
+      </form>
+      <button type="button" class="btn secondary js-close-report-preview">Close</button>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const modal = document.getElementById("report-preview-modal");
+    if (!modal) return;
+
+    const openButtons = Array.from(document.querySelectorAll(".js-open-report-preview"));
+    const closeButtons = Array.from(document.querySelectorAll(".js-close-report-preview"));
+    const subtitleNode = document.getElementById("report-preview-subtitle");
+    const loadingNode = document.getElementById("report-preview-loading");
+    const errorNode = document.getElementById("report-preview-error");
+    const contentNode = document.getElementById("report-preview-content");
+    const overallSetNode = document.getElementById("preview-overall-set");
+    const sefRatingNode = document.getElementById("preview-sef-rating");
+    const classTableBody = document.getElementById("preview-class-table-body");
+    const aspectHintNode = document.getElementById("preview-aspect-summary-hint");
+    const aspectTableBody = document.getElementById("preview-aspect-table-body");
+    const topStrengthsList = document.getElementById("preview-top-strengths-list");
+    const topStrengthsEmpty = document.getElementById("preview-top-strengths-empty");
+    const topConcernsList = document.getElementById("preview-top-concerns-list");
+    const topConcernsEmpty = document.getElementById("preview-top-concerns-empty");
+    const commentsList = document.getElementById("preview-comments-list");
+    const commentsEmpty = document.getElementById("preview-comments-empty");
+    const previewApproveForm = document.getElementById("preview-approve-form");
+    const previewApprovePeriodInput = document.getElementById("preview-approve-period-id");
+    const previewApprovedPill = document.getElementById("preview-approved-pill");
+
+    const escapeHtml = function (value) {
+      return String(value === undefined || value === null ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    };
+
+    const showModal = function () {
+      modal.classList.add("show");
+      modal.setAttribute("aria-hidden", "false");
+    };
+
+    const hideModal = function () {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    const setLoadingState = function () {
+      loadingNode.classList.remove("is-hidden");
+      errorNode.classList.add("is-hidden");
+      contentNode.classList.add("is-hidden");
+      if (previewApproveForm) {
+        previewApproveForm.classList.add("is-hidden");
+      }
+      if (previewApprovedPill) {
+        previewApprovedPill.classList.add("is-hidden");
+      }
+    };
+
+    const setErrorState = function (message) {
+      errorNode.textContent = message || "Unable to load report preview.";
+      errorNode.classList.remove("is-hidden");
+      loadingNode.classList.add("is-hidden");
+      contentNode.classList.add("is-hidden");
+      if (previewApproveForm) {
+        previewApproveForm.classList.add("is-hidden");
+      }
+      if (previewApprovedPill) {
+        previewApprovedPill.classList.add("is-hidden");
+      }
+    };
+
+    const setContentState = function () {
+      loadingNode.classList.add("is-hidden");
+      errorNode.classList.add("is-hidden");
+      contentNode.classList.remove("is-hidden");
+    };
+
+    const markViewedForTeacher = function (teacherId) {
+      const statusNode = document.getElementById(`preview-status-${teacherId}`);
+      if (statusNode) {
+        statusNode.textContent = "Viewed";
+      }
+      const approveForm = document.getElementById(`approve-form-${teacherId}`);
+      if (approveForm) {
+        approveForm.classList.remove("is-hidden");
+      }
+      const approveDisabled = document.getElementById(`approve-disabled-${teacherId}`);
+      if (approveDisabled) {
+        approveDisabled.classList.add("is-hidden");
+      }
+      const approveNote = document.getElementById(`approve-note-${teacherId}`);
+      if (approveNote) {
+        approveNote.classList.add("is-hidden");
+      }
+    };
+
+    const renderPreview = function (payload) {
+      const overallSet = Number(payload.overall_set_rating || 0);
+      const sefRating = Number(payload.sef_rating || 0);
+      overallSetNode.textContent = overallSet.toFixed(2);
+      sefRatingNode.textContent = sefRating.toFixed(2);
+
+      const classRows = Array.isArray(payload.rows) ? payload.rows : [];
+      const totalStudents = classRows.reduce(function (sum, row) {
+        return sum + Number(row.num_students || 0);
+      }, 0);
+      const totalWeightedSetScore = classRows.reduce(function (sum, row) {
+        return sum + Number(row.weighted_set_score || 0);
+      }, 0);
+      const classRowsHtml = classRows.length
+        ? classRows
+          .map(function (row) {
+            return `
+              <tr>
+                <td>${escapeHtml(row.seq)}</td>
+                <td>${escapeHtml(row.course_code)}</td>
+                <td>${escapeHtml(row.semester)}</td>
+                <td>${escapeHtml(row.num_students)}</td>
+                <td>${escapeHtml(Number(row.avg_set_rating || 0).toFixed(2))}</td>
+                <td>${escapeHtml(Number(row.weighted_set_score || 0).toFixed(2))}</td>
+              </tr>
+            `;
+          })
+          .join("")
+        : '<tr><td colspan="6" class="muted">No SET submissions yet.</td></tr>';
+      classTableBody.innerHTML = `
+        ${classRowsHtml}
+        <tr>
+          <td colspan="3"><b>TOTAL</b></td>
+          <td><b>${escapeHtml(totalStudents)}</b></td>
+          <td><b>--</b></td>
+          <td><b>${escapeHtml(totalWeightedSetScore.toFixed(2))}</b></td>
+        </tr>
+      `;
+
+      const aspectSummary = payload.aspect_summary || {};
+      const totalComments = Number(aspectSummary.total_comments || 0);
+      const categorizedComments = Number(aspectSummary.categorized_comments || 0);
+      const uncategorizedComments = Number(aspectSummary.uncategorized_comments || 0);
+      aspectHintNode.textContent =
+        `Comments analyzed: ${totalComments} | Aspect-tagged: ${categorizedComments} | No aspect match: ${uncategorizedComments}`;
+
+      const aspectRows = Array.isArray(aspectSummary.rows) ? aspectSummary.rows : [];
+      if (!aspectRows.length) {
+        aspectTableBody.innerHTML = '<tr><td colspan="4" class="muted">No keyword/aspect matches yet.</td></tr>';
+      } else {
+        aspectTableBody.innerHTML = aspectRows
+          .map(function (row) {
+            return `
+              <tr>
+                <td>${escapeHtml(row.aspect)}</td>
+                <td>${escapeHtml(row.positive)}</td>
+                <td>${escapeHtml(row.negative)}</td>
+                <td>${escapeHtml(row.total)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      const topStrengths = Array.isArray(aspectSummary.top_strengths) ? aspectSummary.top_strengths : [];
+      if (topStrengths.length) {
+        topStrengthsList.innerHTML = topStrengths
+          .map(function (row) {
+            return `<li>${escapeHtml(row.aspect)} (${escapeHtml(row.positive)} positive)</li>`;
+          })
+          .join("");
+        topStrengthsList.classList.remove("is-hidden");
+        topStrengthsEmpty.classList.add("is-hidden");
+      } else {
+        topStrengthsList.innerHTML = "";
+        topStrengthsList.classList.add("is-hidden");
+        topStrengthsEmpty.classList.remove("is-hidden");
+      }
+
+      const topConcerns = Array.isArray(aspectSummary.top_concerns) ? aspectSummary.top_concerns : [];
+      if (topConcerns.length) {
+        topConcernsList.innerHTML = topConcerns
+          .map(function (row) {
+            return `<li>${escapeHtml(row.aspect)} (${escapeHtml(row.negative)} negative)</li>`;
+          })
+          .join("");
+        topConcernsList.classList.remove("is-hidden");
+        topConcernsEmpty.classList.add("is-hidden");
+      } else {
+        topConcernsList.innerHTML = "";
+        topConcernsList.classList.add("is-hidden");
+        topConcernsEmpty.classList.remove("is-hidden");
+      }
+
+      const comments = Array.isArray(payload.anonymous_comments) ? payload.anonymous_comments : [];
+      if (!comments.length) {
+        commentsList.innerHTML = "";
+        commentsList.classList.add("is-hidden");
+        commentsEmpty.classList.remove("is-hidden");
+      } else {
+        commentsList.innerHTML = comments
+          .map(function (comment) {
+            return `<li>${escapeHtml(comment)}</li>`;
+          })
+          .join("");
+        commentsList.classList.remove("is-hidden");
+        commentsEmpty.classList.add("is-hidden");
+      }
+
+      if (previewApproveForm && previewApprovePeriodInput && previewApprovedPill) {
+        const approveActionUrl = payload.approve_action_url || "";
+        const isApproved = Boolean(payload.is_approved);
+        if (isApproved) {
+          previewApproveForm.classList.add("is-hidden");
+          previewApprovedPill.classList.remove("is-hidden");
+        } else if (approveActionUrl) {
+          previewApproveForm.action = approveActionUrl;
+          previewApprovePeriodInput.value = String(payload.period_id || "");
+          previewApproveForm.classList.remove("is-hidden");
+          previewApprovedPill.classList.add("is-hidden");
+        } else {
+          previewApproveForm.classList.add("is-hidden");
+          previewApprovedPill.classList.add("is-hidden");
+        }
+      }
+    };
+
+    openButtons.forEach(function (button) {
+      button.addEventListener("click", async function () {
+        const previewUrl = button.dataset.previewUrl || "";
+        const teacherId = button.dataset.teacherId || "";
+        const teacherName = button.dataset.teacherName || "Faculty";
+        subtitleNode.textContent = `Faculty: ${teacherName}`;
+        showModal();
+        setLoadingState();
+        try {
+          const response = await fetch(previewUrl, {
+            headers: {
+              "X-Requested-With": "XMLHttpRequest",
+              Accept: "application/json",
+            },
+          });
+          const payload = await response.json().catch(function () {
+            return {};
+          });
+          if (!response.ok || payload.ok === false) {
+            throw new Error(payload.message || "Unable to load report preview.");
+          }
+
+          subtitleNode.textContent = `Faculty: ${teacherName} | Period: ${payload.period_label || "-"}`;
+          renderPreview(payload);
+          markViewedForTeacher(teacherId);
+          setContentState();
+        } catch (error) {
+          setErrorState(error.message || "Unable to load report preview.");
+        }
+      });
+    });
+
+    closeButtons.forEach(function (button) {
+      button.addEventListener("click", hideModal);
+    });
+
+    modal.addEventListener("click", function (event) {
+      if (event.target === modal) {
+        hideModal();
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && modal.classList.contains("show")) {
+        hideModal();
+      }
+    });
+  })();
+</script>
 {% endblock %}

@@ -92,16 +92,13 @@ TES{% endblock %} {% block content %}
     border: 1px solid rgba(129, 0, 123, 0.14);
     box-shadow: 0 12px 24px rgba(26, 35, 68, 0.08);
   }
-  .kpi-card:nth-child(1) {
+  .kpi-card.faculty {
     background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
   }
-  .kpi-card:nth-child(2) {
+  .kpi-card.students {
     background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
   }
-  .kpi-card:nth-child(3) {
-    background: linear-gradient(135deg, #fff2f3 0%, #ffe7ea 100%);
-  }
-  .kpi-card:nth-child(4) {
+  .kpi-card.completion {
     background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
   }
   .kpi-label {
@@ -169,6 +166,68 @@ TES{% endblock %} {% block content %}
   .completion-summary .pill {
     background: #fff;
   }
+  .completion-circles-grid {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .completion-circle-item {
+    border: 1px solid #eceff7;
+    border-radius: 14px;
+    background: #fff;
+    padding: 12px;
+  }
+  .completion-ring {
+    position: relative;
+    width: 128px;
+    height: 128px;
+    margin: 0 auto;
+  }
+  .completion-ring-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .completion-ring-track,
+  .completion-ring-bar {
+    fill: none;
+    stroke-width: 10;
+  }
+  .completion-ring-track {
+    stroke: #e6eaf3;
+  }
+  .completion-ring-bar {
+    stroke-linecap: round;
+    stroke-dasharray: 301.59;
+    stroke-dashoffset: 301.59;
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .completion-ring-value {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 25px;
+    font-weight: 900;
+    color: #334155;
+  }
+  .completion-ring-course {
+    margin-top: 8px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1f2937;
+    line-height: 1.35;
+    min-height: 32px;
+  }
+  .completion-ring-caption {
+    margin-top: 3px;
+    text-align: center;
+    font-size: 11px;
+    color: #64748b;
+  }
   .completion-table-wrap {
     margin-top: 12px;
     overflow-x: auto;
@@ -227,29 +286,30 @@ TES{% endblock %} {% block content %}
   </div>
 
   <div class="kpi-grid">
-    <div class="kpi-card">
+    <div class="kpi-card faculty">
       <div class="kpi-label">Faculty</div>
       <div class="kpi-value">{{ total_allowed|default:"0" }}</div>
       <div class="kpi-note">In {{ dashboard_scope_label }}</div>
     </div>
 
-    <div class="kpi-card">
+    <div class="kpi-card students">
       <div class="kpi-label">Students</div>
       <div class="kpi-value">{{ total_registered|default:"0" }}</div>
       <div class="kpi-note">In {{ dashboard_scope_label }}</div>
     </div>
 
-    <div class="kpi-card">
-      <div class="kpi-label">Pending Accounts</div>
-      <div class="kpi-value">{{ total_pending|default:"0" }}</div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-label">Evaluation Periods</div>
-      <div class="kpi-value">{{ total_periods|default:"0" }}</div>
-      <div class="kpi-note">
-        Open: {% if open_period %}<b>{{ open_period.display_label }}</b>{% else %}None{% endif %}
+    <div class="kpi-card completion">
+      <div class="kpi-label">Evaluation Completion</div>
+      <div
+        class="kpi-value js-completion-kpi-value"
+        data-target="{{ student_completion_overall_percentage|floatformat:2 }}"
+      >
+        0%
       </div>
+      <div class="kpi-note">
+        Submitted: {{ student_completion_overall_submitted }} / {{ student_completion_overall_total }}
+      </div>
+      <div class="kpi-note">Pending: {{ student_completion_overall_pending }}</div>
     </div>
   </div>
 
@@ -290,8 +350,21 @@ TES{% endblock %} {% block content %}
         <span class="pill top-badge">{{ student_completion_overall_percentage|floatformat:2 }}% completed</span>
       </div>
 
-      <div class="section-chart-wrap {% if student_completion_labels|length <= 2 %}compact{% endif %}">
-        <canvas id="studentCompletionChart"></canvas>
+      <div class="completion-circles-grid">
+        {% for row in student_completion_rows %}
+        {% cycle "#f59e0b" "#34c38f" "#3b82f6" "#8b5cf6" "#ec4899" as completion_ring_color silent %}
+        <div class="completion-circle-item">
+          <div class="completion-ring js-completion-ring" data-progress="{{ row.percentage|floatformat:2 }}">
+            <svg class="completion-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="completion-ring-track" cx="60" cy="60" r="48"></circle>
+              <circle class="completion-ring-bar js-completion-ring-bar" cx="60" cy="60" r="48" style="stroke: {{ completion_ring_color }}"></circle>
+            </svg>
+            <div class="completion-ring-value js-completion-ring-value">0%</div>
+          </div>
+          <div class="completion-ring-course" title="{{ row.course_label }}">{{ row.course_label }}</div>
+          <div class="completion-ring-caption">{{ row.submitted }} submitted | {{ row.pending }} pending</div>
+        </div>
+        {% endfor %}
       </div>
 
       <div class="completion-table-wrap">
@@ -330,10 +403,6 @@ TES{% endblock %} {% block content %}
 {{ top_faculty_chart_labels|json_script:"top-faculty-chart-labels" }}
 {{ top_faculty_chart_values|json_script:"top-faculty-chart-values" }}
 {{ top_faculty_chart_responses|json_script:"top-faculty-chart-responses" }}
-{{ student_completion_labels|json_script:"student-completion-labels" }}
-{{ student_completion_percentages|json_script:"student-completion-percentages" }}
-{{ student_completion_submitted_counts|json_script:"student-completion-submitted-counts" }}
-{{ student_completion_pending_counts|json_script:"student-completion-pending-counts" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
   (function () {
@@ -348,6 +417,35 @@ TES{% endblock %} {% block content %}
         return [];
       }
     };
+
+    const animateCompletionKpiValue = function () {
+      const kpiValueNode = document.querySelector(".js-completion-kpi-value");
+      if (!kpiValueNode) return;
+
+      const target = Math.max(0, Math.min(100, parseFloat(kpiValueNode.dataset.target || "0")));
+      const easeOutCubic = function (t) {
+        return 1 - Math.pow(1 - t, 3);
+      };
+      const start = performance.now();
+      const duration = 1100;
+
+      const tick = function (now) {
+        const progress = Math.min(1, (now - start) / duration);
+        const eased = easeOutCubic(progress);
+        const current = target * eased;
+        kpiValueNode.textContent = current.toFixed(2) + "%";
+        if (progress < 1) {
+          window.requestAnimationFrame(tick);
+          return;
+        }
+        kpiValueNode.textContent = target.toFixed(2) + "%";
+      };
+
+      kpiValueNode.textContent = "0.00%";
+      window.requestAnimationFrame(tick);
+    };
+
+    animateCompletionKpiValue();
 
     const rankingCanvas = document.getElementById("adminFacultyRankingChart");
     const rankingLabels = readJsonArray("top-faculty-chart-labels");
@@ -445,105 +543,55 @@ TES{% endblock %} {% block content %}
       });
     }
 
-    const completionCanvas = document.getElementById("studentCompletionChart");
-    const completionLabels = readJsonArray("student-completion-labels");
-    const completionPercentages = readJsonArray("student-completion-percentages");
-    const completionSubmittedCounts = readJsonArray("student-completion-submitted-counts");
-    const completionPendingCounts = readJsonArray("student-completion-pending-counts");
-    if (!completionCanvas || !completionLabels.length) return;
+    const animateCompletionCircles = function () {
+      const rings = Array.from(document.querySelectorAll(".js-completion-ring"));
+      if (!rings.length) return;
 
-    const completionDisplayLabels = completionLabels.map(function (label) {
-      if (!label) return "";
-      return label.length > 24 ? label.slice(0, 24) + "..." : label;
-    });
+      const ringCircumference = 2 * Math.PI * 48;
+      const easeOutCubic = function (t) {
+        return 1 - Math.pow(1 - t, 3);
+      };
 
-    const buildStudentCompletionChart = function () {
-      const zeroValues = completionPercentages.map(function () {
-        return 0;
-      });
-      const chart = new Chart(completionCanvas.getContext("2d"), {
-        type: "bar",
-        data: {
-          labels: completionDisplayLabels,
-          datasets: [
-            {
-              label: "Completion (%)",
-              data: zeroValues,
-              backgroundColor: "rgba(37, 99, 235, 0.78)",
-              borderColor: "#2563eb",
-              borderWidth: 1,
-              borderRadius: 6,
-              maxBarThickness: 56,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: {
-            duration: 1300,
-            easing: "easeOutQuart",
-            delay: function (context) {
-              if (context.type === "data" && context.mode === "default") {
-                return context.dataIndex * 120;
-              }
-              return 0;
-            },
-          },
-          scales: {
-            x: {
-              ticks: {
-                maxRotation: 32,
-                minRotation: 32,
-              },
-            },
-            y: {
-              beginAtZero: true,
-              min: 0,
-              max: 100,
-              ticks: {
-                callback: function (value) {
-                  return value + "%";
-                },
-              },
-            },
-          },
-          plugins: {
-            legend: {
-              display: false,
-            },
-            tooltip: {
-              callbacks: {
-                title: function (tooltipItems) {
-                  const idx = tooltipItems[0] ? tooltipItems[0].dataIndex : 0;
-                  return completionLabels[idx] || "";
-                },
-                label: function (context) {
-                  const idx = context.dataIndex;
-                  const submitted = completionSubmittedCounts[idx] || 0;
-                  const pending = completionPendingCounts[idx] || 0;
-                  return context.parsed.y + "% | Submitted: " + submitted + " | Pending: " + pending;
-                },
-              },
-            },
-          },
-        },
-      });
+      rings.forEach(function (ring, idx) {
+        const bar = ring.querySelector(".js-completion-ring-bar");
+        const valueNode = ring.querySelector(".js-completion-ring-value");
+        if (!bar || !valueNode) return;
 
-      requestAnimationFrame(function () {
-        chart.data.datasets[0].data = completionPercentages.slice();
-        chart.update();
+        const percentage = Math.max(0, Math.min(100, parseFloat(ring.dataset.progress || "0")));
+        const finalOffset = ringCircumference * (1 - percentage / 100);
+
+        bar.style.strokeDasharray = String(ringCircumference);
+        bar.style.strokeDashoffset = String(ringCircumference);
+        valueNode.textContent = "0%";
+
+        window.setTimeout(function () {
+          bar.style.strokeDashoffset = String(finalOffset);
+          const start = performance.now();
+          const duration = 1200;
+
+          const tick = function (now) {
+            const progress = Math.min(1, (now - start) / duration);
+            const eased = easeOutCubic(progress);
+            const current = percentage * eased;
+            valueNode.textContent = current.toFixed(0) + "%";
+            if (progress < 1) {
+              window.requestAnimationFrame(tick);
+              return;
+            }
+            valueNode.textContent = percentage.toFixed(2).replace(/\.00$/, "") + "%";
+          };
+          window.requestAnimationFrame(tick);
+        }, idx * 130);
       });
-      return chart;
     };
 
-    let completionChartInstance = buildStudentCompletionChart();
+    animateCompletionCircles();
     window.addEventListener("pageshow", function (event) {
       if (event.persisted) {
-        if (completionChartInstance) {
-          completionChartInstance.destroy();
-        }
-        completionChartInstance = buildStudentCompletionChart();
+        window.setTimeout(function () {
+          animateCompletionKpiValue();
+          animateCompletionCircles();
+        }, 60);
       }
     });
   })();
