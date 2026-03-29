@@ -56,8 +56,16 @@
     </div>
 
     <div style="margin-top: 10px">
+      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Curriculum</label>
+      {{ form.curriculum }}
+      {% if form.curriculum.errors %}
+      <div class="muted" style="color: #b91c1c">{{ form.curriculum.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="margin-top: 10px">
       <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">
-        Subject (Catalog)
+        Curriculum Subject
       </label>
       <input
         id="id_subject_search"
@@ -77,7 +85,9 @@
       <div class="muted" style="color: #b91c1c">{{ form.subject.errors }}</div>
       {% endif %}
       {% if subject_catalog_enabled %}
-      <div class="muted" style="margin-top: 6px">Code and title are auto-filled from selected subject.</div>
+      <div class="muted" style="margin-top: 6px">Only curriculum subjects under the selected course are shown. Code and title are auto-filled.</div>
+      {% else %}
+      <div class="muted" style="margin-top: 6px">No curriculum subjects are currently available for your scope.</div>
       {% endif %}
     </div>
 
@@ -135,6 +145,7 @@
     const collegeSelect = document.getElementById("id_college");
     const departmentSelect = document.getElementById("id_department");
     const courseSelect = document.getElementById("id_course");
+    const curriculumSelect = document.getElementById("id_curriculum");
     const teacherSelect = document.getElementById("id_teacher");
     const teacherSearchInput = document.getElementById("id_teacher_search");
     const teacherResults = document.getElementById("id_teacher_results");
@@ -143,7 +154,6 @@
     const subjectResults = document.getElementById("id_subject_results");
     const courseCodeInput = document.getElementById("id_course_code");
     const courseNameInput = document.getElementById("id_course_name");
-
     const createSelectSearch = (select, searchInput, resultBox, hoverColor) => {
       if (!select || !searchInput || !resultBox) return null;
 
@@ -250,9 +260,39 @@
       subjectResults,
       "rgba(56, 130, 246, 0.12)",
     );
+    const initialSubjectId = subjectSelect ? String(subjectSelect.value || "") : "";
+    const initialCurriculumId = curriculumSelect ? String(curriculumSelect.value || "") : "";
+    const allCurriculumOptions = [
+      {% for curriculum in curriculum_rows %}
+      {
+        value: "{{ curriculum.id }}",
+        text: "{{ curriculum.curriculum_name|escapejs }}",
+        courseId: "{{ curriculum.course_id|default_if_none:'' }}",
+      },
+      {% endfor %}
+    ];
+    const allSubjectOptions = [
+      {% for subject in subject_rows %}
+      {
+        value: "{{ subject.id }}",
+        text: "{{ subject.subject_code|escapejs }} - {{ subject.subject_title|escapejs }}{% if subject.curriculum %} ({{ subject.curriculum.curriculum_name|escapejs }}{% if subject.year_level %} | Y{{ subject.year_level|escapejs }}{% endif %}{% if subject.semester %} | S{{ subject.semester|escapejs }}{% endif %}){% endif %}",
+        courseId: "{{ subject.course_id|default_if_none:'' }}",
+        curriculumId: "{{ subject.curriculum_id|default_if_none:'' }}",
+        subjectCode: "{{ subject.subject_code|escapejs }}",
+        subjectTitle: "{{ subject.subject_title|escapejs }}",
+      },
+      {% endfor %}
+    ];
 
-    const parseSubjectOption = (optionText) => {
-      const text = (optionText || "").trim();
+    const parseSubjectOption = (optionElement) => {
+      if (optionElement && optionElement.dataset) {
+        const dataCode = (optionElement.dataset.subjectCode || "").trim();
+        const dataTitle = (optionElement.dataset.subjectTitle || "").trim();
+        if (dataCode || dataTitle) {
+          return { code: dataCode, title: dataTitle };
+        }
+      }
+      const text = ((optionElement && optionElement.textContent) || "").trim();
       if (!text) {
         return { code: "", title: "" };
       }
@@ -279,9 +319,85 @@
         return;
       }
 
-      const parsed = parseSubjectOption(selected.textContent);
+      const parsed = parseSubjectOption(selected);
       courseCodeInput.value = parsed.code;
       courseNameInput.value = parsed.title;
+    };
+
+    const rebuildCurriculumOptions = (courseId, selectedCurriculumId) => {
+      if (!curriculumSelect) return;
+      const targetCourseId = String(courseId || "");
+      const targetCurriculumId = String(selectedCurriculumId || "");
+      curriculumSelect.innerHTML = "";
+
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select Curriculum";
+      curriculumSelect.appendChild(placeholder);
+
+      allCurriculumOptions.forEach((optionData) => {
+        if (!targetCourseId || optionData.courseId !== targetCourseId) {
+          return;
+        }
+        const option = document.createElement("option");
+        option.value = optionData.value;
+        option.textContent = optionData.text;
+        curriculumSelect.appendChild(option);
+      });
+
+      if (
+        targetCurriculumId &&
+        Array.from(curriculumSelect.options).some((option) => String(option.value) === targetCurriculumId)
+      ) {
+        curriculumSelect.value = targetCurriculumId;
+      } else {
+        curriculumSelect.value = "";
+      }
+    };
+
+    const rebuildSubjectOptions = (courseId, curriculumId, selectedSubjectId) => {
+      if (!subjectSelect) return;
+      const targetCourseId = String(courseId || "");
+      const targetCurriculumId = String(curriculumId || "");
+      const targetSubjectId = String(selectedSubjectId || "");
+      subjectSelect.innerHTML = "";
+
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select Subject";
+      subjectSelect.appendChild(placeholder);
+
+      allSubjectOptions.forEach((optionData) => {
+        if (targetCourseId && optionData.courseId !== targetCourseId) {
+          return;
+        }
+        if (!targetCourseId) {
+          return;
+        }
+        if (targetCurriculumId && optionData.curriculumId !== targetCurriculumId) {
+          return;
+        }
+        const option = document.createElement("option");
+        option.value = optionData.value;
+        option.textContent = optionData.text;
+        option.dataset.subjectCode = optionData.subjectCode;
+        option.dataset.subjectTitle = optionData.subjectTitle;
+        subjectSelect.appendChild(option);
+      });
+
+      if (
+        targetSubjectId &&
+        Array.from(subjectSelect.options).some((option) => String(option.value) === targetSubjectId)
+      ) {
+        subjectSelect.value = targetSubjectId;
+      } else {
+        subjectSelect.value = "";
+      }
+
+      if (subjectSearch) {
+        subjectSearch.syncFromSelect();
+      }
+      syncSubjectFields();
     };
 
     if (subjectSelect) {
@@ -327,6 +443,8 @@
       if (!collegeId) {
         setPlaceholder(departmentSelect, "Select Department");
         setPlaceholder(courseSelect, "Select Course");
+        rebuildCurriculumOptions("", "");
+        rebuildSubjectOptions("", "", "");
         return;
       }
 
@@ -338,16 +456,22 @@
         fillOptions(departmentSelect, data.results || [], selectedDepartmentId, "Select Department");
         if (!selectedDepartmentId) {
           setPlaceholder(courseSelect, "Select Course");
+          rebuildCurriculumOptions("", "");
+          rebuildSubjectOptions("", "", "");
         }
       } catch (error) {
         setPlaceholder(departmentSelect, "Select Department");
         setPlaceholder(courseSelect, "Select Course");
+        rebuildCurriculumOptions("", "");
+        rebuildSubjectOptions("", "", "");
       }
     };
 
     const loadCourses = async (departmentId, selectedCourseId) => {
       if (!departmentId) {
         setPlaceholder(courseSelect, "Select Course");
+        rebuildCurriculumOptions("", "");
+        rebuildSubjectOptions("", "", "");
         return;
       }
 
@@ -357,8 +481,13 @@
         );
         const data = await response.json();
         fillOptions(courseSelect, data.results || [], selectedCourseId, "Select Course");
+        const activeCourseId = selectedCourseId || courseSelect.value;
+        rebuildCurriculumOptions(activeCourseId, "");
+        rebuildSubjectOptions(activeCourseId, curriculumSelect ? curriculumSelect.value : "", "");
       } catch (error) {
         setPlaceholder(courseSelect, "Select Course");
+        rebuildCurriculumOptions("", "");
+        rebuildSubjectOptions("", "", "");
       }
     };
 
@@ -373,14 +502,50 @@
       loadCourses(departmentSelect.value, "");
     });
 
+    courseSelect.addEventListener("change", function () {
+      rebuildCurriculumOptions(courseSelect.value, "");
+      rebuildSubjectOptions(courseSelect.value, curriculumSelect ? curriculumSelect.value : "", "");
+    });
+    if (curriculumSelect) {
+      curriculumSelect.addEventListener("change", function () {
+        rebuildSubjectOptions(courseSelect.value, curriculumSelect.value, "");
+      });
+    }
+
     if (collegeSelect.value) {
       loadDepartments(collegeSelect.value, initialDepartmentId).then(() => {
         if (initialDepartmentId) {
-          loadCourses(initialDepartmentId, initialCourseId);
+          loadCourses(initialDepartmentId, initialCourseId).then(() => {
+            const activeCourseId = initialCourseId || courseSelect.value;
+            rebuildCurriculumOptions(activeCourseId, initialCurriculumId);
+            rebuildSubjectOptions(
+              activeCourseId,
+              (curriculumSelect && curriculumSelect.value) || initialCurriculumId,
+              initialSubjectId,
+            );
+          });
+        } else {
+          const activeCourseId = initialCourseId || courseSelect.value;
+          rebuildCurriculumOptions(activeCourseId, initialCurriculumId);
+          rebuildSubjectOptions(
+            activeCourseId,
+            (curriculumSelect && curriculumSelect.value) || initialCurriculumId,
+            initialSubjectId,
+          );
         }
       });
+    } else {
+      const activeCourseId = initialCourseId || courseSelect.value;
+      rebuildCurriculumOptions(activeCourseId, initialCurriculumId);
+      rebuildSubjectOptions(
+        activeCourseId,
+        (curriculumSelect && curriculumSelect.value) || initialCurriculumId,
+        initialSubjectId,
+      );
     }
   })();
 </script>
 {% endblock %}
+
+
 

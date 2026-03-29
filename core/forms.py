@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from .models import (
+    AcademicCurriculum,
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
@@ -368,18 +369,97 @@ class AcademicCourseForm(forms.ModelForm):
         )
 
 
+class AcademicCurriculumForm(forms.ModelForm):
+    class Meta:
+        model = AcademicCurriculum
+        fields = ("course", "curriculum_name")
+        widgets = {
+            "curriculum_name": forms.TextInput(attrs={"placeholder": "e.g. BS Computer Science 2023 Curriculum"}),
+        }
+        labels = {
+            "course": "Course",
+            "curriculum_name": "Curriculum Name",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["course"].queryset = AcademicCourse.objects.select_related(
+            "department",
+            "department__college",
+        ).order_by(
+            "department__college__name",
+            "department__name",
+            "name",
+        )
+
+
 class SubjectCatalogForm(forms.ModelForm):
     class Meta:
         model = AcademicSubject
-        fields = ("subject_code", "subject_title")
+        fields = (
+            "curriculum",
+            "year_level",
+            "semester",
+            "subject_code",
+            "subject_title",
+            "subject_description",
+            "hours_lecture",
+            "hours_laboratory",
+            "units_lecture",
+            "units_laboratory",
+            "units_total",
+            "prerequisites",
+        )
         widgets = {
+            "curriculum": forms.Select(),
+            "year_level": forms.TextInput(attrs={"placeholder": "e.g. 1"}),
+            "semester": forms.TextInput(attrs={"placeholder": "e.g. 1"}),
             "subject_code": forms.TextInput(attrs={"placeholder": "e.g. CC101"}),
             "subject_title": forms.TextInput(attrs={"placeholder": "e.g. Introduction to Computing"}),
+            "subject_description": forms.Textarea(
+                attrs={
+                    "placeholder": "Optional description for this curriculum subject.",
+                    "rows": 3,
+                }
+            ),
+            "hours_lecture": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
+            "hours_laboratory": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
+            "units_lecture": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
+            "units_laboratory": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
+            "units_total": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
+            "prerequisites": forms.TextInput(attrs={"placeholder": "e.g. NONE, CC 111"}),
         }
         labels = {
+            "curriculum": "Curriculum",
+            "year_level": "Year Level",
+            "semester": "Semester",
             "subject_code": "Subject Code",
             "subject_title": "Subject Title",
+            "subject_description": "Description",
+            "hours_lecture": "Hours (Lec)",
+            "hours_laboratory": "Hours (Lab)",
+            "units_lecture": "Units (Lec)",
+            "units_laboratory": "Units (Lab)",
+            "units_total": "Units (Total)",
+            "prerequisites": "Prerequisites",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["curriculum"].queryset = AcademicCurriculum.objects.select_related(
+            "course",
+            "course__department",
+            "course__department__college",
+        ).order_by(
+            "course__department__college__name",
+            "course__department__name",
+            "course__name",
+            "curriculum_name",
+        )
+        self.fields["curriculum"].required = True
+        self.fields["year_level"].required = True
+        self.fields["semester"].required = True
+        self.fields["units_total"].required = False
 
 
 class SubjectCatalogUploadForm(forms.Form):
@@ -413,6 +493,11 @@ class CourseOfferingForm(forms.ModelForm):
         required=True,
         empty_label="Select Subject",
     )
+    curriculum = forms.ModelChoiceField(
+        queryset=AcademicCurriculum.objects.none(),
+        required=False,
+        empty_label="Select Curriculum",
+    )
     academic_year = forms.CharField(
         required=True,
         max_length=9,
@@ -436,6 +521,7 @@ class CourseOfferingForm(forms.ModelForm):
         fields = (
             "teacher",
             "course",
+            "curriculum",
             "subject",
             "year_level",
             "section",
@@ -444,26 +530,58 @@ class CourseOfferingForm(forms.ModelForm):
         )
         labels = {
             "course": "Course",
-            "subject": "Subject",
+            "curriculum": "Curriculum",
+            "subject": "Curriculum Subject",
             "year_level": "Year Level",
             "section": "Section",
             "academic_year": "Academic Year",
             "semester": "Semester",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, actor_college=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.actor_college = actor_college
         self.fields["teacher"].queryset = User.objects.filter(
             userprofile__role__in=("teacher", "supervisor"),
         ).order_by("last_name", "first_name", "username")
         self.fields["course"].required = True
+        self.fields["curriculum"].required = False
         self.fields["course"].queryset = AcademicCourse.objects.none()
-        self.fields["subject"].queryset = AcademicSubject.objects.all().order_by("subject_code", "subject_title")
-        self.fields["subject"].widget.attrs["required"] = False
+        self.fields["subject"].widget.attrs["required"] = True
+
+        if self.actor_college:
+            self.fields["college"].queryset = AcademicCollege.objects.filter(id=self.actor_college.id)
+            self.initial.setdefault("college", self.actor_college)
+        else:
+            self.fields["college"].queryset = AcademicCollege.objects.all().order_by("name")
+
+        curriculum_queryset = AcademicCurriculum.objects.select_related(
+            "course",
+            "course__department",
+            "course__department__college",
+        )
+        if self.actor_college:
+            curriculum_queryset = curriculum_queryset.filter(course__department__college=self.actor_college)
+        self.fields["curriculum"].queryset = curriculum_queryset.order_by(
+            "course__department__college__name",
+            "course__department__name",
+            "course__name",
+            "curriculum_name",
+        )
+
+        subject_queryset = AcademicSubject.objects.select_related(
+            "curriculum",
+            "course",
+            "course__department",
+            "course__department__college",
+        )
+        if self.actor_college:
+            subject_queryset = subject_queryset.filter(course__department__college=self.actor_college)
 
         selected_college = None
         selected_department = None
         selected_course = None
+        selected_curriculum = None
         selected_subject = None
 
         if getattr(self.instance, "pk", None) and self.instance.course_id:
@@ -480,14 +598,21 @@ class CourseOfferingForm(forms.ModelForm):
         if getattr(self.instance, "pk", None) and self.instance.subject_id:
             selected_subject = self.instance.subject
             self.initial.setdefault("subject", selected_subject)
+            if selected_subject.curriculum_id:
+                selected_curriculum = selected_subject.curriculum
+                self.initial.setdefault("curriculum", selected_curriculum)
+
+        if self.actor_college and selected_college is None:
+            selected_college = self.actor_college
 
         college_id = (self.data.get("college") if self.is_bound else None) or (
             str(selected_college.id) if selected_college else ""
         )
         if college_id and str(college_id).isdigit():
-            self.fields["department"].queryset = AcademicDepartment.objects.filter(
-                college_id=int(college_id)
-            ).order_by("name")
+            department_queryset = AcademicDepartment.objects.filter(college_id=int(college_id))
+            if self.actor_college:
+                department_queryset = department_queryset.filter(college_id=self.actor_college.id)
+            self.fields["department"].queryset = department_queryset.order_by("name")
         else:
             self.fields["department"].queryset = AcademicDepartment.objects.none()
 
@@ -495,11 +620,45 @@ class CourseOfferingForm(forms.ModelForm):
             str(selected_department.id) if selected_department else ""
         )
         if department_id and str(department_id).isdigit():
-            self.fields["course"].queryset = AcademicCourse.objects.filter(
-                department_id=int(department_id)
-            ).order_by("name")
+            course_queryset = AcademicCourse.objects.filter(department_id=int(department_id))
+            if self.actor_college:
+                course_queryset = course_queryset.filter(department__college=self.actor_college)
+            self.fields["course"].queryset = course_queryset.order_by("name")
         elif selected_course:
-            self.fields["course"].queryset = AcademicCourse.objects.filter(id=selected_course.id)
+            course_queryset = AcademicCourse.objects.filter(id=selected_course.id)
+            if self.actor_college:
+                course_queryset = course_queryset.filter(department__college=self.actor_college)
+            self.fields["course"].queryset = course_queryset
+
+        course_id = (self.data.get("course") if self.is_bound else None) or (
+            str(selected_course.id) if selected_course else ""
+        )
+        curriculum_id = (self.data.get("curriculum") if self.is_bound else None) or (
+            str(selected_curriculum.id) if selected_curriculum else ""
+        )
+
+        scoped_subject_queryset = subject_queryset
+        if course_id and str(course_id).isdigit():
+            scoped_subject_queryset = scoped_subject_queryset.filter(course_id=int(course_id))
+        if curriculum_id and str(curriculum_id).isdigit():
+            scoped_subject_queryset = scoped_subject_queryset.filter(curriculum_id=int(curriculum_id))
+
+        self.fields["subject"].queryset = scoped_subject_queryset.order_by(
+            "course__department__college__name",
+            "course__department__name",
+            "course__name",
+            "curriculum__curriculum_name",
+            "subject_code",
+            "subject_title",
+        )
+
+        if selected_subject:
+            subject_exists = self.fields["subject"].queryset.filter(id=selected_subject.id).exists()
+            if not subject_exists:
+                self.fields["subject"].queryset = (
+                    self.fields["subject"].queryset
+                    | AcademicSubject.objects.filter(id=selected_subject.id)
+                )
 
     def clean_academic_year(self):
         value = (self.cleaned_data.get("academic_year") or "").strip()
@@ -520,10 +679,17 @@ class CourseOfferingForm(forms.ModelForm):
         college = cleaned_data.get("college")
         department = cleaned_data.get("department")
         course = cleaned_data.get("course")
+        curriculum = cleaned_data.get("curriculum")
         subject = cleaned_data.get("subject")
 
         if not course:
             self.add_error("course", "Course is required.")
+        if course and not curriculum:
+            has_curricula = AcademicCurriculum.objects.filter(course=course).exists()
+            if has_curricula:
+                self.add_error("curriculum", "Select the curriculum for this offering.")
+        if curriculum and course and curriculum.course_id != course.id:
+            self.add_error("curriculum", "Selected curriculum is not under the selected course.")
         if not subject:
             self.add_error("subject", "Subject is required.")
         year_level = (cleaned_data.get("year_level") or "").strip()
@@ -552,6 +718,31 @@ class CourseOfferingForm(forms.ModelForm):
             self.add_error("department", "Selected department is not under the selected college.")
         if course and department and course.department_id != department.id:
             self.add_error("course", "Selected course is not under the selected department.")
+        if subject and not subject.course_id:
+            self.add_error("subject", "Selected subject is not linked to any course curriculum.")
+        subject_course_id = subject.course_id if subject else None
+        if subject and not subject_course_id and subject.curriculum_id and subject.curriculum:
+            subject_course_id = subject.curriculum.course_id
+        if subject and course and subject_course_id and subject_course_id != course.id:
+            self.add_error("subject", "Selected subject is not part of the selected course curriculum.")
+        if subject and curriculum and subject.curriculum_id and subject.curriculum_id != curriculum.id:
+            self.add_error("subject", "Selected subject is not part of the selected curriculum.")
+        if self.actor_college and college and college.id != self.actor_college.id:
+            self.add_error("college", "You can only manage course offerings under your own college.")
+        if self.actor_college and course and course.department.college_id != self.actor_college.id:
+            self.add_error("course", "Selected course is outside your assigned college.")
+        if self.actor_college and curriculum and curriculum.course.department.college_id != self.actor_college.id:
+            self.add_error("curriculum", "Selected curriculum is outside your assigned college.")
+        if self.actor_college and subject and subject_course_id:
+            if course and subject_course_id != course.id:
+                self.add_error("subject", "Selected subject is not part of the selected course.")
+            subject_college_id = None
+            if subject.course_id and subject.course and subject.course.department_id:
+                subject_college_id = subject.course.department.college_id
+            elif subject.curriculum_id and subject.curriculum and subject.curriculum.course_id:
+                subject_college_id = subject.curriculum.course.department.college_id
+            if subject_college_id and subject_college_id != self.actor_college.id:
+                self.add_error("subject", "Selected subject is outside your assigned college.")
 
         return cleaned_data
 

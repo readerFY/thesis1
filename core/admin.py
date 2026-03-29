@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import (
     AcademicYear,
+    AcademicCurriculum,
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
@@ -35,6 +36,7 @@ admin.site.register(QuestionnaireResponse)
 admin.site.register(AcademicCollege)
 admin.site.register(AcademicDepartment)
 admin.site.register(AcademicCourse)
+admin.site.register(AcademicCurriculum)
 admin.site.register(AcademicSubject)
 admin.site.register(AcademicYear)
 admin.site.register(Semester)

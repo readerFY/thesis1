@@ -519,7 +519,7 @@
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
       <h2 style="margin: 0; color: var(--p)">Course Offerings</h2>
-      <div class="muted">Assign courses and subject offerings to teachers.</div>
+      <div class="muted">Assign courses and curriculum subjects to teachers.</div>
       {% if not open_period %}
       <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
       {% endif %}
@@ -538,7 +538,7 @@
           <input
             name="q"
             value="{{ q }}"
-            placeholder="Search subject, code, year, section, course, college, department, academic year, semester, or teacher..."
+            placeholder="Search curriculum subject, code, year, section, course, college, department, academic year, semester, or teacher..."
           />
         </div>
       </div>
@@ -731,7 +731,7 @@
           </select>
         </div>
         <div class="offering-detail-cell full">
-          <span class="offering-detail-label">Subject (Catalog)</span>
+          <span class="offering-detail-label">Curriculum Subject</span>
           <span class="offering-detail-value js-inline-value" id="detail-subject">-</span>
           <input
             class="js-inline-control teacher-search-input"
@@ -748,7 +748,14 @@
           >
             <option value="">Select Subject</option>
             {% for subject in subjects %}
-            <option value="{{ subject.id }}">{{ subject.subject_code }} - {{ subject.subject_title }}</option>
+            <option
+              value="{{ subject.id }}"
+              data-course-id="{{ subject.course_id|default_if_none:'' }}"
+              data-subject-code="{{ subject.subject_code }}"
+              data-subject-title="{{ subject.subject_title }}"
+            >
+              {{ subject.subject_code }} - {{ subject.subject_title }}{% if subject.curriculum %} ({{ subject.curriculum.curriculum_name }}{% if subject.year_level %} | Y{{ subject.year_level }}{% endif %}{% if subject.semester %} | S{{ subject.semester }}{% endif %}){% endif %}
+            </option>
             {% endfor %}
           </select>
         </div>
@@ -858,7 +865,7 @@
       <h3 class="edit-modal-title" id="add-course-offering-title">Add Course Offering</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint">Assign a teacher, select course hierarchy (same Course list in User Management), and enter subject details.</p>
+    <p class="edit-modal-hint">Assign a teacher, select course hierarchy, and choose a curriculum subject under that course.</p>
 
     <form method="post" action="{% url 'course_offering_add' %}" class="js-course-offering-add-form">
       {% csrf_token %}
@@ -904,7 +911,19 @@
         />
         <div class="teacher-search-results" id="id_subject_results"></div>
         <div class="teacher-search-source">
-          {{ add_form.subject }}
+          <select id="id_subject" name="subject" required>
+            <option value="">Select Subject</option>
+            {% for subject in subjects %}
+            <option
+              value="{{ subject.id }}"
+              data-course-id="{{ subject.course_id|default_if_none:'' }}"
+              data-subject-code="{{ subject.subject_code }}"
+              data-subject-title="{{ subject.subject_title }}"
+            >
+              {{ subject.subject_code }} - {{ subject.subject_title }}{% if subject.curriculum %} ({{ subject.curriculum.curriculum_name }}{% if subject.year_level %} | Y{{ subject.year_level }}{% endif %}{% if subject.semester %} | S{{ subject.semester }}{% endif %}){% endif %}
+            </option>
+            {% endfor %}
+          </select>
         </div>
       </div>
 
@@ -1381,6 +1400,12 @@
           addTeacherSearch.hideResults();
         }
         if (target === addModal && addSubjectSearch) {
+          filterSubjectOptions(
+            addSubjectSelect,
+            addSubjectOptions,
+            addCourseSelect ? addCourseSelect.value : "",
+            addSubjectSelect ? addSubjectSelect.value : "",
+          );
           addSubjectSearch.syncFromSelect();
           addSubjectSearch.hideResults();
           syncAddSubjectFields();
@@ -1428,6 +1453,9 @@
       section: document.getElementById("detail-edit-section"),
       semester: document.getElementById("detail-edit-semester"),
     };
+    const addCollegeSelect = addModal ? addModal.querySelector("#id_college") : null;
+    const addDepartmentSelect = addModal ? addModal.querySelector("#id_department") : null;
+    const addCourseSelect = addModal ? addModal.querySelector("#id_course") : null;
     const addTeacherSelect = addModal ? addModal.querySelector("#id_teacher") : null;
     const addTeacherSearchInput = addModal ? addModal.querySelector("#id_teacher_search") : null;
     const addTeacherResults = addModal ? addModal.querySelector("#id_teacher_results") : null;
@@ -1457,6 +1485,20 @@
       addSubjectSearchInput,
       addSubjectResults,
     );
+    const extractSubjectOptions = (select) => {
+      if (!select) return [];
+      return Array.from(select.options)
+        .filter((option) => option.value)
+        .map((option) => ({
+          value: String(option.value),
+          text: option.textContent,
+          courseId: String(option.dataset.courseId || ""),
+          subjectCode: String(option.dataset.subjectCode || ""),
+          subjectTitle: String(option.dataset.subjectTitle || ""),
+        }));
+    };
+    const inlineSubjectOptions = extractSubjectOptions(editFields.subject);
+    const addSubjectOptions = extractSubjectOptions(addSubjectSelect);
 
     const setSelectValue = (select, value) => {
       if (!select) return;
@@ -1470,8 +1512,49 @@
       input.value = value && String(value).trim() ? String(value).trim() : "";
     };
 
-    const parseSubjectOption = (optionText) => {
-      const text = (optionText || "").trim();
+    const filterSubjectOptions = (select, subjectOptions, courseId, selectedSubjectId) => {
+      if (!select) return;
+      const targetCourseId = String(courseId || "");
+      const targetSubjectId = String(selectedSubjectId || "");
+
+      select.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select Subject";
+      select.appendChild(placeholder);
+
+      subjectOptions.forEach((entry) => {
+        if (!targetCourseId || entry.courseId !== targetCourseId) {
+          return;
+        }
+        const option = document.createElement("option");
+        option.value = entry.value;
+        option.textContent = entry.text;
+        option.dataset.courseId = entry.courseId;
+        option.dataset.subjectCode = entry.subjectCode;
+        option.dataset.subjectTitle = entry.subjectTitle;
+        select.appendChild(option);
+      });
+
+      if (
+        targetSubjectId &&
+        Array.from(select.options).some((option) => String(option.value) === targetSubjectId)
+      ) {
+        select.value = targetSubjectId;
+      } else {
+        select.value = "";
+      }
+    };
+
+    const parseSubjectOption = (optionElement) => {
+      if (optionElement && optionElement.dataset) {
+        const dataCode = (optionElement.dataset.subjectCode || "").trim();
+        const dataTitle = (optionElement.dataset.subjectTitle || "").trim();
+        if (dataCode || dataTitle) {
+          return { code: dataCode, title: dataTitle };
+        }
+      }
+      const text = ((optionElement && optionElement.textContent) || "").trim();
       if (!text) {
         return { code: "", title: "" };
       }
@@ -1501,7 +1584,7 @@
         return;
       }
 
-      const parsed = parseSubjectOption(selected.textContent);
+      const parsed = parseSubjectOption(selected);
       codeInput.value = parsed.code;
       nameInput.value = parsed.title;
     };
@@ -1518,7 +1601,7 @@
         return;
       }
 
-      const parsed = parseSubjectOption(selected.textContent);
+      const parsed = parseSubjectOption(selected);
       addCourseCodeInput.value = parsed.code;
       addCourseNameInput.value = parsed.title;
     };
@@ -1529,10 +1612,6 @@
       setSelectValue(editFields.teacher, details.teacherId);
       if (inlineTeacherSearch) {
         inlineTeacherSearch.syncFromSelect();
-      }
-      setSelectValue(editFields.subject, details.subjectId);
-      if (inlineSubjectSearch) {
-        inlineSubjectSearch.syncFromSelect();
       }
       setSelectValue(editFields.college, details.collegeId);
       setInputValue(editFields.courseCode, details.courseCode);
@@ -1551,6 +1630,10 @@
       await loadCoursesForSelect(details.departmentId, editFields.course, details.courseId);
       setSelectValue(editFields.department, details.departmentId);
       setSelectValue(editFields.course, details.courseId);
+      filterSubjectOptions(editFields.subject, inlineSubjectOptions, details.courseId, details.subjectId);
+      if (inlineSubjectSearch) {
+        inlineSubjectSearch.syncFromSelect();
+      }
       syncInlineSubjectFields();
     };
 
@@ -1808,11 +1891,33 @@
 
     if (detailForm && editFields.college && editFields.department && editFields.course) {
       editFields.college.addEventListener("change", function () {
-        loadDepartmentsForSelect(editFields.college.value, editFields.department, editFields.course, "");
+        loadDepartmentsForSelect(editFields.college.value, editFields.department, editFields.course, "").then(
+          () => {
+            filterSubjectOptions(editFields.subject, inlineSubjectOptions, "", "");
+            if (inlineSubjectSearch) {
+              inlineSubjectSearch.syncFromSelect();
+            }
+            syncInlineSubjectFields();
+          },
+        );
       });
 
       editFields.department.addEventListener("change", function () {
-        loadCoursesForSelect(editFields.department.value, editFields.course, "");
+        loadCoursesForSelect(editFields.department.value, editFields.course, "").then(() => {
+          filterSubjectOptions(editFields.subject, inlineSubjectOptions, editFields.course.value, "");
+          if (inlineSubjectSearch) {
+            inlineSubjectSearch.syncFromSelect();
+          }
+          syncInlineSubjectFields();
+        });
+      });
+
+      editFields.course.addEventListener("change", function () {
+        filterSubjectOptions(editFields.subject, inlineSubjectOptions, editFields.course.value, "");
+        if (inlineSubjectSearch) {
+          inlineSubjectSearch.syncFromSelect();
+        }
+        syncInlineSubjectFields();
       });
 
       if (editFields.subject) {
@@ -1828,17 +1933,35 @@
     if (addModal) {
       const addForm = addModal.querySelector(".js-course-offering-add-form");
       if (addForm) {
-        const collegeSelect = addForm.querySelector("#id_college");
-        const departmentSelect = addForm.querySelector("#id_department");
-        const courseSelect = addForm.querySelector("#id_course");
-
-        if (collegeSelect && departmentSelect && courseSelect) {
-          collegeSelect.addEventListener("change", function () {
-            loadDepartmentsForSelect(collegeSelect.value, departmentSelect, courseSelect, "");
+        if (addCollegeSelect && addDepartmentSelect && addCourseSelect) {
+          addCollegeSelect.addEventListener("change", function () {
+            loadDepartmentsForSelect(addCollegeSelect.value, addDepartmentSelect, addCourseSelect, "").then(
+              () => {
+                filterSubjectOptions(addSubjectSelect, addSubjectOptions, "", "");
+                if (addSubjectSearch) {
+                  addSubjectSearch.syncFromSelect();
+                }
+                syncAddSubjectFields();
+              },
+            );
           });
 
-          departmentSelect.addEventListener("change", function () {
-            loadCoursesForSelect(departmentSelect.value, courseSelect, "");
+          addDepartmentSelect.addEventListener("change", function () {
+            loadCoursesForSelect(addDepartmentSelect.value, addCourseSelect, "").then(() => {
+              filterSubjectOptions(addSubjectSelect, addSubjectOptions, addCourseSelect.value, "");
+              if (addSubjectSearch) {
+                addSubjectSearch.syncFromSelect();
+              }
+              syncAddSubjectFields();
+            });
+          });
+
+          addCourseSelect.addEventListener("change", function () {
+            filterSubjectOptions(addSubjectSelect, addSubjectOptions, addCourseSelect.value, "");
+            if (addSubjectSearch) {
+              addSubjectSearch.syncFromSelect();
+            }
+            syncAddSubjectFields();
           });
         }
 
@@ -1849,6 +1972,12 @@
               addSubjectSearch.syncFromSelect();
             }
           });
+          filterSubjectOptions(
+            addSubjectSelect,
+            addSubjectOptions,
+            addCourseSelect ? addCourseSelect.value : "",
+            addSubjectSelect.value,
+          );
           syncAddSubjectFields();
         }
       }
@@ -1862,6 +1991,12 @@
         addTeacherSearch.hideResults();
       }
       if (addSubjectSearch) {
+        filterSubjectOptions(
+          addSubjectSelect,
+          addSubjectOptions,
+          addCourseSelect ? addCourseSelect.value : "",
+          addSubjectSelect ? addSubjectSelect.value : "",
+        );
         addSubjectSearch.syncFromSelect();
         addSubjectSearch.hideResults();
         syncAddSubjectFields();

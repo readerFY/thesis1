@@ -1,19 +1,20 @@
 {% extends "superadmin/base_superadmin.html" %}
-{% block title %}Import Subject Catalog | BISU TES{% endblock %}
+{% block title %}Import Curriculum | BISU TES{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 700px">
-  <h2 style="margin: 0; color: var(--p)">Bulk Import Subject Catalog</h2>
+<div class="card" style="max-width: 760px">
+  <h2 style="margin: 0; color: var(--p)">Bulk Import Curriculum</h2>
   <p class="muted" style="margin-top: 6px">
-    Upload a CSV file. Supported columns: <b>subject_code</b> and <b>subject_title</b>.
-    You can also use <b>course_code</b> and <b>course_name</b>.
+    Upload a CSV file. Required columns: <b>curriculum_name</b> (or <b>curriculum_id</b>),
+    plus <b>subject_code</b> and <b>subject_title</b>. Include <b>year_level</b> and <b>semester</b> for grouping.
+    Course columns (<b>course_id/course_code/course_name</b>) are used to match or create curriculum records.
   </p>
 
   <div class="card" style="margin-top: 12px; background: #fafafa">
     <div class="muted" style="font-weight: 800">Example CSV:</div>
     <pre style="margin: 8px 0 0; white-space: pre-wrap">
-subject_code,subject_title
-CC101,Introduction to Computing
-IT211,Data Structures and Algorithms
+course_code,curriculum_name,year_level,semester,subject_code,subject_title,hours_lec,hours_lab,units_lec,units_lab,units_total,prerequisites,subject_description
+BSCS,BS Computer Science 2023 Curriculum,1,1,CC111,Introduction to Computing,3.0,0.0,3.0,0.0,3.0,NONE,Overview of computing fundamentals
+BSCS,BS Computer Science 2023 Curriculum,1,1,CC112,Fundamentals of Programming,2.0,3.0,2.0,1.0,3.0,NONE,Programming foundations
     </pre>
   </div>
 

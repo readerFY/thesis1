@@ -2,259 +2,6 @@
 {% block title %}Course Offerings | BISU TES{% endblock %}
 {% block content %}
 <style>
-  .offering-list {
-    margin-top: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .offering-row {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: #fff;
-    padding: 10px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-  }
-
-  .offering-row-main {
-    min-width: 0;
-  }
-
-  .offering-code {
-    font-size: 12px;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--p);
-    line-height: 1.2;
-  }
-
-  .offering-title {
-    margin: 3px 0 0;
-    font-size: 16px;
-    color: #0f172a;
-    font-weight: 700;
-    line-height: 1.25;
-    word-break: break-word;
-  }
-
-  .offering-row-actions {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .offering-row-actions .btn {
-    white-space: nowrap;
-  }
-
-  .offering-row-actions .generate-code-disabled {
-    opacity: 0.55;
-    pointer-events: none;
-    cursor: not-allowed;
-  }
-
-  .offering-bulk-actions {
-    margin-top: 10px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .offering-select-all {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .offering-selection-count {
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .bulk-generate-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .bulk-generate-btn i {
-    width: 16px;
-    height: 16px;
-  }
-
-  .bulk-generate-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .bulk-generate-btn.is-loading i {
-    animation: bulk-generate-spin 0.82s linear infinite;
-  }
-
-  @keyframes bulk-generate-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .offering-select-all input,
-  .offering-row-select input {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--p);
-  }
-
-  .offering-row-select {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: #fff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .offering-row-select input:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  .delete-modal-card {
-    width: min(500px, 100%);
-    max-height: none;
-    overflow: visible;
-  }
-
-  .delete-modal-text {
-    margin: 0 0 8px;
-    color: #334155;
-    line-height: 1.45;
-  }
-
-  .delete-modal-name {
-    margin: 0 0 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: #f8fafc;
-    color: #0f172a;
-    font-weight: 700;
-    word-break: break-word;
-  }
-
-  .btn.delete-confirm {
-    background: #dc2626;
-    border-color: #dc2626;
-    color: #fff;
-  }
-
-  .btn.delete-confirm:hover {
-    background: #b91c1c;
-    border-color: #b91c1c;
-  }
-
-  .generate-toast {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    z-index: 1500;
-    padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: #fff;
-    color: #0f172a;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
-    font-size: 13px;
-    font-weight: 700;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(6px);
-    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
-    max-width: min(460px, calc(100vw - 30px));
-    line-height: 1.4;
-  }
-
-  .generate-toast.show {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-  }
-
-  .generate-toast.success,
-  .generate-toast.info,
-  .generate-toast.error {
-    border-color: rgba(34, 197, 94, 0.4);
-    background: rgba(34, 197, 94, 0.12);
-    color: #166534;
-  }
-
-  .offering-empty {
-    border: 1px dashed var(--border);
-    border-radius: 12px;
-    padding: 18px;
-    background: #fff;
-  }
-
-  .offering-filter {
-    margin-top: 12px;
-    padding: 12px;
-    border: 1px solid rgba(129, 0, 123, 0.16);
-    border-radius: 14px;
-    background: linear-gradient(180deg, rgba(250, 244, 252, 0.85), rgba(255, 255, 255, 0.96));
-  }
-
-  .offering-filter-grid {
-    display: grid;
-    grid-template-columns: minmax(240px, 1.6fr) repeat(3, minmax(150px, 1fr));
-    gap: 10px;
-    align-items: end;
-  }
-
-  .offering-search {
-    position: relative;
-  }
-
-  .offering-search input {
-    padding-left: 36px;
-  }
-
-  .offering-search-icon {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    width: 15px;
-    height: 15px;
-    color: var(--muted);
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-
-  .offering-actions {
-    margin-top: 10px;
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
   .edit-modal {
     position: fixed;
     inset: 0;
@@ -262,9 +9,8 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(15, 23, 42, 0.62);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -279,34 +25,14 @@
   }
 
   .edit-modal-card {
-    width: min(780px, 100%);
+    width: min(760px, 100%);
     max-height: calc(100vh - 40px);
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(129, 0, 123, 0.34) transparent;
+    overflow: auto;
     background: #fff;
-    background-clip: padding-box;
-    border: 1px solid rgba(129, 0, 123, 0.16);
-    border-radius: 22px;
-    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.26);
-    padding: 18px 14px 18px 18px;
-  }
-
-  .edit-modal-card::-webkit-scrollbar {
-    width: 10px;
-  }
-
-  .edit-modal-card::-webkit-scrollbar-track {
-    background: transparent;
-    margin: 12px 0;
-  }
-
-  .edit-modal-card::-webkit-scrollbar-thumb {
-    background: rgba(129, 0, 123, 0.34);
-    border-radius: 999px;
-    border: 2px solid #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
   }
 
   .edit-modal-head {
@@ -333,10 +59,6 @@
     font-size: 20px;
     line-height: 1;
     cursor: pointer;
-  }
-
-  .edit-modal-close:hover {
-    background: #f8fafc;
   }
 
   .edit-modal-hint {
@@ -366,1517 +88,694 @@
     margin-top: 14px;
   }
 
-  .offering-detail-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
+  .term-block {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px;
   }
 
-  .offering-detail-cell {
-    min-width: 0;
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
 
-  .offering-detail-cell.full {
-    grid-column: 1 / -1;
+  .term-heading {
+    margin: 0;
+    color: #111827;
+    font-size: 17px;
   }
 
-  .offering-detail-label {
-    display: block;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    font-weight: 800;
-    margin-bottom: 4px;
+  .term-meta {
+    margin: 0;
+    font-size: 13px;
   }
 
-  .offering-detail-value {
-    display: block;
-    color: #0f172a;
-    font-weight: 600;
-    line-height: 1.3;
-    word-break: break-word;
-  }
-
-  .teacher-search-input {
-    margin-bottom: 8px;
-  }
-
-  .filter-teacher-combobox {
-    position: relative;
-  }
-
-  .filter-teacher-combobox .teacher-search-input {
-    margin-bottom: 0;
-  }
-
-  .teacher-search-source {
-    display: none !important;
-  }
-
-  .teacher-search-results {
-    display: none;
-    margin-top: -2px;
+  .back-icon-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: #fff;
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
-    max-height: 210px;
-    overflow: auto;
-    padding: 4px;
+    color: var(--p);
+    text-decoration: none;
   }
 
-  .filter-teacher-combobox .teacher-search-results {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    right: 0;
-    margin-top: 0;
-    z-index: 1200;
+  .curriculum-row {
+    transition: background 0.18s ease;
   }
 
-  .teacher-search-results.show {
-    display: block;
+  .curriculum-row:hover {
+    background: #faf5ff;
   }
 
-  .teacher-search-option {
-    width: 100%;
-    border: none;
-    background: transparent;
-    text-align: left;
-    padding: 8px 10px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-family: inherit;
-    font-size: 13px;
-    color: #0f172a;
+  .curriculum-link {
+    display: inline-block;
+    color: #1f2937;
+    font-weight: 700;
+    text-decoration: none !important;
+    transition:
+      color 0.18s ease,
+      transform 0.18s ease;
   }
 
-  .teacher-search-option:hover {
-    background: rgba(129, 0, 123, 0.08);
+  .curriculum-row:hover .curriculum-link,
+  .curriculum-link:hover {
+    color: var(--p);
+    transform: translateX(2px);
   }
 
-  .course-offering-inline-form .js-inline-control {
-    display: none;
-    width: 100%;
-  }
-
-  .course-offering-inline-form.is-editing .js-inline-value {
-    display: none;
-  }
-
-  .course-offering-inline-form.is-editing .js-inline-control {
-    display: block;
-  }
-
-  .course-offering-inline-form .js-detail-actions-edit {
-    display: none;
-  }
-
-  .course-offering-inline-form.is-editing .js-detail-actions-view {
-    display: none;
-  }
-
-  .course-offering-inline-form.is-editing .js-detail-actions-edit {
+  .detail-title-wrap {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
   }
 
-  @media (max-width: 1200px) {
-    .offering-filter-grid {
-      grid-template-columns: repeat(2, minmax(180px, 1fr));
-    }
-
-    .offering-filter-grid > :first-child {
-      grid-column: 1 / -1;
-    }
+  .detail-icon-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
   }
 
-  @media (max-width: 900px) {
-    .offering-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .offering-row-actions {
-      width: 100%;
-      justify-content: flex-start;
-      margin-left: 0;
-    }
+  .detail-icon-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
   }
 
-  @media (max-width: 800px) {
-    .offering-filter-grid {
-      grid-template-columns: 1fr;
-    }
+  .subject-inline-action {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+  }
 
-    .offering-detail-grid {
+  .subject-inline-action.delete {
+    color: #b91c1c;
+    border-color: rgba(185, 28, 28, 0.22);
+  }
+
+  .offering-code-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #166534;
+    background: rgba(34, 197, 94, 0.14);
+    border: 1px solid rgba(34, 197, 94, 0.26);
+  }
+
+  .offering-assignment-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .term-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .term-table th,
+  .term-table td {
+    vertical-align: middle;
+  }
+
+  .term-table th:nth-child(1),
+  .term-table td:nth-child(1) {
+    width: 18%;
+    white-space: nowrap;
+  }
+
+  .term-table th:nth-child(2),
+  .term-table td:nth-child(2) {
+    width: 24%;
+  }
+
+  .term-table th:nth-child(3),
+  .term-table td:nth-child(3) {
+    width: 16%;
+  }
+
+  .term-table th:nth-child(4),
+  .term-table td:nth-child(4) {
+    width: 10%;
+    white-space: nowrap;
+  }
+
+  .term-table th:nth-child(5),
+  .term-table td:nth-child(5) {
+    width: 32%;
+    white-space: nowrap;
+  }
+
+  .term-table td:nth-child(2),
+  .term-table td:nth-child(3) {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 860px) {
+    .offering-assignment-grid {
       grid-template-columns: 1fr;
     }
   }
 </style>
 
 <div class="card">
+  {% if not selected_curriculum %}
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
       <h2 style="margin: 0; color: var(--p)">Course Offerings</h2>
-      <div class="muted">Assign courses and subject offerings to teachers.</div>
+      <div class="muted">Select a curriculum to assign instructor and section directly to curriculum subjects.</div>
       {% if not open_period %}
       <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
       {% endif %}
     </div>
-    <button type="button" class="btn js-open-modal" data-modal-target="add-course-offering-modal">
-      + Add Course Offering
-    </button>
   </div>
+  {% else %}
+  <div class="row" style="align-items: center; gap: 8px; margin-top: 0">
+    <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
+      <i data-lucide="arrow-left"></i>
+    </a>
+    <div class="detail-title-wrap">
+      <div>
+        <h3 style="margin: 0; color: var(--p)">{{ selected_curriculum.curriculum_name }}</h3>
+        <div class="muted">
+          {% if academic_year_filter %}
+          Academic Year: <b>AY {{ academic_year_filter }}</b>
+          {% else %}
+          Select an academic year to start assigning instructor and section.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top: 8px; border-top: 1px solid var(--border)"></div>
+  {% endif %}
 
-  <form method="get" class="offering-filter">
-    <div class="offering-filter-grid">
-      <div>
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Search</label>
-        <div class="offering-search">
-          <i data-lucide="search" class="offering-search-icon"></i>
-          <input
-            name="q"
-            value="{{ q }}"
-            placeholder="Search subject, code, year, section, course, college, department, academic year, semester, or teacher..."
-          />
-        </div>
+  <form method="get" style="margin-top: 12px">
+    {% if selected_curriculum %}
+    <input type="hidden" name="curriculum" value="{{ selected_curriculum.id }}" />
+    {% endif %}
+    <div class="row">
+      <div style="flex: 2; min-width: 240px">
+        <label class="edit-label">Search</label>
+        <input
+          name="q"
+          value="{{ q }}"
+          placeholder="Search curriculum, code, title, or year/semester..."
+        />
       </div>
-      <div>
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Teacher</label>
-        <div class="filter-teacher-combobox">
-          <input
-            id="filter-teacher-search"
-            class="teacher-search-input"
-            type="text"
-            placeholder="All Teachers"
-            autocomplete="off"
-          />
-          <div class="teacher-search-results" id="filter-teacher-results"></div>
-          <input id="filter-teacher-input" name="teacher" type="hidden" value="{{ teacher_filter }}" />
-          <select id="filter-teacher-source" class="teacher-search-source">
-            <option value="">All Teachers</option>
-            {% for teacher in teachers %}
-            <option value="{{ teacher.id }}" {% if teacher.id|stringformat:"s" == teacher_filter %}selected{% endif %}>
-              {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div>
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Academic Year</label>
+      <div style="flex: 1; min-width: 200px">
+        <label class="edit-label">Academic Year</label>
         <select name="academic_year">
-          <option value="">All Academic Years</option>
+          <option value="">Select Academic Year</option>
           {% for ay in academic_year_options %}
           <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
           {% endfor %}
         </select>
       </div>
-      <div>
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>
-        <select name="semester">
-          <option value="">All Semesters</option>
-          <option value="1st" {% if semester_filter == "1st" %}selected{% endif %}>1st Semester</option>
-          <option value="2nd" {% if semester_filter == "2nd" %}selected{% endif %}>2nd Semester</option>
-        </select>
-      </div>
     </div>
-    <div class="offering-actions">
-      <button class="btn" type="submit">Apply Filters</button>
+    <div class="edit-actions" style="margin-top: 10px">
+      <button class="btn" type="submit">Apply</button>
+      {% if selected_curriculum %}
+      <a class="btn secondary" href="{% url 'course_offering_list' %}?curriculum={{ selected_curriculum.id }}">Clear</a>
+      {% else %}
       <a class="btn secondary" href="{% url 'course_offering_list' %}">Clear</a>
+      {% endif %}
     </div>
   </form>
 
-  {% if open_period %}
-  <div class="offering-bulk-actions">
-    <label class="offering-select-all">
-      <input id="offering-select-all" type="checkbox" />
-      Select All
-    </label>
-    <span class="offering-selection-count" id="offering-selection-count">0 selected</span>
-    <button
-      class="icon-btn bulk-generate-btn"
-      id="generate-selected-codes"
-      type="button"
-      title="Select class offerings to enable bulk generation."
-      aria-label="Select class offerings to enable bulk generation."
-      disabled
-    >
-      <i data-lucide="wand-sparkles"></i>
-    </button>
+  {% if not selected_curriculum %}
+  <div style="margin-top: 12px">
+    <table>
+      <thead>
+        <tr>
+          <th>Curriculum Name</th>
+          <th>Course</th>
+          <th>Subjects</th>
+          <th>Assigned Classes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for curriculum in curricula %}
+        <tr class="curriculum-row">
+          <td>
+            <a
+              class="curriculum-link"
+              href="{% url 'course_offering_list' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if academic_year_filter %}&academic_year={{ academic_year_filter|urlencode }}{% endif %}"
+            >
+              {{ curriculum.curriculum_name }}
+            </a>
+          </td>
+          <td>{% if curriculum.course.code %}{{ curriculum.course.code }} - {% endif %}{{ curriculum.course.name }}</td>
+          <td>{{ curriculum.subjects_count }}</td>
+          <td>{{ curriculum.offerings_count }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" class="muted">No curriculum records found for your assigned college.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
+  {% else %}
+  {% for group in term_groups %}
+  <section class="term-block">
+    <div class="term-head">
+      <h4 class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</h4>
+      <p class="term-meta muted">{{ group.rows|length }} subject{{ group.rows|length|pluralize }} | {{ group.assignments_count }} assigned class{{ group.assignments_count|pluralize:",es" }}</p>
+    </div>
+
+    <div style="overflow-x: auto; margin-top: 8px">
+      <table class="term-table">
+        <thead>
+          <tr>
+            <th>Subject Code</th>
+            <th>Subject Title</th>
+            <th>Instructor</th>
+            <th>Section</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in group.rows %}
+            {% if row.offering_rows %}
+              {% for offering in row.offering_rows %}
+              <tr>
+                <td><b>{{ row.subject_code }}</b></td>
+                <td>{{ row.subject_title }}</td>
+                <td>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</td>
+                <td>{{ offering.section|default:"-" }}</td>
+                <td>
+                  <div class="detail-icon-actions">
+                    <button
+                      type="button"
+                      class="subject-inline-action js-open-modal"
+                      data-modal-target="offering-edit-{{ offering.id }}"
+                      title="Edit Assignment"
+                      aria-label="Edit Assignment"
+                    >
+                      <i data-lucide="pencil"></i>
+                    </button>
+                    {% if row.has_assignable_semester and academic_year_filter %}
+                    <button
+                      type="button"
+                      class="subject-inline-action js-open-modal"
+                      data-modal-target="offering-add-{{ row.id }}"
+                      title="Add Another Section"
+                      aria-label="Add Another Section"
+                    >
+                      <i data-lucide="plus"></i>
+                    </button>
+                    {% endif %}
+                    {% if open_period %}
+                      {% if offering.current_period_code %}
+                      <span class="offering-code-badge" title="Code for current open period">{{ offering.current_period_code.code_value }}</span>
+                      {% else %}
+                      <a
+                        class="subject-inline-action"
+                        href="{% url 'course_offering_generate_code' offering.id %}?next={{ request.get_full_path|urlencode }}"
+                        title="Generate Evaluation Code"
+                        aria-label="Generate Evaluation Code"
+                      >
+                        <i data-lucide="wand-sparkles"></i>
+                      </a>
+                      {% endif %}
+                    {% endif %}
+                    <button
+                      type="button"
+                      class="subject-inline-action delete js-open-modal"
+                      data-modal-target="offering-delete-{{ offering.id }}"
+                      title="Delete Assignment"
+                      aria-label="Delete Assignment"
+                    >
+                      <i data-lucide="trash-2"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+            <tr>
+              <td><b>{{ row.subject_code }}</b></td>
+              <td>{{ row.subject_title }}</td>
+              <td class="muted">Unassigned</td>
+              <td class="muted">-</td>
+              <td>
+                {% if row.has_assignable_semester and academic_year_filter %}
+                <button
+                  type="button"
+                  class="subject-inline-action js-open-modal"
+                  data-modal-target="offering-add-{{ row.id }}"
+                  title="Assign Instructor and Section"
+                  aria-label="Assign Instructor and Section"
+                >
+                  <i data-lucide="plus"></i>
+                </button>
+                {% elif not academic_year_filter %}
+                <span class="muted">Select AY first</span>
+                {% else %}
+                <span class="muted">Not assignable for this semester</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% empty %}
+  <div class="muted" style="margin-top: 10px">No curriculum subjects found for this selection.</div>
+  {% endfor %}
   {% endif %}
+</div>
 
-  <div class="offering-list">
-    {% for row in rows %}
-    <article class="offering-row">
-      <div class="offering-row-main">
-        <div class="offering-code">{{ row.course_code }}</div>
-        <h3 class="offering-title">{{ row.course_name }}</h3>
+{% if selected_curriculum %}
+  {% for row in rows %}
+    {% if row.has_assignable_semester %}
+    <div class="edit-modal" id="offering-add-{{ row.id }}" aria-hidden="true">
+      <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="offering-add-title-{{ row.id }}">
+        <div class="edit-modal-head">
+          <h3 class="edit-modal-title" id="offering-add-title-{{ row.id }}">Assign Subject Offering</h3>
+          <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+        </div>
+        <p class="edit-modal-hint"><b>{{ row.subject_code }}</b> - {{ row.subject_title }} | Year {{ row.year_level }} Semester {{ row.semester }}</p>
+
+        <form method="post" action="{% url 'course_offering_add' %}" class="js-offering-form">
+          {% csrf_token %}
+          <input type="hidden" name="q" value="{{ q }}" />
+          <input type="hidden" name="college" value="{{ row.curriculum.course.department.college_id }}" />
+          <input type="hidden" name="department" value="{{ row.curriculum.course.department_id }}" />
+          <input type="hidden" name="course" value="{{ row.curriculum.course_id }}" />
+          <input type="hidden" name="curriculum" value="{{ row.curriculum_id }}" />
+          <input type="hidden" name="subject" value="{{ row.id }}" />
+          <input type="hidden" name="year_level" value="{{ row.year_level }}" />
+          <input type="hidden" name="semester" value="{{ row.offering_semester }}" />
+          <input type="hidden" name="academic_year" value="{{ academic_year_filter }}" />
+
+          <div class="offering-assignment-grid">
+            <div class="edit-field">
+              <label class="edit-label">Instructor</label>
+              <div class="js-teacher-combobox">
+                <input
+                  type="text"
+                  class="js-teacher-input"
+                  list="teacher-options-add-{{ row.id }}"
+                  placeholder="Type to search teacher..."
+                  autocomplete="off"
+                  required
+                />
+                <input type="hidden" class="js-teacher-hidden-input" name="teacher" value="" />
+                <datalist id="teacher-options-add-{{ row.id }}">
+                  {% for teacher in teachers %}
+                  <option
+                    value="{{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})"
+                    data-teacher-id="{{ teacher.id }}"
+                  ></option>
+                  {% endfor %}
+                </datalist>
+              </div>
+            </div>
+            <div class="edit-field">
+              <label class="edit-label">Section</label>
+              <select name="section" required>
+                <option value="">Select Section</option>
+                {% for section_value, section_label in section_choices %}
+                <option value="{{ section_value }}">{{ section_label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="edit-actions">
+            <button type="button" class="btn secondary js-modal-close">Cancel</button>
+            <button class="btn" type="submit">Save Assignment</button>
+          </div>
+        </form>
       </div>
+    </div>
+    {% endif %}
 
-      <div class="offering-row-actions">
-        {% if open_period %}
-        <label
-          class="offering-row-select"
-          title="{% if row.current_period_code %}Code already exists for this class in the open period.{% else %}Select this class for bulk code generation{% endif %}"
-        >
-          <input
-            type="checkbox"
-            class="js-offering-select"
-            data-offering-id="{{ row.pk }}"
-            data-generate-url="{% url 'course_offering_generate_code' row.pk %}?next={{ request.get_full_path|urlencode }}"
-            {% if row.current_period_code %}disabled{% endif %}
-          />
-        </label>
-        {% endif %}
-        <button
-          type="button"
-          class="icon-btn js-open-details"
-          title="View Details"
-          aria-label="View Details"
-          data-modal-target="course-offering-detail-modal"
-          data-offering-id="{{ row.pk }}"
-          data-edit-url="{% url 'course_offering_edit' row.pk %}"
-          data-teacher-id="{{ row.teacher_id }}"
-          data-college-id="{{ row.course.department.college_id|default_if_none:'' }}"
-          data-department-id="{{ row.course.department_id|default_if_none:'' }}"
-          data-course-id="{{ row.course_id|default_if_none:'' }}"
-          data-subject-id="{{ row.subject_id|default_if_none:'' }}"
-          data-course-code="{{ row.course_code|default_if_none:''|escape }}"
-          data-course-name="{{ row.course_name|default_if_none:''|escape }}"
-          data-subject="{{ row.subject.subject_code|escape }} - {{ row.subject.subject_title|escape }}"
-          data-course="{{ row.course.name|default:'No Course Assigned'|escape }}"
-          data-college="{{ row.course.department.college.name|default:'-'|escape }}"
-          data-department="{{ row.course.department.name|default:'-'|escape }}"
-          data-academic-year="{% if row.academic_year %}AY {{ row.academic_year|escape }}{% else %}-{% endif %}"
-          data-academic-year-value="{{ row.academic_year|default_if_none:''|escape }}"
-          data-semester="{{ row.get_semester_display|default:'-'|escape }}"
-          data-semester-value="{{ row.semester|default_if_none:''|escape }}"
-          data-year-level="{{ row.year_level|default:'-'|escape }}"
-          data-section="{{ row.section|default:'-'|escape }}"
-          data-teacher="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
-          data-responses="{{ row.feedback_count }}"
-          data-period-label="{% if open_period %}{{ open_period.display_label|escape }}{% endif %}"
-          data-period-code="{% if row.current_period_code %}{{ row.current_period_code.code_value|escape }}{% else %}No code generated yet.{% endif %}"
-          data-has-open-period="{% if open_period %}1{% else %}0{% endif %}"
-        >
-          <i data-lucide="eye"></i>
-        </button>
+    {% for offering in row.offering_rows %}
+    <div class="edit-modal" id="offering-edit-{{ offering.id }}" aria-hidden="true">
+      <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="offering-edit-title-{{ offering.id }}">
+        <div class="edit-modal-head">
+          <h3 class="edit-modal-title" id="offering-edit-title-{{ offering.id }}">Edit Subject Offering</h3>
+          <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+        </div>
+        <p class="edit-modal-hint"><b>{{ row.subject_code }}</b> - {{ row.subject_title }} | AY {{ academic_year_filter|default:offering.academic_year }}</p>
 
-        {% if open_period %}
-          {% if row.current_period_code %}
-          <span class="btn secondary generate-code-disabled" title="A code already exists for this class in the open period.">
-            Generate Code
-          </span>
-          {% else %}
-          <a
-            class="btn secondary js-generate-code"
-            href="{% url 'course_offering_generate_code' row.pk %}?next={{ request.get_full_path|urlencode }}"
-            data-offering-id="{{ row.pk }}"
-          >
-            Generate Code
-          </a>
-          {% endif %}
-        {% endif %}
+        <form method="post" action="{% url 'course_offering_edit' offering.id %}" class="js-offering-form">
+          {% csrf_token %}
+          <input type="hidden" name="q" value="{{ q }}" />
+          <input type="hidden" name="college" value="{{ row.curriculum.course.department.college_id }}" />
+          <input type="hidden" name="department" value="{{ row.curriculum.course.department_id }}" />
+          <input type="hidden" name="course" value="{{ row.curriculum.course_id }}" />
+          <input type="hidden" name="curriculum" value="{{ row.curriculum_id }}" />
+          <input type="hidden" name="subject" value="{{ row.id }}" />
+          <input type="hidden" name="year_level" value="{{ row.year_level }}" />
+          <input type="hidden" name="semester" value="{% if offering.semester %}{{ offering.semester }}{% else %}{{ row.offering_semester }}{% endif %}" />
+          <input type="hidden" name="academic_year" value="{% if academic_year_filter %}{{ academic_year_filter }}{% else %}{{ offering.academic_year }}{% endif %}" />
 
-        <button
-          type="button"
-          class="icon-btn delete js-open-delete-modal"
-          title="Delete"
-          aria-label="Delete"
-          data-delete-url="{% url 'course_offering_delete' row.pk %}"
-          data-offering-label="{{ row.course_code|default:'No Code'|escape }} - {{ row.course_name|default:'Untitled Offering'|escape }}"
-        >
-          <i data-lucide="trash-2"></i>
-        </button>
+          <div class="offering-assignment-grid">
+            <div class="edit-field">
+              <label class="edit-label">Instructor</label>
+              <div class="js-teacher-combobox">
+                <input
+                  type="text"
+                  class="js-teacher-input"
+                  list="teacher-options-edit-{{ offering.id }}"
+                  placeholder="Type to search teacher..."
+                  autocomplete="off"
+                  value="{{ offering.teacher.get_full_name|default:offering.teacher.username }} ({{ offering.teacher.username }})"
+                  required
+                />
+                <input type="hidden" class="js-teacher-hidden-input" name="teacher" value="{{ offering.teacher_id }}" />
+                <datalist id="teacher-options-edit-{{ offering.id }}">
+                  {% for teacher in teachers %}
+                  <option
+                    value="{{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})"
+                    data-teacher-id="{{ teacher.id }}"
+                  ></option>
+                  {% endfor %}
+                </datalist>
+              </div>
+            </div>
+            <div class="edit-field">
+              <label class="edit-label">Section</label>
+              <select name="section" required>
+                <option value="">Select Section</option>
+                {% for section_value, section_label in section_choices %}
+                <option value="{{ section_value }}" {% if section_value == offering.section %}selected{% endif %}>{{ section_label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="edit-actions">
+            <button type="button" class="btn secondary js-modal-close">Cancel</button>
+            <button class="btn" type="submit">Update Assignment</button>
+          </div>
+        </form>
       </div>
-    </article>
-    {% empty %}
-    <div class="offering-empty muted">No course offerings found.</div>
+    </div>
+
+    <div class="edit-modal" id="offering-delete-{{ offering.id }}" aria-hidden="true">
+      <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="offering-delete-title-{{ offering.id }}">
+        <div class="edit-modal-head">
+          <h3 class="edit-modal-title" id="offering-delete-title-{{ offering.id }}">Delete Subject Offering</h3>
+          <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+        </div>
+        <p class="edit-modal-hint">
+          Delete assignment for <b>{{ row.subject_code }}</b> - {{ row.subject_title }}<br />
+          Instructor: <b>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</b> | Section: <b>{{ offering.section }}</b>
+        </p>
+
+        <form method="post" action="{% url 'course_offering_delete' offering.id %}" class="js-offering-form">
+          {% csrf_token %}
+          <input type="hidden" name="q" value="{{ q }}" />
+          <input type="hidden" name="curriculum" value="{{ row.curriculum_id }}" />
+          <input type="hidden" name="academic_year" value="{% if academic_year_filter %}{{ academic_year_filter }}{% else %}{{ offering.academic_year }}{% endif %}" />
+          <div class="edit-actions">
+            <button type="button" class="btn secondary js-modal-close">Cancel</button>
+            <button class="btn" type="submit">Confirm Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
     {% endfor %}
-  </div>
-
-</div>
-
-<div class="edit-modal" id="course-offering-detail-modal" aria-hidden="true">
-  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="course-offering-detail-title">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="course-offering-detail-title">Course Offering Details</h3>
-      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
-    </div>
-    <p class="edit-modal-hint">Complete details for the selected course offering. Click Edit to modify directly in this view.</p>
-
-    <form method="post" class="course-offering-inline-form js-course-offering-inline-form">
-      {% csrf_token %}
-      <input type="hidden" name="_from_modal" value="1" />
-
-      <div class="offering-detail-grid">
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Course Code</span>
-          <span class="offering-detail-value js-inline-value" id="detail-course-code">-</span>
-          <input class="js-inline-control" id="detail-edit-course-code" type="text" readonly />
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Course Name</span>
-          <span class="offering-detail-value js-inline-value" id="detail-course-name">-</span>
-          <input class="js-inline-control" id="detail-edit-course-name" type="text" readonly />
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Course</span>
-          <span class="offering-detail-value js-inline-value" id="detail-course">-</span>
-          <select class="js-inline-control" id="detail-edit-course" name="course" required>
-            <option value="">Select Course</option>
-          </select>
-        </div>
-        <div class="offering-detail-cell full">
-          <span class="offering-detail-label">Subject (Catalog)</span>
-          <span class="offering-detail-value js-inline-value" id="detail-subject">-</span>
-          <input
-            class="js-inline-control teacher-search-input"
-            id="detail-edit-subject-search"
-            type="text"
-            placeholder="Search subject code or title..."
-            autocomplete="off"
-          />
-          <div class="teacher-search-results" id="detail-edit-subject-results"></div>
-          <select
-            class="teacher-search-source"
-            id="detail-edit-subject"
-            name="subject"
-          >
-            <option value="">Select Subject</option>
-            {% for subject in subjects %}
-            <option value="{{ subject.id }}">{{ subject.subject_code }} - {{ subject.subject_title }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Assigned Teacher</span>
-          <span class="offering-detail-value js-inline-value" id="detail-teacher">-</span>
-          <input
-            class="js-inline-control teacher-search-input"
-            id="detail-edit-teacher-search"
-            type="text"
-            placeholder="Search teacher..."
-            autocomplete="off"
-          />
-          <div class="teacher-search-results" id="detail-edit-teacher-results"></div>
-          <select class="teacher-search-source" id="detail-edit-teacher" name="teacher" required>
-            <option value="">Select Teacher</option>
-            {% for teacher in teachers %}
-            <option value="{{ teacher.id }}">
-              {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">College</span>
-          <span class="offering-detail-value js-inline-value" id="detail-college">-</span>
-          <select class="js-inline-control" id="detail-edit-college" name="college">
-            <option value="">Select College</option>
-            {% for college in colleges %}
-            <option value="{{ college.id }}">{{ college.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Department</span>
-          <span class="offering-detail-value js-inline-value" id="detail-department">-</span>
-          <select class="js-inline-control" id="detail-edit-department" name="department">
-            <option value="">Select Department</option>
-          </select>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Academic Year</span>
-          <span class="offering-detail-value js-inline-value" id="detail-academic-year">-</span>
-          <input
-            class="js-inline-control"
-            id="detail-edit-academic-year"
-            type="text"
-            name="academic_year"
-            placeholder="e.g. 2025-2026"
-            required
-          />
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Semester</span>
-          <span class="offering-detail-value js-inline-value" id="detail-semester">-</span>
-          <select class="js-inline-control" id="detail-edit-semester" name="semester" required>
-            <option value="">Select Semester</option>
-            <option value="1st">1st Semester</option>
-            <option value="2nd">2nd Semester</option>
-          </select>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Responses</span>
-          <span class="offering-detail-value" id="detail-responses">0</span>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Year Level</span>
-          <span class="offering-detail-value js-inline-value" id="detail-year-level">-</span>
-          <select class="js-inline-control" id="detail-edit-year-level" name="year_level" required>
-            <option value="">Select Year Level</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-          </select>
-        </div>
-        <div class="offering-detail-cell">
-          <span class="offering-detail-label">Section</span>
-          <span class="offering-detail-value js-inline-value" id="detail-section">-</span>
-          <select class="js-inline-control" id="detail-edit-section" name="section" required>
-            <option value="">Select Section</option>
-            <option value="A">A</option>
-            <option value="B">B</option>
-          </select>
-        </div>
-        <div class="offering-detail-cell full" id="detail-period-row">
-          <span class="offering-detail-label" id="detail-period-label">Code for Open Period</span>
-          <span class="offering-detail-value mono" id="detail-period-code">-</span>
-        </div>
-      </div>
-
-      <div class="edit-actions js-detail-actions-view">
-        <button type="button" class="btn secondary js-open-inline-edit">Edit</button>
-        <button type="button" class="btn secondary js-modal-close">Close</button>
-      </div>
-      <div class="edit-actions js-detail-actions-edit">
-        <button type="button" class="btn secondary js-cancel-inline-edit">Cancel</button>
-        <button class="btn" type="submit">Save</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<div class="edit-modal" id="add-course-offering-modal" aria-hidden="true">
-  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-course-offering-title">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="add-course-offering-title">Add Course Offering</h3>
-      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
-    </div>
-    <p class="edit-modal-hint">Assign a teacher, select course hierarchy (same Course list in User Management), and enter subject details.</p>
-
-    <form method="post" action="{% url 'course_offering_add' %}" class="js-course-offering-add-form">
-      {% csrf_token %}
-      <div class="edit-field">
-        <label class="edit-label" for="id_teacher_search">{{ add_form.teacher.label }}</label>
-        <input
-          id="id_teacher_search"
-          class="teacher-search-input"
-          type="text"
-          placeholder="Search teacher..."
-          autocomplete="off"
-        />
-        <div class="teacher-search-results" id="id_teacher_results"></div>
-        <div class="teacher-search-source">
-          {{ add_form.teacher }}
-        </div>
-      </div>
-
-      <div class="row">
-        <div style="flex: 1; min-width: 220px">
-          <label class="edit-label" for="id_college">College</label>
-          {{ add_form.college }}
-        </div>
-        <div style="flex: 1; min-width: 220px">
-          <label class="edit-label" for="id_department">Department</label>
-          {{ add_form.department }}
-        </div>
-      </div>
-
-      <div class="edit-field" style="margin-top: 10px">
-        <label class="edit-label" for="id_course">Course</label>
-        {{ add_form.course }}
-      </div>
-
-      <div class="edit-field" style="margin-top: 10px">
-        <label class="edit-label" for="id_subject_search">{{ add_form.subject.label }}</label>
-        <input
-          id="id_subject_search"
-          class="teacher-search-input"
-          type="text"
-          placeholder="Search subject code or title..."
-          autocomplete="off"
-        />
-        <div class="teacher-search-results" id="id_subject_results"></div>
-        <div class="teacher-search-source">
-          {{ add_form.subject }}
-        </div>
-      </div>
-
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 180px">
-          <label class="edit-label" for="id_year_level">{{ add_form.year_level.label }}</label>
-          {{ add_form.year_level }}
-        </div>
-        <div style="flex: 1; min-width: 180px">
-          <label class="edit-label" for="id_section">{{ add_form.section.label }}</label>
-          {{ add_form.section }}
-        </div>
-        <div style="flex: 1; min-width: 180px">
-          <label class="edit-label" for="id_academic_year">{{ add_form.academic_year.label }}</label>
-          {{ add_form.academic_year }}
-        </div>
-        <div style="flex: 1; min-width: 180px">
-          <label class="edit-label" for="id_semester">{{ add_form.semester.label }}</label>
-          {{ add_form.semester }}
-        </div>
-      </div>
-
-      <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<div class="edit-modal" id="course-offering-delete-modal" aria-hidden="true">
-  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-labelledby="course-offering-delete-title">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="course-offering-delete-title">Delete Course Offering</h3>
-      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
-    </div>
-    <p class="delete-modal-text">Are you sure you want to delete this course offering?</p>
-    <p class="delete-modal-name" id="course-offering-delete-name">-</p>
-    <p class="delete-modal-text">This action cannot be undone.</p>
-    <form id="course-offering-delete-form" method="post">
-      {% csrf_token %}
-      <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn delete-confirm" type="submit">Delete</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<div id="offering-code-toast" class="generate-toast" role="status" aria-live="polite"></div>
+  {% endfor %}
+{% endif %}
 
 <script>
   (function () {
-    const addModal = document.getElementById("add-course-offering-modal");
-    const detailModal = document.getElementById("course-offering-detail-modal");
-    const deleteModal = document.getElementById("course-offering-delete-modal");
-    const modalById = {
-      "add-course-offering-modal": addModal,
-      "course-offering-detail-modal": detailModal,
-      "course-offering-delete-modal": deleteModal,
+    const scrollStorageKey = "courseOfferingCurriculumScrollPosition";
+    const scrollMaxAgeMs = 2 * 60 * 1000;
+    const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
+    const modals = Array.from(document.querySelectorAll(".edit-modal"));
+    const offeringForms = Array.from(document.querySelectorAll(".js-offering-form"));
+    const teacherComboboxes = Array.from(document.querySelectorAll(".js-teacher-combobox"));
+
+    const saveScrollPosition = () => {
+      try {
+        sessionStorage.setItem(
+          scrollStorageKey,
+          JSON.stringify({
+            path: window.location.pathname,
+            y: window.scrollY || 0,
+            savedAt: Date.now(),
+          }),
+        );
+      } catch (error) {
+        // Ignore storage failures.
+      }
     };
 
-    const detailTitle = document.getElementById("course-offering-detail-title");
-    const detailForm = detailModal ? detailModal.querySelector(".js-course-offering-inline-form") : null;
-    const detailEditOpenButton = detailModal ? detailModal.querySelector(".js-open-inline-edit") : null;
-    const detailEditCancelButton = detailModal ? detailModal.querySelector(".js-cancel-inline-edit") : null;
-    const detailButtons = Array.from(document.querySelectorAll(".js-open-details"));
-    const offeringSelectBoxes = Array.from(document.querySelectorAll(".js-offering-select"));
-    const selectAllCheckbox = document.getElementById("offering-select-all");
-    const selectionCount = document.getElementById("offering-selection-count");
-    const generateSelectedButton = document.getElementById("generate-selected-codes");
-    const deleteButtons = Array.from(document.querySelectorAll(".js-open-delete-modal"));
-    const generateButtons = Array.from(document.querySelectorAll(".js-generate-code"));
-    const generateToast = document.getElementById("offering-code-toast");
-    const deleteForm = document.getElementById("course-offering-delete-form");
-    const deleteName = document.getElementById("course-offering-delete-name");
-    const filterTeacherSearch = document.getElementById("filter-teacher-search");
-    const filterTeacherResults = document.getElementById("filter-teacher-results");
-    const filterTeacherSource = document.getElementById("filter-teacher-source");
-    const filterTeacherInput = document.getElementById("filter-teacher-input");
-    let toastTimer = null;
-    let activeDetailTrigger = null;
+    const restoreScrollPosition = () => {
+      let payload = null;
+      try {
+        payload = JSON.parse(sessionStorage.getItem(scrollStorageKey) || "null");
+      } catch (error) {
+        payload = null;
+      }
+      if (!payload || payload.path !== window.location.pathname) return;
 
-    const setupTeacherFilterCombobox = () => {
-      if (!filterTeacherSearch || !filterTeacherResults || !filterTeacherSource || !filterTeacherInput) return;
-      const sourceOptions = Array.from(filterTeacherSource.options).map((option, index) => ({
-        value: option.value,
-        text: option.textContent.trim(),
-        isDefault: index === 0,
-      }));
-
-      const hideResults = () => {
-        filterTeacherResults.classList.remove("show");
-      };
-
-      const setSelection = (opt) => {
-        filterTeacherInput.value = opt.value;
-        filterTeacherSearch.value = opt.isDefault ? "" : opt.text;
-        hideResults();
-      };
-
-      const renderTeacherOptions = () => {
-        const query = (filterTeacherSearch.value || "").trim().toLowerCase();
-        const matches = sourceOptions
-          .filter((opt) => opt.isDefault || !query || opt.text.toLowerCase().includes(query))
-          .slice(0, 30);
-
-        filterTeacherResults.innerHTML = "";
-        if (!matches.length) {
-          hideResults();
-          return;
-        }
-
-        matches.forEach((opt) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "teacher-search-option";
-          button.textContent = opt.text;
-          button.addEventListener("mousedown", function (event) {
-            event.preventDefault();
-          });
-          button.addEventListener("click", function () {
-            setSelection(opt);
-          });
-          filterTeacherResults.appendChild(button);
-        });
-        filterTeacherResults.classList.add("show");
-      };
-
-      const initial = sourceOptions.find((opt) => String(opt.value) === String(filterTeacherInput.value || ""));
-      if (initial) {
-        setSelection(initial);
-      } else {
-        filterTeacherInput.value = "";
-        filterTeacherSearch.value = "";
+      const age = Date.now() - Number(payload.savedAt || 0);
+      const targetY = Number(payload.y);
+      try {
+        sessionStorage.removeItem(scrollStorageKey);
+      } catch (error) {
+        // Ignore storage failures.
       }
 
-      filterTeacherSearch.addEventListener("focus", function () {
-        renderTeacherOptions();
-      });
-      filterTeacherSearch.addEventListener("input", function () {
-        filterTeacherInput.value = "";
-        renderTeacherOptions();
-      });
-      filterTeacherSearch.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
-          hideResults();
+      if (!Number.isFinite(targetY) || targetY < 0) return;
+      if (!Number.isFinite(age) || age > scrollMaxAgeMs) return;
+
+      const applyScroll = () => window.scrollTo(0, targetY);
+      applyScroll();
+      window.requestAnimationFrame(applyScroll);
+    };
+
+    restoreScrollPosition();
+
+    teacherComboboxes.forEach((combobox) => {
+      const teacherInput = combobox.querySelector(".js-teacher-input");
+      const hiddenInput = combobox.querySelector(".js-teacher-hidden-input");
+      const optionMap = new Map(
+        Array.from(combobox.querySelectorAll("datalist option")).map((option) => [option.value, option.dataset.teacherId || ""]),
+      );
+      if (!teacherInput || !hiddenInput) return;
+
+      const syncTeacherSelection = () => {
+        const typedValue = teacherInput.value.trim();
+        const teacherId = optionMap.get(typedValue) || "";
+        hiddenInput.value = teacherId;
+
+        if (!typedValue) {
+          teacherInput.setCustomValidity("Please select a teacher.");
           return;
         }
-        if (event.key === "Enter") {
-          const firstOption = filterTeacherResults.querySelector(".teacher-search-option");
-          if (firstOption) {
-            event.preventDefault();
-            firstOption.click();
-          }
+        if (!hiddenInput.value) {
+          teacherInput.setCustomValidity("Please choose a teacher from the autocomplete list.");
+          return;
         }
-      });
-      filterTeacherSearch.addEventListener("blur", function () {
-        window.setTimeout(hideResults, 120);
-      });
+        teacherInput.setCustomValidity("");
+      };
 
-      const filterForm = filterTeacherSearch.closest("form");
-      if (filterForm) {
-        filterForm.addEventListener("submit", function () {
-          if (filterTeacherInput.value) return;
-          const query = (filterTeacherSearch.value || "").trim().toLowerCase();
-          if (!query) {
-            filterTeacherInput.value = "";
-            return;
-          }
-          const exact = sourceOptions.find((opt) => !opt.isDefault && opt.text.toLowerCase() === query);
-          if (exact) {
-            filterTeacherInput.value = exact.value;
+      teacherInput.addEventListener("input", syncTeacherSelection);
+      teacherInput.addEventListener("change", syncTeacherSelection);
+      teacherInput.addEventListener("blur", syncTeacherSelection);
+
+      const form = combobox.closest("form");
+      if (form) {
+        form.addEventListener("submit", function (event) {
+          syncTeacherSelection();
+          if (!hiddenInput.value) {
+            event.preventDefault();
+            teacherInput.reportValidity();
+            teacherInput.focus();
           }
         });
       }
-    };
-    setupTeacherFilterCombobox();
 
-    const setInlineEditing = (isEditing) => {
-      if (detailForm) {
-        detailForm.classList.toggle("is-editing", isEditing);
-      }
-      if (detailTitle) {
-        detailTitle.textContent = isEditing ? "Edit Course Offering" : "Course Offering Details";
-      }
-    };
+      syncTeacherSelection();
+    });
+
+    if (!openButtons.length || !modals.length) return;
 
     const closeModal = (modal) => {
-      if (!modal) return;
       modal.classList.remove("show");
       modal.setAttribute("aria-hidden", "true");
-      if (modal === detailModal) {
-        setInlineEditing(false);
-        if (inlineTeacherSearch) {
-          inlineTeacherSearch.hideResults();
-        }
-        if (inlineSubjectSearch) {
-          inlineSubjectSearch.hideResults();
-        }
-      }
-      if (modal === addModal && addTeacherSearch) {
-        addTeacherSearch.hideResults();
-      }
-      if (modal === addModal && addSubjectSearch) {
-        addSubjectSearch.hideResults();
-      }
-      if (modal === deleteModal) {
-        if (deleteForm) {
-          deleteForm.action = "";
-        }
-        if (deleteName) {
-          deleteName.textContent = "-";
-        }
-      }
     };
 
-    const openModal = (modal) => {
-      if (!modal) return;
-      modal.classList.add("show");
-      modal.setAttribute("aria-hidden", "false");
-    };
-
-    const showGenerateToast = (message, level) => {
-      if (!generateToast || !message) return;
-      generateToast.textContent = message;
-      generateToast.classList.remove("success", "info", "error");
-      generateToast.classList.add(level || "info");
-      generateToast.classList.add("show");
-      if (toastTimer) {
-        window.clearTimeout(toastTimer);
-      }
-      toastTimer = window.setTimeout(() => {
-        generateToast.classList.remove("show");
-      }, 2600);
-    };
-
-    const replaceGenerateButtonWithDisabled = (button, hintText) => {
-      if (!button || !button.parentNode) return;
-      const locked = document.createElement("span");
-      locked.className = "btn secondary generate-code-disabled";
-      locked.title = hintText || "A code already exists for this class in the open period.";
-      locked.textContent = "Generate Code";
-      button.parentNode.replaceChild(locked, button);
-    };
-
-    const getEligibleSelections = () => offeringSelectBoxes.filter((checkbox) => !checkbox.disabled);
-    const getSelectedEligibleSelections = () =>
-      offeringSelectBoxes.filter((checkbox) => !checkbox.disabled && checkbox.checked);
-
-    const updateBulkSelectionState = () => {
-      if (!selectAllCheckbox || !generateSelectedButton) return;
-
-      const eligible = getEligibleSelections();
-      const selected = getSelectedEligibleSelections();
-
-      if (!eligible.length) {
-        selectAllCheckbox.checked = false;
-        selectAllCheckbox.indeterminate = false;
-        selectAllCheckbox.disabled = true;
-        generateSelectedButton.disabled = true;
-        generateSelectedButton.classList.remove("is-loading");
-        generateSelectedButton.title = "No eligible classes for code generation.";
-        generateSelectedButton.setAttribute("aria-label", "No eligible classes for code generation.");
-        if (selectionCount) {
-          selectionCount.textContent = "No eligible classes";
-        }
-        return;
-      }
-
-      selectAllCheckbox.disabled = false;
-      selectAllCheckbox.checked = selected.length > 0 && selected.length === eligible.length;
-      selectAllCheckbox.indeterminate = selected.length > 0 && selected.length < eligible.length;
-      generateSelectedButton.disabled = selected.length === 0 || generateSelectedButton.dataset.loading === "1";
-      const actionLabel = selected.length > 0
-        ? `Generate code for ${selected.length} selected class${selected.length === 1 ? "" : "es"}`
-        : "Select class offerings to enable bulk generation.";
-      generateSelectedButton.title = actionLabel;
-      generateSelectedButton.setAttribute("aria-label", actionLabel);
-      if (selectionCount) {
-        selectionCount.textContent = `${selected.length} of ${eligible.length} selected`;
-      }
-    };
-
-    const disableSelectionForOffering = (offeringId) => {
-      const target = offeringSelectBoxes.find(
-        (checkbox) => String(checkbox.dataset.offeringId || "") === String(offeringId || ""),
-      );
-      if (!target) return;
-      target.checked = false;
-      target.disabled = true;
-      updateBulkSelectionState();
-    };
-
-    const createSelectSearch = (select, searchInput, resultBox) => {
-      if (!select || !searchInput || !resultBox) return null;
-
-      const hideResults = () => {
-        resultBox.classList.remove("show");
-      };
-
-      const getOptions = () =>
-        Array.from(select.options).filter((option) => option.value);
-
-      const syncFromSelect = () => {
-        const selected = select.options[select.selectedIndex];
-        searchInput.value = selected && selected.value ? selected.textContent.trim() : "";
-      };
-
-      const chooseOption = (option) => {
-        select.value = option.value;
-        searchInput.value = option.textContent.trim();
-        hideResults();
-      };
-
-      const renderResults = (queryText) => {
-        const query = (queryText || "").trim().toLowerCase();
-        const matches = getOptions()
-          .filter((option) => !query || option.textContent.toLowerCase().includes(query))
-          .slice(0, 25);
-
-        resultBox.innerHTML = "";
-        if (!matches.length) {
-          hideResults();
-          return;
-        }
-
-        matches.forEach((option) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "teacher-search-option";
-          button.textContent = option.textContent;
-          button.addEventListener("mousedown", function (event) {
-            event.preventDefault();
-          });
-          button.addEventListener("click", function () {
-            chooseOption(option);
-          });
-          resultBox.appendChild(button);
-        });
-        resultBox.classList.add("show");
-      };
-
-      searchInput.addEventListener("focus", function () {
-        renderResults(searchInput.value);
-      });
-      searchInput.addEventListener("input", function () {
-        if (!searchInput.value.trim()) {
-          select.value = "";
-        }
-        renderResults(searchInput.value);
-      });
-      searchInput.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
-          hideResults();
-          return;
-        }
-        if (event.key === "Enter") {
-          const firstOption = resultBox.querySelector(".teacher-search-option");
-          if (firstOption) {
-            event.preventDefault();
-            firstOption.click();
-          }
+    openButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        const modalId = button.dataset.modalTarget;
+        const modal = document.getElementById(modalId);
+        if (!modal) return;
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector("input, select, textarea, button");
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
         }
       });
-      searchInput.addEventListener("blur", function () {
-        window.setTimeout(hideResults, 120);
-      });
+    });
 
-      syncFromSelect();
-      return {
-        syncFromSelect,
-        hideResults,
-      };
-    };
-
-    const setPlaceholder = (el, text) => {
-      if (!el) return;
-      el.innerHTML = "";
-      const option = document.createElement("option");
-      option.value = "";
-      option.textContent = text;
-      el.appendChild(option);
-    };
-
-    const fillOptions = (el, rows, selectedValue, placeholderText) => {
-      if (!el) return;
-      setPlaceholder(el, placeholderText);
-      rows.forEach((row) => {
-        const option = document.createElement("option");
-        option.value = row.id;
-        option.textContent = row.code ? `${row.code} - ${row.name}` : row.name;
-        if (String(selectedValue || "") === String(row.id)) {
-          option.selected = true;
-        }
-        el.appendChild(option);
-      });
-    };
-
-    const loadDepartmentsForSelect = async (collegeId, departmentSelect, courseSelect, selectedDepartmentId) => {
-      if (!departmentSelect || !courseSelect) return;
-      if (!collegeId) {
-        setPlaceholder(departmentSelect, "Select Department");
-        setPlaceholder(courseSelect, "Select Course");
-        return;
-      }
-
-      try {
-        const response = await fetch(
-          `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
-        );
-        const data = await response.json();
-        fillOptions(departmentSelect, data.results || [], selectedDepartmentId, "Select Department");
-        if (!selectedDepartmentId) {
-          setPlaceholder(courseSelect, "Select Course");
-        }
-      } catch (error) {
-        setPlaceholder(departmentSelect, "Select Department");
-        setPlaceholder(courseSelect, "Select Course");
-      }
-    };
-
-    const loadCoursesForSelect = async (departmentId, courseSelect, selectedCourseId) => {
-      if (!courseSelect) return;
-      if (!departmentId) {
-        setPlaceholder(courseSelect, "Select Course");
-        return;
-      }
-
-      try {
-        const response = await fetch(
-          `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
-        );
-        const data = await response.json();
-        fillOptions(courseSelect, data.results || [], selectedCourseId, "Select Course");
-      } catch (error) {
-        setPlaceholder(courseSelect, "Select Course");
-      }
-    };
-
-    Object.values(modalById).forEach((modal) => {
-      if (!modal) return;
-      Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
-        button.addEventListener("click", function () {
-          closeModal(modal);
-        });
-      });
+    modals.forEach((modal) => {
       modal.addEventListener("click", function (event) {
         if (event.target === modal) {
           closeModal(modal);
         }
       });
+
+      Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
+        button.addEventListener("click", function () {
+          closeModal(modal);
+        });
+      });
+    });
+
+    offeringForms.forEach((form) => {
+      form.addEventListener("submit", saveScrollPosition);
     });
 
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape") return;
-      if (detailModal && detailModal.classList.contains("show")) {
-        closeModal(detailModal);
-      }
-      if (addModal && addModal.classList.contains("show")) {
-        closeModal(addModal);
-      }
-      if (deleteModal && deleteModal.classList.contains("show")) {
-        closeModal(deleteModal);
-      }
-    });
-
-    Array.from(document.querySelectorAll(".js-open-modal")).forEach((button) => {
-      button.addEventListener("click", function () {
-        const target = modalById[button.dataset.modalTarget];
-        openModal(target);
-        if (target === addModal && addTeacherSearch) {
-          addTeacherSearch.syncFromSelect();
-          addTeacherSearch.hideResults();
-        }
-        if (target === addModal && addSubjectSearch) {
-          addSubjectSearch.syncFromSelect();
-          addSubjectSearch.hideResults();
-          syncAddSubjectFields();
+      modals.forEach((modal) => {
+        if (modal.classList.contains("show")) {
+          closeModal(modal);
         }
       });
     });
-
-    const setText = (node, value) => {
-      if (!node) return;
-      node.textContent = value && String(value).trim() ? value : "-";
-    };
-
-    const detailNodes = {
-      courseCode: document.getElementById("detail-course-code"),
-      courseName: document.getElementById("detail-course-name"),
-      course: document.getElementById("detail-course"),
-      subject: document.getElementById("detail-subject"),
-      teacher: document.getElementById("detail-teacher"),
-      college: document.getElementById("detail-college"),
-      department: document.getElementById("detail-department"),
-      academicYear: document.getElementById("detail-academic-year"),
-      semester: document.getElementById("detail-semester"),
-      responses: document.getElementById("detail-responses"),
-      yearLevel: document.getElementById("detail-year-level"),
-      section: document.getElementById("detail-section"),
-      periodRow: document.getElementById("detail-period-row"),
-      periodLabel: document.getElementById("detail-period-label"),
-      periodCode: document.getElementById("detail-period-code"),
-    };
-
-    const editFields = {
-      teacher: document.getElementById("detail-edit-teacher"),
-      teacherSearch: document.getElementById("detail-edit-teacher-search"),
-      teacherResults: document.getElementById("detail-edit-teacher-results"),
-      subject: document.getElementById("detail-edit-subject"),
-      subjectSearch: document.getElementById("detail-edit-subject-search"),
-      subjectResults: document.getElementById("detail-edit-subject-results"),
-      college: document.getElementById("detail-edit-college"),
-      department: document.getElementById("detail-edit-department"),
-      course: document.getElementById("detail-edit-course"),
-      courseCode: document.getElementById("detail-edit-course-code"),
-      courseName: document.getElementById("detail-edit-course-name"),
-      academicYear: document.getElementById("detail-edit-academic-year"),
-      yearLevel: document.getElementById("detail-edit-year-level"),
-      section: document.getElementById("detail-edit-section"),
-      semester: document.getElementById("detail-edit-semester"),
-    };
-    const addTeacherSelect = addModal ? addModal.querySelector("#id_teacher") : null;
-    const addTeacherSearchInput = addModal ? addModal.querySelector("#id_teacher_search") : null;
-    const addTeacherResults = addModal ? addModal.querySelector("#id_teacher_results") : null;
-    const addSubjectSelect = addModal ? addModal.querySelector("#id_subject") : null;
-    const addSubjectSearchInput = addModal ? addModal.querySelector("#id_subject_search") : null;
-    const addSubjectResults = addModal ? addModal.querySelector("#id_subject_results") : null;
-    const addCourseCodeInput = addModal ? addModal.querySelector("#id_course_code") : null;
-    const addCourseNameInput = addModal ? addModal.querySelector("#id_course_name") : null;
-
-    const inlineTeacherSearch = createSelectSearch(
-      editFields.teacher,
-      editFields.teacherSearch,
-      editFields.teacherResults,
-    );
-    const inlineSubjectSearch = createSelectSearch(
-      editFields.subject,
-      editFields.subjectSearch,
-      editFields.subjectResults,
-    );
-    const addTeacherSearch = createSelectSearch(
-      addTeacherSelect,
-      addTeacherSearchInput,
-      addTeacherResults,
-    );
-    const addSubjectSearch = createSelectSearch(
-      addSubjectSelect,
-      addSubjectSearchInput,
-      addSubjectResults,
-    );
-
-    const setSelectValue = (select, value) => {
-      if (!select) return;
-      const target = String(value || "");
-      const exists = Array.from(select.options).some((option) => option.value === target);
-      select.value = exists ? target : "";
-    };
-
-    const setInputValue = (input, value) => {
-      if (!input) return;
-      input.value = value && String(value).trim() ? String(value).trim() : "";
-    };
-
-    const parseSubjectOption = (optionText) => {
-      const text = (optionText || "").trim();
-      if (!text) {
-        return { code: "", title: "" };
-      }
-      const separator = " - ";
-      const separatorIndex = text.indexOf(separator);
-      if (separatorIndex < 0) {
-        return { code: text, title: text };
-      }
-      return {
-        code: text.slice(0, separatorIndex).trim(),
-        title: text.slice(separatorIndex + separator.length).trim(),
-      };
-    };
-
-    const syncInlineSubjectFields = () => {
-      const subjectSelect = editFields.subject;
-      const codeInput = editFields.courseCode;
-      const nameInput = editFields.courseName;
-      if (!subjectSelect || !codeInput || !nameInput) return;
-
-      codeInput.readOnly = true;
-      nameInput.readOnly = true;
-      const selected = subjectSelect.options[subjectSelect.selectedIndex];
-      if (!selected || !selected.value) {
-        codeInput.value = "";
-        nameInput.value = "";
-        return;
-      }
-
-      const parsed = parseSubjectOption(selected.textContent);
-      codeInput.value = parsed.code;
-      nameInput.value = parsed.title;
-    };
-
-    const syncAddSubjectFields = () => {
-      if (!addSubjectSelect || !addCourseCodeInput || !addCourseNameInput) return;
-
-      addCourseCodeInput.readOnly = true;
-      addCourseNameInput.readOnly = true;
-      const selected = addSubjectSelect.options[addSubjectSelect.selectedIndex];
-      if (!selected || !selected.value) {
-        addCourseCodeInput.value = "";
-        addCourseNameInput.value = "";
-        return;
-      }
-
-      const parsed = parseSubjectOption(selected.textContent);
-      addCourseCodeInput.value = parsed.code;
-      addCourseNameInput.value = parsed.title;
-    };
-
-    const populateInlineForm = async (details) => {
-      if (!detailForm) return;
-      detailForm.action = details.editUrl || "";
-      setSelectValue(editFields.teacher, details.teacherId);
-      if (inlineTeacherSearch) {
-        inlineTeacherSearch.syncFromSelect();
-      }
-      setSelectValue(editFields.subject, details.subjectId);
-      if (inlineSubjectSearch) {
-        inlineSubjectSearch.syncFromSelect();
-      }
-      setSelectValue(editFields.college, details.collegeId);
-      setInputValue(editFields.courseCode, details.courseCode);
-      setInputValue(editFields.courseName, details.courseName);
-      setInputValue(editFields.academicYear, details.academicYearValue);
-      setSelectValue(editFields.yearLevel, details.yearLevel);
-      setSelectValue(editFields.section, details.section);
-      setSelectValue(editFields.semester, details.semesterValue);
-
-      await loadDepartmentsForSelect(
-        details.collegeId,
-        editFields.department,
-        editFields.course,
-        details.departmentId,
-      );
-      await loadCoursesForSelect(details.departmentId, editFields.course, details.courseId);
-      setSelectValue(editFields.department, details.departmentId);
-      setSelectValue(editFields.course, details.courseId);
-      syncInlineSubjectFields();
-    };
-
-    const setDetailValues = (details) => {
-      setText(detailNodes.courseCode, details.courseCode);
-      setText(detailNodes.courseName, details.courseName);
-      setText(detailNodes.course, details.course);
-      setText(detailNodes.subject, details.subject);
-      setText(detailNodes.teacher, details.teacher);
-      setText(detailNodes.college, details.college);
-      setText(detailNodes.department, details.department);
-      setText(detailNodes.academicYear, details.academicYear);
-      setText(detailNodes.semester, details.semester);
-      setText(detailNodes.responses, details.responses || "0");
-      setText(detailNodes.yearLevel, details.yearLevel);
-      setText(detailNodes.section, details.section);
-
-      const hasOpenPeriod = details.hasOpenPeriod === "1";
-      if (detailNodes.periodRow) {
-        detailNodes.periodRow.style.display = hasOpenPeriod ? "" : "none";
-      }
-      if (hasOpenPeriod) {
-        const label = details.periodLabel
-          ? `Code for Open Period (${details.periodLabel})`
-          : "Code for Open Period";
-        setText(detailNodes.periodLabel, label);
-        setText(detailNodes.periodCode, details.periodCode);
-      }
-    };
-
-    const openDetails = (button) => {
-      const details = button.dataset;
-      activeDetailTrigger = button;
-      setDetailValues(details);
-
-      setInlineEditing(false);
-      openModal(detailModal);
-      populateInlineForm(details);
-      if (inlineTeacherSearch) {
-        inlineTeacherSearch.hideResults();
-      }
-      if (inlineSubjectSearch) {
-        inlineSubjectSearch.hideResults();
-      }
-    };
-
-    detailButtons.forEach((button) => {
-      button.addEventListener("click", function () {
-        openDetails(button);
-      });
-    });
-
-    generateButtons.forEach((button) => {
-      button.addEventListener("click", async function (event) {
-        event.preventDefault();
-        if (button.dataset.loading === "1") {
-          return;
-        }
-
-        const originalText = button.textContent.trim();
-        button.dataset.loading = "1";
-        button.textContent = "Generating...";
-        button.style.pointerEvents = "none";
-
-        try {
-          const response = await fetch(button.href, {
-            headers: {
-              "X-Requested-With": "XMLHttpRequest",
-              Accept: "application/json",
-            },
-          });
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok || payload.ok === false) {
-            throw new Error(payload.message || "Unable to generate code right now.");
-          }
-
-          const level = payload.level || "success";
-          showGenerateToast(payload.message || "Code generated.", level);
-          const offeringId = String(payload.offering_id || button.dataset.offeringId || "");
-          const detailTrigger = detailButtons.find((detailButton) => String(detailButton.dataset.offeringId) === offeringId);
-          if (detailTrigger && payload.code_value) {
-            detailTrigger.dataset.periodCode = payload.code_value;
-            if (activeDetailTrigger === detailTrigger) {
-              setDetailValues(detailTrigger.dataset);
-            }
-          }
-          replaceGenerateButtonWithDisabled(
-            button,
-            "A code already exists for this class in the open period.",
-          );
-          disableSelectionForOffering(offeringId);
-        } catch (error) {
-          showGenerateToast(error.message || "Unable to generate code right now.", "error");
-          button.textContent = originalText;
-          button.style.pointerEvents = "";
-          button.dataset.loading = "0";
-          return;
-        }
-
-        button.dataset.loading = "0";
-      });
-    });
-
-    if (selectAllCheckbox) {
-      selectAllCheckbox.addEventListener("change", function () {
-        offeringSelectBoxes.forEach((checkbox) => {
-          if (!checkbox.disabled) {
-            checkbox.checked = selectAllCheckbox.checked;
-          }
-        });
-        updateBulkSelectionState();
-      });
-    }
-
-    offeringSelectBoxes.forEach((checkbox) => {
-      checkbox.addEventListener("change", function () {
-        updateBulkSelectionState();
-      });
-    });
-
-    if (generateSelectedButton) {
-      generateSelectedButton.addEventListener("click", async function () {
-        const selected = getSelectedEligibleSelections();
-        if (!selected.length || generateSelectedButton.dataset.loading === "1") {
-          return;
-        }
-
-        generateSelectedButton.dataset.loading = "1";
-        generateSelectedButton.disabled = true;
-        generateSelectedButton.classList.add("is-loading");
-        generateSelectedButton.title = "Generating codes...";
-        generateSelectedButton.setAttribute("aria-label", "Generating codes for selected classes.");
-
-        let successCount = 0;
-        let infoCount = 0;
-        let errorCount = 0;
-
-        for (const checkbox of selected) {
-          const offeringId = checkbox.dataset.offeringId || "";
-          const generateUrl = checkbox.dataset.generateUrl || "";
-          if (!generateUrl) {
-            errorCount += 1;
-            continue;
-          }
-
-          try {
-            const response = await fetch(generateUrl, {
-              headers: {
-                "X-Requested-With": "XMLHttpRequest",
-                Accept: "application/json",
-              },
-            });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok || payload.ok === false) {
-              errorCount += 1;
-              continue;
-            }
-
-            const resolvedOfferingId = payload.offering_id || offeringId;
-            if (payload.level === "info") {
-              infoCount += 1;
-            } else {
-              successCount += 1;
-            }
-
-            if (payload.code_value) {
-              const detailTrigger = detailButtons.find(
-                (detailButton) => String(detailButton.dataset.offeringId || "") === String(resolvedOfferingId),
-              );
-              if (detailTrigger) {
-                detailTrigger.dataset.periodCode = payload.code_value;
-                if (activeDetailTrigger === detailTrigger) {
-                  setDetailValues(detailTrigger.dataset);
-                }
-              }
-            }
-
-            const generateButton = document.querySelector(
-              `.js-generate-code[data-offering-id="${resolvedOfferingId}"]`,
-            );
-            if (generateButton) {
-              replaceGenerateButtonWithDisabled(
-                generateButton,
-                "A code already exists for this class in the open period.",
-              );
-            }
-            disableSelectionForOffering(resolvedOfferingId);
-          } catch (error) {
-            errorCount += 1;
-          }
-        }
-
-        let summary = `${successCount} code${successCount === 1 ? "" : "s"} generated.`;
-        if (infoCount) {
-          summary += ` ${infoCount} already had active code${infoCount === 1 ? "" : "s"}.`;
-        }
-        if (errorCount) {
-          summary += ` ${errorCount} failed.`;
-        }
-        showGenerateToast(summary, errorCount && !successCount && !infoCount ? "error" : "success");
-
-        generateSelectedButton.dataset.loading = "0";
-        generateSelectedButton.classList.remove("is-loading");
-        updateBulkSelectionState();
-      });
-    }
-
-    updateBulkSelectionState();
-
-    deleteButtons.forEach((button) => {
-      button.addEventListener("click", function () {
-        if (deleteForm) {
-          deleteForm.action = button.dataset.deleteUrl || "";
-        }
-        if (deleteName) {
-          deleteName.textContent = button.dataset.offeringLabel || "Selected course offering";
-        }
-        openModal(deleteModal);
-      });
-    });
-
-    if (detailEditOpenButton) {
-      detailEditOpenButton.addEventListener("click", function () {
-        if (activeDetailTrigger) {
-          populateInlineForm(activeDetailTrigger.dataset);
-        }
-        setInlineEditing(true);
-        if (inlineTeacherSearch) {
-          inlineTeacherSearch.syncFromSelect();
-          inlineTeacherSearch.hideResults();
-        }
-        if (inlineSubjectSearch) {
-          inlineSubjectSearch.syncFromSelect();
-          inlineSubjectSearch.hideResults();
-          syncInlineSubjectFields();
-        }
-        const focusTarget = detailForm
-          ? detailForm.querySelector(".teacher-search-input, .js-inline-control")
-          : null;
-        if (focusTarget) {
-          window.setTimeout(() => focusTarget.focus(), 10);
-        }
-      });
-    }
-
-    if (detailEditCancelButton) {
-      detailEditCancelButton.addEventListener("click", function () {
-        if (activeDetailTrigger) {
-          setDetailValues(activeDetailTrigger.dataset);
-          populateInlineForm(activeDetailTrigger.dataset);
-        }
-        setInlineEditing(false);
-      });
-    }
-
-    if (detailForm && editFields.college && editFields.department && editFields.course) {
-      editFields.college.addEventListener("change", function () {
-        loadDepartmentsForSelect(editFields.college.value, editFields.department, editFields.course, "");
-      });
-
-      editFields.department.addEventListener("change", function () {
-        loadCoursesForSelect(editFields.department.value, editFields.course, "");
-      });
-
-      if (editFields.subject) {
-        editFields.subject.addEventListener("change", function () {
-          syncInlineSubjectFields();
-          if (inlineSubjectSearch) {
-            inlineSubjectSearch.syncFromSelect();
-          }
-        });
-      }
-    }
-
-    if (addModal) {
-      const addForm = addModal.querySelector(".js-course-offering-add-form");
-      if (addForm) {
-        const collegeSelect = addForm.querySelector("#id_college");
-        const departmentSelect = addForm.querySelector("#id_department");
-        const courseSelect = addForm.querySelector("#id_course");
-
-        if (collegeSelect && departmentSelect && courseSelect) {
-          collegeSelect.addEventListener("change", function () {
-            loadDepartmentsForSelect(collegeSelect.value, departmentSelect, courseSelect, "");
-          });
-
-          departmentSelect.addEventListener("change", function () {
-            loadCoursesForSelect(departmentSelect.value, courseSelect, "");
-          });
-        }
-
-        if (addSubjectSelect) {
-          addSubjectSelect.addEventListener("change", function () {
-            syncAddSubjectFields();
-            if (addSubjectSearch) {
-              addSubjectSearch.syncFromSelect();
-            }
-          });
-          syncAddSubjectFields();
-        }
-      }
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("open_add") === "1") {
-      openModal(addModal);
-      if (addTeacherSearch) {
-        addTeacherSearch.syncFromSelect();
-        addTeacherSearch.hideResults();
-      }
-      if (addSubjectSearch) {
-        addSubjectSearch.syncFromSelect();
-        addSubjectSearch.hideResults();
-        syncAddSubjectFields();
-      }
-    }
-    const openDetailId = params.get("open_detail");
-    if (openDetailId) {
-      const targetButton = detailButtons.find((button) => String(button.dataset.offeringId) === openDetailId);
-      if (targetButton) {
-        openDetails(targetButton);
-        if (params.get("edit") === "1") {
-          setInlineEditing(true);
-        }
-      }
-    }
   })();
 </script>
 {% endblock %}

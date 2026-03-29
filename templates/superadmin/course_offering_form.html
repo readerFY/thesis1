@@ -57,7 +57,7 @@
 
     <div style="margin-top: 10px">
       <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">
-        Subject (Catalog)
+        Curriculum Subject
       </label>
       <input
         id="id_subject_search"
@@ -77,7 +77,9 @@
       <div class="muted" style="color: #b91c1c">{{ form.subject.errors }}</div>
       {% endif %}
       {% if subject_catalog_enabled %}
-      <div class="muted" style="margin-top: 6px">Code and title are auto-filled from selected subject.</div>
+      <div class="muted" style="margin-top: 6px">Only curriculum subjects under the selected course are shown. Code and title are auto-filled.</div>
+      {% else %}
+      <div class="muted" style="margin-top: 6px">No curriculum subjects are currently available for your scope.</div>
       {% endif %}
     </div>
 
@@ -143,6 +145,15 @@
     const subjectResults = document.getElementById("id_subject_results");
     const courseCodeInput = document.getElementById("id_course_code");
     const courseNameInput = document.getElementById("id_course_name");
+    const subjectMetaById = {
+      {% for subject in subject_rows %}
+      "{{ subject.id }}": {
+        courseId: "{{ subject.course_id|default_if_none:'' }}",
+        code: "{{ subject.subject_code|escapejs }}",
+        title: "{{ subject.subject_title|escapejs }}",
+      },
+      {% endfor %}
+    };
 
     const createSelectSearch = (select, searchInput, resultBox, hoverColor) => {
       if (!select || !searchInput || !resultBox) return null;
@@ -250,9 +261,28 @@
       subjectResults,
       "rgba(56, 130, 246, 0.12)",
     );
+    const initialSubjectId = subjectSelect ? String(subjectSelect.value || "") : "";
+    const allSubjectOptions = subjectSelect
+      ? Array.from(subjectSelect.options)
+          .filter((option) => option.value)
+          .map((option) => ({
+            value: String(option.value),
+            text: option.textContent,
+            courseId: String((subjectMetaById[String(option.value)] || {}).courseId || ""),
+            subjectCode: String((subjectMetaById[String(option.value)] || {}).code || ""),
+            subjectTitle: String((subjectMetaById[String(option.value)] || {}).title || ""),
+          }))
+      : [];
 
-    const parseSubjectOption = (optionText) => {
-      const text = (optionText || "").trim();
+    const parseSubjectOption = (optionElement) => {
+      if (optionElement && optionElement.dataset) {
+        const dataCode = (optionElement.dataset.subjectCode || "").trim();
+        const dataTitle = (optionElement.dataset.subjectTitle || "").trim();
+        if (dataCode || dataTitle) {
+          return { code: dataCode, title: dataTitle };
+        }
+      }
+      const text = ((optionElement && optionElement.textContent) || "").trim();
       if (!text) {
         return { code: "", title: "" };
       }
@@ -279,9 +309,50 @@
         return;
       }
 
-      const parsed = parseSubjectOption(selected.textContent);
+      const parsed = parseSubjectOption(selected);
       courseCodeInput.value = parsed.code;
       courseNameInput.value = parsed.title;
+    };
+
+    const rebuildSubjectOptions = (courseId, selectedSubjectId) => {
+      if (!subjectSelect) return;
+      const targetCourseId = String(courseId || "");
+      const targetSubjectId = String(selectedSubjectId || "");
+      subjectSelect.innerHTML = "";
+
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select Subject";
+      subjectSelect.appendChild(placeholder);
+
+      allSubjectOptions.forEach((optionData) => {
+        if (targetCourseId && optionData.courseId !== targetCourseId) {
+          return;
+        }
+        if (!targetCourseId) {
+          return;
+        }
+        const option = document.createElement("option");
+        option.value = optionData.value;
+        option.textContent = optionData.text;
+        option.dataset.subjectCode = optionData.subjectCode;
+        option.dataset.subjectTitle = optionData.subjectTitle;
+        subjectSelect.appendChild(option);
+      });
+
+      if (
+        targetSubjectId &&
+        Array.from(subjectSelect.options).some((option) => String(option.value) === targetSubjectId)
+      ) {
+        subjectSelect.value = targetSubjectId;
+      } else {
+        subjectSelect.value = "";
+      }
+
+      if (subjectSearch) {
+        subjectSearch.syncFromSelect();
+      }
+      syncSubjectFields();
     };
 
     if (subjectSelect) {
@@ -327,6 +398,7 @@
       if (!collegeId) {
         setPlaceholder(departmentSelect, "Select Department");
         setPlaceholder(courseSelect, "Select Course");
+        rebuildSubjectOptions("", "");
         return;
       }
 
@@ -338,16 +410,19 @@
         fillOptions(departmentSelect, data.results || [], selectedDepartmentId, "Select Department");
         if (!selectedDepartmentId) {
           setPlaceholder(courseSelect, "Select Course");
+          rebuildSubjectOptions("", "");
         }
       } catch (error) {
         setPlaceholder(departmentSelect, "Select Department");
         setPlaceholder(courseSelect, "Select Course");
+        rebuildSubjectOptions("", "");
       }
     };
 
     const loadCourses = async (departmentId, selectedCourseId) => {
       if (!departmentId) {
         setPlaceholder(courseSelect, "Select Course");
+        rebuildSubjectOptions("", "");
         return;
       }
 
@@ -357,8 +432,10 @@
         );
         const data = await response.json();
         fillOptions(courseSelect, data.results || [], selectedCourseId, "Select Course");
+        rebuildSubjectOptions(selectedCourseId || courseSelect.value, "");
       } catch (error) {
         setPlaceholder(courseSelect, "Select Course");
+        rebuildSubjectOptions("", "");
       }
     };
 
@@ -373,12 +450,22 @@
       loadCourses(departmentSelect.value, "");
     });
 
+    courseSelect.addEventListener("change", function () {
+      rebuildSubjectOptions(courseSelect.value, "");
+    });
+
     if (collegeSelect.value) {
       loadDepartments(collegeSelect.value, initialDepartmentId).then(() => {
         if (initialDepartmentId) {
-          loadCourses(initialDepartmentId, initialCourseId);
+          loadCourses(initialDepartmentId, initialCourseId).then(() => {
+            rebuildSubjectOptions(initialCourseId || courseSelect.value, initialSubjectId);
+          });
+        } else {
+          rebuildSubjectOptions(initialCourseId || courseSelect.value, initialSubjectId);
         }
       });
+    } else {
+      rebuildSubjectOptions(initialCourseId || courseSelect.value, initialSubjectId);
     }
   })();
 </script>

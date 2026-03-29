@@ -1,7 +1,8 @@
-{% extends "superadmin/base_superadmin.html" %} {% block title %}Subject Catalog
-| BISU TES{% endblock %} {% block content %}
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}Curriculum | BISU TES{% endblock %}
+{% block content %}
 <style>
-  .subject-modal {
+  .edit-modal {
     position: fixed;
     inset: 0;
     display: flex;
@@ -13,20 +14,18 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition:
-      opacity 0.16s ease,
-      visibility 0.16s ease;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
     z-index: 1300;
   }
 
-  .subject-modal.show {
+  .edit-modal.show {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
   }
 
-  .subject-modal-card {
-    width: min(560px, 100%);
+  .edit-modal-card {
+    width: min(760px, 100%);
     max-height: calc(100vh - 40px);
     overflow: auto;
     background: #fff;
@@ -36,7 +35,7 @@
     padding: 16px;
   }
 
-  .subject-modal-head {
+  .edit-modal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -44,13 +43,13 @@
     margin-bottom: 8px;
   }
 
-  .subject-modal-title {
+  .edit-modal-title {
     margin: 0;
     color: var(--p);
     font-size: 19px;
   }
 
-  .subject-modal-close {
+  .edit-modal-close {
     width: 34px;
     height: 34px;
     border-radius: 10px;
@@ -62,21 +61,17 @@
     cursor: pointer;
   }
 
-  .subject-modal-close:hover {
-    background: #f8fafc;
-  }
-
-  .subject-modal-hint {
+  .edit-modal-hint {
     margin: 0 0 12px;
     color: var(--muted);
     font-size: 13px;
   }
 
-  .subject-field {
+  .edit-field {
     margin-bottom: 10px;
   }
 
-  .subject-label {
+  .edit-label {
     display: block;
     margin-bottom: 6px;
     font-size: 12px;
@@ -86,48 +81,156 @@
     font-weight: 900;
   }
 
-  .subject-actions {
+  .edit-actions {
     display: flex;
     gap: 10px;
     justify-content: flex-end;
     margin-top: 14px;
   }
+
+  .term-block {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px;
+  }
+
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .term-heading {
+    margin: 0;
+    color: #111827;
+    font-size: 17px;
+  }
+
+  .term-meta {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  .term-subtotal {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .back-icon-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--p);
+    text-decoration: none;
+  }
+
+  .curriculum-row {
+    transition: background 0.18s ease;
+  }
+
+  .curriculum-row:hover {
+    background: #faf5ff;
+  }
+
+  .curriculum-link {
+    display: inline-block;
+    color: #1f2937;
+    font-weight: 700;
+    text-decoration: none !important;
+    transition:
+      color 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  .curriculum-row:hover .curriculum-link,
+  .curriculum-link:hover {
+    color: var(--p);
+    transform: translateX(2px);
+  }
+
+  .detail-title-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .detail-icon-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .detail-icon-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .subject-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .subject-inline-action {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
 </style>
 
 <div class="card">
-  <div
-    class="row"
-    style="justify-content: space-between; align-items: flex-end"
-  >
+  {% if not selected_curriculum %}
+  <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Subject Catalog</h2>
-      <div class="muted">
-        Manage standardized subject codes and titles for teacher assignment.
-      </div>
+      <h2 style="margin: 0; color: var(--p)">Curriculum</h2>
+      <div class="muted">Manage curriculum records and open complete details by clicking a curriculum name.</div>
     </div>
     <div class="row">
-      <button
-        type="button"
-        class="btn secondary js-open-modal"
-        data-modal-target="subject-import-modal"
-      >
+      <button type="button" class="btn secondary js-open-modal" data-modal-target="curriculum-import-modal">
         Import CSV
       </button>
-      <button
-        type="button"
-        class="btn js-open-modal"
-        data-modal-target="subject-add-modal"
-      >
+      <button type="button" class="btn secondary js-open-modal" data-modal-target="curriculum-add-modal">
+        + Add Curriculum
+      </button>
+      <button type="button" class="btn js-open-modal" data-modal-target="subject-add-modal" {% if not selected_curriculum %}disabled{% endif %}>
         + Add Subject
       </button>
     </div>
   </div>
+  {% endif %}
 
+  {% if not selected_curriculum %}
   <form method="get" style="margin-top: 12px">
     <input
       name="q"
       value="{{ q }}"
-      placeholder="Search subject code or title..."
+      placeholder="Search curriculum name..."
     />
   </form>
 
@@ -135,245 +238,443 @@
     <table>
       <thead>
         <tr>
-          <th>Subject Code</th>
-          <th>Subject Title</th>
-          <th>Offerings</th>
-          <th>Actions</th>
+          <th>Curriculum Name</th>
         </tr>
       </thead>
       <tbody>
-        {% for row in rows %}
-        <tr>
-          <td><b>{{ row.subject_code }}</b></td>
-          <td>{{ row.subject_title }}</td>
-          <td>{{ row.offerings_count }}</td>
+        {% for curriculum in curricula %}
+        <tr class="curriculum-row">
           <td>
-            <div style="display: flex; gap: 6px">
-              <button
-                type="button"
-                class="icon-btn edit js-open-modal"
-                data-modal-target="subject-edit-{{ row.pk }}"
-                title="Edit"
-              >
-                <i data-lucide="pencil"></i>
-              </button>
-              <button
-                type="button"
-                class="icon-btn delete js-open-modal"
-                data-modal-target="subject-delete-{{ row.pk }}"
-                title="Delete"
-              >
-                <i data-lucide="trash-2"></i>
-              </button>
-            </div>
+            <a class="curriculum-link" href="{% url 'subject_catalog_list' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+              {{ curriculum.curriculum_name }}
+            </a>
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="4" class="muted">No subjects found.</td>
+          <td class="muted">No curriculum records found.</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-</div>
+  {% else %}
+  <div class="row" style="align-items: center; gap: 8px; margin-top: 0">
+    <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
+      <i data-lucide="arrow-left"></i>
+    </a>
+    <div class="detail-title-wrap">
+      <h3 style="margin: 0; color: var(--p)">{{ selected_curriculum.curriculum_name }}</h3>
+      <div class="detail-icon-actions">
+        <button
+          type="button"
+          class="detail-icon-btn js-open-modal"
+          data-modal-target="subject-add-modal"
+          data-subject-curriculum="{{ selected_curriculum.id }}"
+          title="Add Subject"
+          aria-label="Add Subject"
+        >
+          <i data-lucide="plus"></i>
+        </button>
+        <button
+          type="button"
+          class="detail-icon-btn js-open-modal"
+          data-modal-target="curriculum-edit-{{ selected_curriculum.id }}"
+          title="Edit Curriculum"
+          aria-label="Edit Curriculum"
+        >
+          <i data-lucide="pencil"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top: 8px; border-top: 1px solid var(--border)"></div>
 
-<div class="subject-modal" id="subject-add-modal" aria-hidden="true">
-  <div
-    class="subject-modal-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="subject-add-title"
-  >
-    <div class="subject-modal-head">
-      <h3 class="subject-modal-title" id="subject-add-title">Add Subject</h3>
+  {% for group in term_groups %}
+  <section class="term-block">
+    <div class="term-head">
+      <h4 class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</h4>
       <button
         type="button"
-        class="subject-modal-close js-modal-close"
-        aria-label="Close"
+        class="detail-icon-btn js-open-modal"
+        data-modal-target="subject-add-modal"
+        data-subject-curriculum="{{ selected_curriculum.id }}"
+        data-subject-year="{{ group.year_label }}"
+        data-subject-semester="{{ group.semester_label }}"
+        title="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}"
+        aria-label="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}"
       >
-        &times;
+        <i data-lucide="plus"></i>
       </button>
     </div>
-    <p class="subject-modal-hint">
-      Add a subject code and title to the master catalog.
-    </p>
 
-    <form method="post" action="{% url 'subject_catalog_add' %}">
+    <div style="overflow-x: auto; margin-top: 8px">
+      <table>
+        <thead>
+          <tr>
+            <th>Subject Code</th>
+            <th>Subject Title</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in group.rows %}
+          <tr>
+            <td><b>{{ row.subject_code }}</b></td>
+            <td>
+              <span class="subject-title-wrap">
+                <span>{{ row.subject_title }}</span>
+                <button
+                  type="button"
+                  class="subject-inline-action js-open-modal"
+                  data-modal-target="subject-edit-{{ row.pk }}"
+                  title="Edit Subject"
+                  aria-label="Edit Subject"
+                >
+                  <i data-lucide="pencil"></i>
+                </button>
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% empty %}
+  <div class="muted" style="margin-top: 10px">No subjects yet in this curriculum.</div>
+  {% endfor %}
+  {% endif %}
+</div>
+
+<div class="edit-modal" id="curriculum-add-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-add-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="curriculum-add-title">Add Curriculum</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Create a curriculum label like "BS Computer Science 2023 Curriculum".</p>
+
+    <form method="post" action="{% url 'curriculum_add' %}">
       {% csrf_token %}
-      <div class="subject-field">
-        <label class="subject-label" for="subject-add-code">Subject Code</label>
-        <input id="subject-add-code" type="text" name="subject_code" required />
+      <div class="edit-field">
+        <label class="edit-label">Course</label>
+        {{ curriculum_form.course }}
       </div>
-      <div class="subject-field">
-        <label class="subject-label" for="subject-add-title-input"
-          >Subject Title</label
-        >
-        <input
-          id="subject-add-title-input"
-          type="text"
-          name="subject_title"
-          required
-        />
+      <div class="edit-field">
+        <label class="edit-label">Curriculum Name</label>
+        <input type="text" name="curriculum_name" required placeholder="e.g. BS Computer Science 2023 Curriculum" />
       </div>
-      <div class="subject-actions">
-        <button type="button" class="btn secondary js-modal-close">
-          Cancel
-        </button>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
         <button class="btn" type="submit">Save</button>
       </div>
     </form>
   </div>
 </div>
 
-<div class="subject-modal" id="subject-import-modal" aria-hidden="true">
-  <div
-    class="subject-modal-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="subject-import-title"
-  >
-    <div class="subject-modal-head">
-      <h3 class="subject-modal-title" id="subject-import-title">
-        Import Subject Catalog
-      </h3>
-      <button
-        type="button"
-        class="subject-modal-close js-modal-close"
-        aria-label="Close"
-      >
-        &times;
-      </button>
+<div class="edit-modal" id="subject-add-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="subject-add-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="subject-add-title">Add Curriculum Subject</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="subject-modal-hint">
-      Upload CSV with <b>subject_code</b> and <b>subject_title</b>. Aliases like
-      <b>course_code/course_name</b> are accepted.
-    </p>
+    <p class="edit-modal-hint">Add a subject under a curriculum with year/semester, hours, units, and prerequisites.</p>
 
-    <form
-      method="post"
-      enctype="multipart/form-data"
-      action="{% url 'subject_catalog_import' %}"
-    >
+    <form method="post" action="{% url 'subject_catalog_add' %}" class="js-subject-form">
       {% csrf_token %}
-      <div class="subject-field">
-        <label class="subject-label" for="subject-import-file">CSV File</label>
-        <input
-          id="subject-import-file"
-          type="file"
-          name="file"
-          accept=".csv"
-          required
-        />
+      <div class="edit-field">
+        <label class="edit-label">Curriculum</label>
+        <select name="curriculum" required>
+          <option value="">Select Curriculum</option>
+          {% for curriculum in all_curricula %}
+          <option value="{{ curriculum.id }}" {% if selected_curriculum and selected_curriculum.id == curriculum.id %}selected{% endif %}>
+            {{ curriculum.curriculum_name }} ({{ curriculum.course.name }})
+          </option>
+          {% endfor %}
+        </select>
       </div>
-      <div class="subject-actions">
-        <button type="button" class="btn secondary js-modal-close">
-          Cancel
-        </button>
+
+      <div class="row">
+        <div style="flex: 1; min-width: 160px">
+          <label class="edit-label">Year Level</label>
+          <select name="year_level" required>
+            <option value="">Select Year</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 160px">
+          <label class="edit-label">Semester</label>
+          <select name="semester" required>
+            <option value="">Select Semester</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="summer">Summer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 160px">
+          <label class="edit-label">Subject Code</label>
+          <input type="text" name="subject_code" required />
+        </div>
+        <div style="flex: 2; min-width: 200px">
+          <label class="edit-label">Description</label>
+          <input type="text" name="subject_title" required />
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label">Notes (Optional)</label>
+        <textarea name="subject_description" rows="2"></textarea>
+      </div>
+
+      <div class="row">
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Hours Lec</label>
+          <input type="number" name="hours_lecture" step="0.1" min="0" value="0.0" required />
+        </div>
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Hours Lab</label>
+          <input type="number" name="hours_laboratory" step="0.1" min="0" value="0.0" required />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Units Lec</label>
+          <input type="number" name="units_lecture" step="0.1" min="0" value="0.0" required />
+        </div>
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Units Lab</label>
+          <input type="number" name="units_laboratory" step="0.1" min="0" value="0.0" required />
+        </div>
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Units Total</label>
+          <input type="number" name="units_total" step="0.1" min="0" value="0.0" class="js-units-total" />
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label">Prerequisites</label>
+        <input type="text" name="prerequisites" value="NONE" />
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="edit-modal" id="curriculum-import-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-import-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="curriculum-import-title">Import Curriculum Subjects</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">
+      CSV columns: <b>curriculum_name</b> (or curriculum_id), <b>course_code</b> (or course_id), <b>year_level</b>, <b>semester</b>,
+      <b>subject_code</b>, <b>subject_title</b>, <b>hours_lec</b>, <b>hours_lab</b>, <b>units_lec</b>, <b>units_lab</b>, <b>units_total</b>,
+      optional <b>prerequisites</b> and <b>subject_description</b>.
+    </p>
+    <form method="post" enctype="multipart/form-data" action="{% url 'subject_catalog_import' %}">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label">CSV File</label>
+        <input type="file" name="file" accept=".csv" required />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
         <button class="btn" type="submit">Upload & Import</button>
       </div>
     </form>
   </div>
 </div>
 
-{% for row in rows %}
-<div class="subject-modal" id="subject-edit-{{ row.pk }}" aria-hidden="true">
-  <div
-    class="subject-modal-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="subject-edit-title-{{ row.pk }}"
-  >
-    <div class="subject-modal-head">
-      <h3 class="subject-modal-title" id="subject-edit-title-{{ row.pk }}">
-        Edit Subject
-      </h3>
-      <button
-        type="button"
-        class="subject-modal-close js-modal-close"
-        aria-label="Close"
-      >
-        &times;
-      </button>
+{% for curriculum in curricula %}
+<div class="edit-modal" id="curriculum-edit-{{ curriculum.id }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-edit-title-{{ curriculum.id }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="curriculum-edit-title-{{ curriculum.id }}">Edit Curriculum</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="subject-modal-hint">
-      Update subject details for standardized assignment.
-    </p>
 
-    <form method="post" action="{% url 'subject_catalog_edit' row.pk %}">
+    <form method="post" action="{% url 'curriculum_edit' curriculum.id %}">
       {% csrf_token %}
-      <div class="subject-field">
-        <label class="subject-label" for="subject-edit-code-{{ row.pk }}"
-          >Subject Code</label
-        >
-        <input
-          id="subject-edit-code-{{ row.pk }}"
-          type="text"
-          name="subject_code"
-          value="{{ row.subject_code }}"
-          required
-        />
+      <div class="edit-field">
+        <label class="edit-label">Course</label>
+        <select name="course" required>
+          {% for item in curriculum_form.course.field.queryset %}
+          <option value="{{ item.id }}" {% if curriculum.course_id == item.id %}selected{% endif %}>
+            {% if item.code %}{{ item.code }} - {% endif %}{{ item.name }}
+          </option>
+          {% endfor %}
+        </select>
       </div>
-      <div class="subject-field">
-        <label class="subject-label" for="subject-edit-title-input-{{ row.pk }}"
-          >Subject Title</label
-        >
-        <input
-          id="subject-edit-title-input-{{ row.pk }}"
-          type="text"
-          name="subject_title"
-          value="{{ row.subject_title }}"
-          required
-        />
+      <div class="edit-field">
+        <label class="edit-label">Curriculum Name</label>
+        <input type="text" name="curriculum_name" value="{{ curriculum.curriculum_name }}" required />
       </div>
-      <div class="subject-actions">
-        <button type="button" class="btn secondary js-modal-close">
-          Cancel
-        </button>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
         <button class="btn" type="submit">Save</button>
       </div>
     </form>
   </div>
 </div>
 
-<div class="subject-modal" id="subject-delete-{{ row.pk }}" aria-hidden="true">
-  <div
-    class="subject-modal-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="subject-delete-title-{{ row.pk }}"
-  >
-    <div class="subject-modal-head">
-      <h3 class="subject-modal-title" id="subject-delete-title-{{ row.pk }}">
-        Delete Subject
-      </h3>
-      <button
-        type="button"
-        class="subject-modal-close js-modal-close"
-        aria-label="Close"
-      >
-        &times;
-      </button>
+<div class="edit-modal" id="curriculum-delete-{{ curriculum.id }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-delete-title-{{ curriculum.id }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="curriculum-delete-title-{{ curriculum.id }}">Delete Curriculum</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="subject-modal-hint">
-      <b>{{ row.subject_code }}</b> - {{ row.subject_title }}
-    </p>
-
-    {% if row.offerings_count > 0 %}
+    <p class="edit-modal-hint"><b>{{ curriculum.curriculum_name }}</b></p>
+    {% if curriculum.subjects_count > 0 %}
     <div class="card" style="background: #fff7ed; border-color: #fdba74">
       <div style="color: #9a3412; font-weight: 700">
-        Cannot delete this subject because it is used by {{ row.offerings_count
-        }} course offering{{ row.offerings_count|pluralize }}.
+        Cannot delete because it still has {{ curriculum.subjects_count }} subject{{ curriculum.subjects_count|pluralize }}.
       </div>
     </div>
     {% endif %}
+    <form method="post" action="{% url 'curriculum_delete' curriculum.id %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        {% if curriculum.subjects_count == 0 %}
+        <button class="btn" type="submit">Confirm Delete</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
 
+{% for row in rows %}
+<div class="edit-modal" id="subject-edit-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="subject-edit-title-{{ row.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="subject-edit-title-{{ row.pk }}">Edit Curriculum Subject</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+
+    <form method="post" action="{% url 'subject_catalog_edit' row.pk %}" class="js-subject-form">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label">Curriculum</label>
+        <select name="curriculum" required>
+          {% for curriculum in all_curricula %}
+          <option value="{{ curriculum.id }}" {% if row.curriculum_id == curriculum.id %}selected{% endif %}>
+            {{ curriculum.curriculum_name }} ({{ curriculum.course.name }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="row">
+        <div style="flex: 1; min-width: 160px">
+          <label class="edit-label">Year Level</label>
+          <select name="year_level" required>
+            {% if row.year_level and row.year_level != '1' and row.year_level != '2' and row.year_level != '3' and row.year_level != '4' %}
+            <option value="{{ row.year_level }}" selected>{{ row.year_level }}</option>
+            {% endif %}
+            <option value="1" {% if row.year_level == '1' %}selected{% endif %}>1</option>
+            <option value="2" {% if row.year_level == '2' %}selected{% endif %}>2</option>
+            <option value="3" {% if row.year_level == '3' %}selected{% endif %}>3</option>
+            <option value="4" {% if row.year_level == '4' %}selected{% endif %}>4</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 160px">
+          <label class="edit-label">Semester</label>
+          <select name="semester" required>
+            {% if row.semester and row.semester != '1' and row.semester != '2' and row.semester != 'summer' %}
+            <option value="{{ row.semester }}" selected>{{ row.semester }}</option>
+            {% endif %}
+            <option value="1" {% if row.semester == '1' %}selected{% endif %}>1</option>
+            <option value="2" {% if row.semester == '2' %}selected{% endif %}>2</option>
+            <option value="summer" {% if row.semester == 'summer' %}selected{% endif %}>Summer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 160px">
+          <label class="edit-label">Subject Code</label>
+          <input type="text" name="subject_code" value="{{ row.subject_code }}" required />
+        </div>
+        <div style="flex: 2; min-width: 200px">
+          <label class="edit-label">Description</label>
+          <input type="text" name="subject_title" value="{{ row.subject_title }}" required />
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label">Notes (Optional)</label>
+        <textarea name="subject_description" rows="2">{{ row.subject_description }}</textarea>
+      </div>
+
+      <div class="row">
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Hours Lec</label>
+          <input type="number" name="hours_lecture" step="0.1" min="0" value="{{ row.hours_lecture|floatformat:1 }}" required />
+        </div>
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Hours Lab</label>
+          <input type="number" name="hours_laboratory" step="0.1" min="0" value="{{ row.hours_laboratory|floatformat:1 }}" required />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Units Lec</label>
+          <input type="number" name="units_lecture" step="0.1" min="0" value="{{ row.units_lecture|floatformat:1 }}" required />
+        </div>
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Units Lab</label>
+          <input type="number" name="units_laboratory" step="0.1" min="0" value="{{ row.units_laboratory|floatformat:1 }}" required />
+        </div>
+        <div style="flex: 1; min-width: 150px">
+          <label class="edit-label">Units Total</label>
+          <input type="number" name="units_total" step="0.1" min="0" value="{{ row.units_total|floatformat:1 }}" class="js-units-total" />
+        </div>
+      </div>
+
+      <div class="edit-field" style="margin-top: 10px">
+        <label class="edit-label">Prerequisites</label>
+        <input type="text" name="prerequisites" value="{{ row.prerequisites|default:'NONE' }}" />
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="edit-modal" id="subject-delete-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="subject-delete-title-{{ row.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="subject-delete-title-{{ row.pk }}">Delete Subject</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint"><b>{{ row.subject_code }}</b> - {{ row.subject_title }}</p>
+    {% if row.offerings_count > 0 %}
+    <div class="card" style="background: #fff7ed; border-color: #fdba74">
+      <div style="color: #9a3412; font-weight: 700">
+        Cannot delete because it is used by {{ row.offerings_count }} offering{{ row.offerings_count|pluralize }}.
+      </div>
+    </div>
+    {% endif %}
     <form method="post" action="{% url 'subject_catalog_delete' row.pk %}">
       {% csrf_token %}
-      <div class="subject-actions">
-        <button type="button" class="btn secondary js-modal-close">
-          Cancel
-        </button>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
         {% if row.offerings_count == 0 %}
         <button class="btn" type="submit">Confirm Delete</button>
         {% endif %}
@@ -385,54 +686,190 @@
 
 <script>
   (function () {
+    const scrollStorageKey = "subjectCatalogScrollPosition";
+    const scrollMaxAgeMs = 2 * 60 * 1000;
     const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
-    const modals = Array.from(document.querySelectorAll(".subject-modal"));
-    if (!openButtons.length || !modals.length) return;
-
-    const closeModal = (modal) => {
-      modal.classList.remove("show");
-      modal.setAttribute("aria-hidden", "true");
+    const modals = Array.from(document.querySelectorAll(".edit-modal"));
+    const subjectAddModal = document.getElementById("subject-add-modal");
+    const subjectAddForm = subjectAddModal
+      ? subjectAddModal.querySelector("form.js-subject-form")
+      : null;
+    const subjectAddCurriculum = subjectAddForm
+      ? subjectAddForm.querySelector('select[name="curriculum"]')
+      : null;
+    const subjectAddYear = subjectAddForm
+      ? subjectAddForm.querySelector('select[name="year_level"]')
+      : null;
+    const subjectAddSemester = subjectAddForm
+      ? subjectAddForm.querySelector('select[name="semester"]')
+      : null;
+    const subjectAddDefaults = {
+      curriculum: subjectAddCurriculum ? subjectAddCurriculum.value : "",
+      year: subjectAddYear ? subjectAddYear.value : "",
+      semester: subjectAddSemester ? subjectAddSemester.value : "",
     };
 
-    openButtons.forEach((button) => {
-      button.addEventListener("click", function () {
-        const modalId = button.dataset.modalTarget;
-        const modal = document.getElementById(modalId);
-        if (!modal) return;
-        modal.classList.add("show");
-        modal.setAttribute("aria-hidden", "false");
-        const focusTarget = modal.querySelector(
-          "input, button, select, textarea",
+    const saveScrollPosition = () => {
+      try {
+        sessionStorage.setItem(
+          scrollStorageKey,
+          JSON.stringify({
+            path: window.location.pathname,
+            y: window.scrollY || 0,
+            savedAt: Date.now(),
+          }),
         );
-        if (focusTarget) {
-          window.setTimeout(() => focusTarget.focus(), 10);
-        }
-      });
-    });
+      } catch (error) {
+        // Ignore storage failures.
+      }
+    };
 
-    modals.forEach((modal) => {
-      modal.addEventListener("click", function (event) {
-        if (event.target === modal) {
-          closeModal(modal);
-        }
+    const clearSavedScrollPosition = () => {
+      try {
+        sessionStorage.removeItem(scrollStorageKey);
+      } catch (error) {
+        // Ignore storage failures.
+      }
+    };
+
+    const restoreScrollPosition = () => {
+      let payload = null;
+      try {
+        payload = JSON.parse(sessionStorage.getItem(scrollStorageKey) || "null");
+      } catch (error) {
+        payload = null;
+      }
+      if (!payload || payload.path !== window.location.pathname) return;
+
+      const age = Date.now() - Number(payload.savedAt || 0);
+      const targetY = Number(payload.y);
+      clearSavedScrollPosition();
+
+      if (!Number.isFinite(targetY) || targetY < 0) return;
+      if (!Number.isFinite(age) || age > scrollMaxAgeMs) return;
+
+      const applyScroll = () => window.scrollTo(0, targetY);
+      applyScroll();
+      window.requestAnimationFrame(applyScroll);
+    };
+
+    const setSelectValue = (select, nextValue, fallbackValue) => {
+      if (!select) return;
+      const normalized = (nextValue || "").trim();
+      const options = Array.from(select.options);
+      const fallback = (fallbackValue || "").trim();
+
+      if (!normalized) {
+        select.value = fallback;
+        return;
+      }
+
+      const exactMatch = options.find((option) => option.value === normalized);
+      if (exactMatch) {
+        select.value = exactMatch.value;
+        return;
+      }
+
+      const caseInsensitiveMatch = options.find(
+        (option) => option.value.toLowerCase() === normalized.toLowerCase(),
+      );
+      if (caseInsensitiveMatch) {
+        select.value = caseInsensitiveMatch.value;
+        return;
+      }
+
+      select.value = fallback;
+    };
+
+    restoreScrollPosition();
+
+    if (openButtons.length && modals.length) {
+      const closeModal = (modal) => {
+        modal.classList.remove("show");
+        modal.setAttribute("aria-hidden", "true");
+      };
+
+      openButtons.forEach((button) => {
+        button.addEventListener("click", function () {
+          const modalId = button.dataset.modalTarget;
+          const modal = document.getElementById(modalId);
+          if (!modal) return;
+
+          if (
+            modalId === "subject-add-modal" &&
+            subjectAddCurriculum &&
+            subjectAddYear &&
+            subjectAddSemester
+          ) {
+            setSelectValue(
+              subjectAddCurriculum,
+              button.dataset.subjectCurriculum,
+              subjectAddDefaults.curriculum,
+            );
+            setSelectValue(
+              subjectAddYear,
+              button.dataset.subjectYear,
+              subjectAddDefaults.year,
+            );
+            setSelectValue(
+              subjectAddSemester,
+              button.dataset.subjectSemester,
+              subjectAddDefaults.semester,
+            );
+          }
+
+          modal.classList.add("show");
+          modal.setAttribute("aria-hidden", "false");
+          const focusTarget = modal.querySelector("input, select, textarea, button");
+          if (focusTarget) {
+            window.setTimeout(() => focusTarget.focus(), 10);
+          }
+        });
       });
 
-      Array.from(modal.querySelectorAll(".js-modal-close")).forEach(
-        (button) => {
+      modals.forEach((modal) => {
+        modal.addEventListener("click", function (event) {
+          if (event.target === modal) {
+            closeModal(modal);
+          }
+        });
+
+        Array.from(modal.querySelectorAll(".js-modal-close")).forEach((button) => {
           button.addEventListener("click", function () {
             closeModal(modal);
           });
-        },
-      );
-    });
-
-    document.addEventListener("keydown", function (event) {
-      if (event.key !== "Escape") return;
-      modals.forEach((modal) => {
-        if (modal.classList.contains("show")) {
-          closeModal(modal);
-        }
+        });
       });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        modals.forEach((modal) => {
+          if (modal.classList.contains("show")) {
+            closeModal(modal);
+          }
+        });
+      });
+    }
+
+    const forms = Array.from(document.querySelectorAll(".js-subject-form"));
+    forms.forEach((form) => {
+      form.addEventListener("submit", saveScrollPosition);
+
+      const unitsLec = form.querySelector('input[name="units_lecture"]');
+      const unitsLab = form.querySelector('input[name="units_laboratory"]');
+      const unitsTotal = form.querySelector('input[name="units_total"]');
+      if (!unitsLec || !unitsLab || !unitsTotal) return;
+
+      const syncUnitsTotal = () => {
+        const lec = parseFloat(unitsLec.value || "0");
+        const lab = parseFloat(unitsLab.value || "0");
+        const total = (Number.isFinite(lec) ? lec : 0) + (Number.isFinite(lab) ? lab : 0);
+        unitsTotal.value = total.toFixed(1);
+      };
+
+      unitsLec.addEventListener("input", syncUnitsTotal);
+      unitsLab.addEventListener("input", syncUnitsTotal);
+      syncUnitsTotal();
     });
   })();
 </script>

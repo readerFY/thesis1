@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from core.models import (
     AcademicYear,
+    AcademicCurriculum,
     AcademicCollege,
     AcademicCourse,
     AcademicDepartment,
@@ -248,10 +249,33 @@ class Command(BaseCommand):
 
         offerings = []
         for item in definitions:
-            subject, _ = AcademicSubject.objects.get_or_create(
-                subject_code=item["subject_code"],
-                defaults={"subject_title": item["subject_title"]},
+            curriculum, _ = AcademicCurriculum.objects.get_or_create(
+                course=item["course"],
+                curriculum_name=f"{item['course'].name} Curriculum",
             )
+            subject, _ = AcademicSubject.objects.get_or_create(
+                curriculum=curriculum,
+                course=item["course"],
+                subject_code=item["subject_code"],
+                defaults={
+                    "year_level": item["year_level"],
+                    "semester": "1",
+                    "subject_title": item["subject_title"],
+                    "subject_description": "",
+                    "hours_lecture": 3.0,
+                    "hours_laboratory": 0.0,
+                    "units_lecture": 3.0,
+                    "units_laboratory": 0.0,
+                    "units_total": 3.0,
+                    "prerequisites": "NONE",
+                },
+            )
+            if subject.curriculum_id != curriculum.id:
+                subject.curriculum = curriculum
+                subject.save(update_fields=["curriculum"])
+            if subject.course_id != item["course"].id:
+                subject.course = item["course"]
+                subject.save(update_fields=["course"])
             semester_ref = (
                 Semester.objects.filter(
                     semester_name=item["semester"],

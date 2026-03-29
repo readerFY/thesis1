@@ -1,6 +1,7 @@
 import uuid
 import secrets
 import string
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -516,20 +517,110 @@ class AcademicCourse(models.Model):
         return self.name
 
 
-class AcademicSubject(models.Model):
-    subject_code = models.CharField(max_length=30, unique=True)
-    subject_title = models.CharField(max_length=200)
+class AcademicCurriculum(models.Model):
+    course = models.ForeignKey(
+        "AcademicCourse",
+        on_delete=models.CASCADE,
+        related_name="curricula",
+    )
+    curriculum_name = models.CharField(max_length=200)
 
     class Meta:
-        ordering = ("subject_code", "subject_title")
+        ordering = (
+            "course__department__college__name",
+            "course__department__name",
+            "course__name",
+            "curriculum_name",
+        )
+        unique_together = ("course", "curriculum_name")
 
     def save(self, *args, **kwargs):
-        self.subject_code = (self.subject_code or "").strip().upper()
-        self.subject_title = (self.subject_title or "").strip()
+        self.curriculum_name = (self.curriculum_name or "").strip()
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.subject_code} - {self.subject_title}"
+        return self.curriculum_name or f"{self.course} Curriculum"
+
+
+class AcademicSubject(models.Model):
+    curriculum = models.ForeignKey(
+        "AcademicCurriculum",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="subjects",
+    )
+    course = models.ForeignKey(
+        "AcademicCourse",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="subjects",
+    )
+    year_level = models.CharField(max_length=30, blank=True, default="")
+    semester = models.CharField(max_length=20, blank=True, default="")
+    subject_code = models.CharField(max_length=30)
+    subject_title = models.CharField(max_length=200)
+    subject_description = models.TextField(blank=True, default="")
+    hours_lecture = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
+    hours_laboratory = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
+    units_lecture = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
+    units_laboratory = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
+    units_total = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
+    prerequisites = models.CharField(max_length=255, blank=True, default="NONE")
+
+    class Meta:
+        ordering = (
+            "curriculum__curriculum_name",
+            "year_level",
+            "semester",
+            "course__department__college__name",
+            "course__department__name",
+            "course__name",
+            "subject_code",
+            "subject_title",
+        )
+        constraints = [
+            models.UniqueConstraint(
+                fields=("curriculum", "subject_code"),
+                name="unique_subject_code_per_curriculum",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        self.subject_code = (self.subject_code or "").strip().upper()
+        self.year_level = (self.year_level or "").strip()
+        self.semester = (self.semester or "").strip()
+        self.subject_title = (self.subject_title or "").strip()
+        self.subject_description = (self.subject_description or "").strip()
+        self.prerequisites = (self.prerequisites or "").strip() or "NONE"
+        update_fields = kwargs.get("update_fields")
+        update_fields_set = set(update_fields) if update_fields is not None else None
+
+        calculated_units_total = (self.units_lecture or Decimal("0.0")) + (
+            self.units_laboratory or Decimal("0.0")
+        )
+        if self.units_total != calculated_units_total:
+            self.units_total = calculated_units_total
+            if update_fields_set is not None:
+                update_fields_set.add("units_total")
+
+        if self.curriculum_id and self.curriculum:
+            if self.course_id != self.curriculum.course_id:
+                self.course_id = self.curriculum.course_id
+                if update_fields_set is not None:
+                    update_fields_set.add("course")
+        if update_fields_set is not None:
+            kwargs["update_fields"] = list(update_fields_set)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        base_label = f"{self.subject_code} - {self.subject_title}".strip(" -")
+        if self.curriculum_id and self.curriculum:
+            return f"{base_label} ({self.curriculum})"
+        if self.course_id and self.course:
+            return f"{base_label} ({self.course.name})"
+        return base_label
 
 
 
