@@ -17,6 +17,9 @@ from .models import (
     CourseOffering,
     UserProfile,
     QuestionnaireQuestion,
+    primary_role_for_user,
+    role_label,
+    set_user_roles,
 )
 
 
@@ -274,10 +277,15 @@ class AllowedEmailAdminEditForm(forms.Form):
                 self.user.save(update_fields=["email", "username", "first_name", "last_name"])
 
                 profile, _ = UserProfile.objects.get_or_create(user=self.user)
-                profile.role = self.cleaned_data["allowed_type"]
-                profile.supervisor_type = self.cleaned_data.get("supervisor_type", "")
+                selected_role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
+                profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if selected_role == "supervisor" else ""
+                set_user_roles(
+                    self.user,
+                    [selected_role],
+                    supervisor_type=profile.supervisor_type,
+                )
 
-                if profile.role in self.ACADEMIC_ASSIGNABLE_ROLES:
+                if selected_role in self.ACADEMIC_ASSIGNABLE_ROLES:
                     college = self.cleaned_data.get("college")
                     department = self.cleaned_data.get("department")
                     course = self.cleaned_data.get("course")
@@ -288,7 +296,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                     profile.college = None
                     profile.department = None
                     profile.course = None
-                profile.save(update_fields=["role", "supervisor_type", "college", "department", "course"])
+                profile.save(update_fields=["supervisor_type", "college", "department", "course"])
             else:
                 role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 if role in self.PROVISIONABLE_ROLES:
@@ -302,8 +310,12 @@ class AllowedEmailAdminEditForm(forms.Form):
                     new_user.save(update_fields=["password"])
 
                     profile, _ = UserProfile.objects.get_or_create(user=new_user)
-                    profile.role = role
-                    profile.supervisor_type = self.cleaned_data.get("supervisor_type", "")
+                    profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if role == "supervisor" else ""
+                    set_user_roles(
+                        new_user,
+                        [role],
+                        supervisor_type=profile.supervisor_type,
+                    )
                     if role in self.ACADEMIC_ASSIGNABLE_ROLES:
                         college = self.cleaned_data.get("college")
                         department = self.cleaned_data.get("department")
@@ -315,7 +327,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                         profile.college = None
                         profile.department = None
                         profile.course = None
-                    profile.save(update_fields=["role", "supervisor_type", "college", "department", "course"])
+                    profile.save(update_fields=["supervisor_type", "college", "department", "course"])
 
                     self.allowed.is_registered = True
                     self.allowed.save(update_fields=["is_registered"])
@@ -402,13 +414,6 @@ class SubjectCatalogForm(forms.ModelForm):
             "semester",
             "subject_code",
             "subject_title",
-            "subject_description",
-            "hours_lecture",
-            "hours_laboratory",
-            "units_lecture",
-            "units_laboratory",
-            "units_total",
-            "prerequisites",
         )
         widgets = {
             "curriculum": forms.Select(),
@@ -416,18 +421,6 @@ class SubjectCatalogForm(forms.ModelForm):
             "semester": forms.TextInput(attrs={"placeholder": "e.g. 1"}),
             "subject_code": forms.TextInput(attrs={"placeholder": "e.g. CC101"}),
             "subject_title": forms.TextInput(attrs={"placeholder": "e.g. Introduction to Computing"}),
-            "subject_description": forms.Textarea(
-                attrs={
-                    "placeholder": "Optional description for this curriculum subject.",
-                    "rows": 3,
-                }
-            ),
-            "hours_lecture": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
-            "hours_laboratory": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
-            "units_lecture": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
-            "units_laboratory": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
-            "units_total": forms.NumberInput(attrs={"step": "0.1", "min": "0"}),
-            "prerequisites": forms.TextInput(attrs={"placeholder": "e.g. NONE, CC 111"}),
         }
         labels = {
             "curriculum": "Curriculum",
@@ -435,13 +428,6 @@ class SubjectCatalogForm(forms.ModelForm):
             "semester": "Semester",
             "subject_code": "Subject Code",
             "subject_title": "Subject Title",
-            "subject_description": "Description",
-            "hours_lecture": "Hours (Lec)",
-            "hours_laboratory": "Hours (Lab)",
-            "units_lecture": "Units (Lec)",
-            "units_laboratory": "Units (Lab)",
-            "units_total": "Units (Total)",
-            "prerequisites": "Prerequisites",
         }
 
     def __init__(self, *args, **kwargs):
@@ -459,7 +445,6 @@ class SubjectCatalogForm(forms.ModelForm):
         self.fields["curriculum"].required = True
         self.fields["year_level"].required = True
         self.fields["semester"].required = True
-        self.fields["units_total"].required = False
 
 
 class SubjectCatalogUploadForm(forms.Form):
@@ -542,8 +527,8 @@ class CourseOfferingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.actor_college = actor_college
         self.fields["teacher"].queryset = User.objects.filter(
-            userprofile__role__in=("teacher", "supervisor"),
-        ).order_by("last_name", "first_name", "username")
+            role_assignments__role__role_name__in=("teacher", "supervisor"),
+        ).distinct().order_by("last_name", "first_name", "username")
         self.fields["course"].required = True
         self.fields["curriculum"].required = False
         self.fields["course"].queryset = AcademicCourse.objects.none()
@@ -895,8 +880,23 @@ class UserProfileUpdateForm(forms.Form):
             initial.setdefault("first_name", user.first_name)
             initial.setdefault("last_name", user.last_name)
             initial.setdefault("email", user.email)
-        if profile:
-            initial.setdefault("role", profile.get_role_display())
+        if user:
+            resolved_role = primary_role_for_user(user)
+            resolved_role_label = role_label(resolved_role)
+            if resolved_role == "supervisor":
+                supervisor_assignment = (
+                    user.role_assignments.filter(role__role_name="supervisor")
+                    .select_related("role")
+                    .first()
+                )
+                supervisor_type = (getattr(supervisor_assignment, "supervisor_type", "") or "").strip().lower()
+                supervisor_type_label = dict(UserProfile.SUPERVISOR_TYPE_CHOICES).get(
+                    supervisor_type,
+                    supervisor_type.title(),
+                )
+                if supervisor_type:
+                    resolved_role_label = f"{resolved_role_label} ({supervisor_type_label})"
+            initial.setdefault("role", resolved_role_label)
         kwargs["initial"] = initial
         super().__init__(*args, **kwargs)
 
@@ -952,7 +952,9 @@ class FeedbackForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["teacher"].queryset = User.objects.filter(userprofile__role="teacher").order_by("username")
+        self.fields["teacher"].queryset = User.objects.filter(
+            role_assignments__role__role_name="teacher"
+        ).distinct().order_by("username")
 
 
 class SignUpForm(forms.ModelForm):
@@ -1088,30 +1090,30 @@ class SignUpForm(forms.ModelForm):
             allowed = AllowedEmail.objects.get(email__iexact=user.email)
 
             profile, _ = UserProfile.objects.get_or_create(user=user)
-            profile.role = (allowed.allowed_type or "").strip().lower()  # student/teacher/admin/supervisor
+            assigned_role = (allowed.allowed_type or "").strip().lower()
             profile.supervisor_type = ""
-            if profile.role == "student":
+            if assigned_role == "student":
                 selected_college = self.cleaned_data.get("college")
                 selected_department = self.cleaned_data.get("department")
                 selected_course = self.cleaned_data.get("course")
                 profile.college = selected_college
                 profile.department = selected_department
                 profile.course = selected_course
-            elif profile.role == "teacher":
+            elif assigned_role == "teacher":
                 selected_college = self.cleaned_data.get("college")
                 selected_department = self.cleaned_data.get("department")
                 selected_course = self.cleaned_data.get("course")
                 profile.college = selected_college
                 profile.department = selected_department
                 profile.course = selected_course
-            elif profile.role in {"admin", "supervisor"}:
+            elif assigned_role in {"admin", "supervisor"}:
                 selected_college = self.cleaned_data.get("college")
                 selected_department = self.cleaned_data.get("department")
                 selected_course = self.cleaned_data.get("course")
                 profile.college = selected_college
                 profile.department = selected_department
                 profile.course = selected_course
-                if profile.role == "supervisor":
+                if assigned_role == "supervisor":
                     profile.supervisor_type = "chairperson"
             else:
                 profile.college = None
@@ -1119,6 +1121,11 @@ class SignUpForm(forms.ModelForm):
                 profile.course = None
                 profile.supervisor_type = ""
             profile.save()
+            set_user_roles(
+                user,
+                [assigned_role],
+                supervisor_type=profile.supervisor_type,
+            )
 
             allowed.is_registered = True
             allowed.save()

@@ -139,65 +139,52 @@
 </div>
 
 <div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">D. Keyword/Aspect Summary</h3>
+  <h3 class="section-title" style="font-size: 18px; margin: 0">D. Sentiment Summary</h3>
   <div class="muted section-subtitle">
-    Comments analyzed: <b>{{ ifer.aspect_summary.total_comments }}</b> |
-    Aspect-tagged: <b>{{ ifer.aspect_summary.categorized_comments }}</b> |
-    No aspect match: <b>{{ ifer.aspect_summary.uncategorized_comments }}</b>
+    ML-based classification of feedback comments by sentiment.
   </div>
-
-  {% if ifer.aspect_summary.rows %}
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Aspect</th>
+          <th>Source</th>
+          <th>Total</th>
           <th>Positive</th>
           <th>Negative</th>
-          <th>Total Mentions</th>
+          <th>Other</th>
+          <th>Positivity Rate</th>
         </tr>
       </thead>
       <tbody>
-        {% for row in ifer.aspect_summary.rows %}
         <tr>
-          <td>{{ row.aspect }}</td>
-          <td>{{ row.positive }}</td>
-          <td>{{ row.negative }}</td>
-          <td>{{ row.total }}</td>
+          <td>Student (SET)</td>
+          <td>{{ ifer.sentiment_summary.student.total }}</td>
+          <td>{{ ifer.sentiment_summary.student.positive }}</td>
+          <td>{{ ifer.sentiment_summary.student.negative }}</td>
+          <td>{{ ifer.sentiment_summary.student.other }}</td>
+          <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
         </tr>
-        {% endfor %}
+        <tr>
+          <td>Supervisor (SEF)</td>
+          <td>{{ ifer.sentiment_summary.supervisor.total }}</td>
+          <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
+          <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
+          <td>{{ ifer.sentiment_summary.supervisor.other }}</td>
+          <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
+        </tr>
+        <tr>
+          <td><b>Overall</b></td>
+          <td><b>{{ ifer.sentiment_summary.overall.total }}</b></td>
+          <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
+          <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
+          <td><b>{{ ifer.sentiment_summary.overall.other }}</b></td>
+          <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
+        </tr>
       </tbody>
     </table>
   </div>
-  {% else %}
-  <div class="muted" style="margin-top: 10px">No keyword/aspect matches yet.</div>
-  {% endif %}
-
-  <div class="row" style="margin-top: 12px; align-items: flex-start">
-    <div class="card" style="flex: 1; min-width: 240px">
-      <div class="muted" style="font-weight: 700">Top Strengths</div>
-      {% if ifer.aspect_summary.top_strengths %}
-      <ul style="margin: 8px 0 0; padding-left: 18px">
-        {% for row in ifer.aspect_summary.top_strengths %}
-        <li>{{ row.aspect }} ({{ row.positive }} positive)</li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="muted" style="margin-top: 8px">No strengths identified yet.</div>
-      {% endif %}
-    </div>
-    <div class="card" style="flex: 1; min-width: 240px">
-      <div class="muted" style="font-weight: 700">Top Concerns</div>
-      {% if ifer.aspect_summary.top_concerns %}
-      <ul style="margin: 8px 0 0; padding-left: 18px">
-        {% for row in ifer.aspect_summary.top_concerns %}
-        <li>{{ row.aspect }} ({{ row.negative }} negative)</li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="muted" style="margin-top: 8px">No concerns identified yet.</div>
-      {% endif %}
-    </div>
+  <div class="muted" style="margin-top: 10px">
+    Average sentiment confidence: <b>{{ ifer.sentiment_summary.overall.avg_confidence|floatformat:2 }}</b>
   </div>
 </div>
 

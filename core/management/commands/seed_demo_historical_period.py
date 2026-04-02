@@ -22,6 +22,7 @@ from core.models import (
     Semester,
     StudentEnrollment,
     UserProfile,
+    set_user_roles,
 )
 
 
@@ -188,14 +189,18 @@ class Command(BaseCommand):
         user.set_password(self.DEMO_PASSWORD)
         user.save()
 
-        profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"role": role})
-        profile.role = role
+        profile, _ = UserProfile.objects.get_or_create(user=user)
         profile.supervisor_type = supervisor_type if role == "supervisor" else ""
         # Keep scope blank so dean-approval scope rules do not interfere with demo sending.
         profile.college = None
         profile.department = None
         profile.course = None
         profile.save()
+        set_user_roles(
+            user,
+            [role],
+            supervisor_type=profile.supervisor_type,
+        )
         return user
 
     def _upsert_offerings(self, teacher_alvarez, teacher_reyes):
@@ -261,13 +266,6 @@ class Command(BaseCommand):
                     "year_level": item["year_level"],
                     "semester": "1",
                     "subject_title": item["subject_title"],
-                    "subject_description": "",
-                    "hours_lecture": 3.0,
-                    "hours_laboratory": 0.0,
-                    "units_lecture": 3.0,
-                    "units_laboratory": 0.0,
-                    "units_total": 3.0,
-                    "prerequisites": "NONE",
                 },
             )
             if subject.curriculum_id != curriculum.id:

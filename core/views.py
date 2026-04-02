@@ -4,7 +4,6 @@ import io
 import os
 import random
 import textwrap
-from decimal import Decimal, InvalidOperation
 from datetime import datetime
 from urllib.parse import urlencode
 
@@ -64,8 +63,14 @@ from .models import (
     Invite,
     QuestionnaireQuestion,
     QuestionnaireResponse,
+    UserRole,
     StudentEnrollment,
     UserProfile,
+    primary_role_for_user,
+    role_label,
+    role_names_for_user,
+    set_user_roles,
+    user_has_role,
 )
 
 
@@ -74,19 +79,19 @@ MODEL_DIR = os.path.join(settings.BASE_DIR, "core", "ml_models")
 tfidf = joblib.load(os.path.join(MODEL_DIR, "tfidf_vectorizer.joblib"))
 model = joblib.load(os.path.join(MODEL_DIR, "naive_bayes_model.joblib"))
 
+# Temporary toggle: keep this False while keyword/aspect extraction is disabled.
+ENABLE_ASPECT_EXTRACTION = False
+
 
 def role_of(user):
-    if user.is_superuser:
-        default_role = "superadmin"
-    elif user.is_staff:
-        default_role = "admin"
-    else:
-        default_role = "student"
-    profile, _ = UserProfile.objects.get_or_create(
-        user=user,
-        defaults={"role": default_role},
-    )
-    return profile.role
+    if not getattr(user, "is_authenticated", False):
+        return "student"
+
+    existing_roles = role_names_for_user(user)
+    if not existing_roles:
+        default_role = "superadmin" if user.is_superuser else "admin" if user.is_staff else "student"
+        set_user_roles(user, [default_role])
+    return primary_role_for_user(user)
 
 
 def _base_template_for_role(role):
@@ -126,7 +131,7 @@ def _allowed_email_role_values_for_actor(user):
 def _admin_actor_college(user):
     if role_of(user) != "admin":
         return None
-    profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"role": "admin"})
+    profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile.college
 
 
@@ -167,16 +172,6 @@ def _semester_sort_value(semester_label):
     return (1, 999, normalized)
 
 
-def _decimal_from_csv(value, default="0.0"):
-    raw = (value or "").strip()
-    if not raw:
-        return Decimal(default)
-    try:
-        return Decimal(raw)
-    except (InvalidOperation, TypeError, ValueError):
-        return Decimal(default)
-
-
 def _admin_template_for_request(request, template_name):
     role = role_of(request.user)
     if role == "superadmin":
@@ -198,6 +193,19 @@ def _redirect_to_next_or_default(request, default_name):
 
 
 def _supervisor_type(profile):
+    user = getattr(profile, "user", None)
+    if user:
+        supervisor_assignment = (
+            UserRole.objects.filter(
+                user=user,
+                role__role_name="supervisor",
+            )
+            .select_related("role")
+            .first()
+        )
+        raw_value = (getattr(supervisor_assignment, "supervisor_type", "") or "").strip().lower()
+        if raw_value in {"chairperson", "dean"}:
+            return raw_value
     raw_value = (getattr(profile, "supervisor_type", "") or "").strip().lower()
     if raw_value in {"chairperson", "dean"}:
         return raw_value
@@ -258,7 +266,7 @@ def _teaching_user_ids_for_period(period):
 
 
 def _dean_approvable_teachers(dean_user, period):
-    profile, _ = UserProfile.objects.get_or_create(user=dean_user, defaults={"role": "supervisor"})
+    profile, _ = UserProfile.objects.get_or_create(user=dean_user)
     if _supervisor_type(profile) != "dean":
         return User.objects.none()
 
@@ -276,15 +284,14 @@ def _dean_approvable_teachers(dean_user, period):
 def _deans_for_teacher(teacher):
     teacher_profile, _ = UserProfile.objects.get_or_create(
         user=teacher,
-        defaults={"role": "teacher"},
     )
     if not teacher_profile.college_id:
         return User.objects.none()
 
     dean_qs = (
         User.objects.filter(
-            userprofile__role="supervisor",
-            userprofile__supervisor_type="dean",
+            role_assignments__role__role_name="supervisor",
+            role_assignments__supervisor_type="dean",
         )
         .exclude(id=teacher.id)
         .select_related("userprofile")
@@ -319,7 +326,6 @@ def _teacher_requires_dean_approval(teacher, period=None, teaching_user_ids=None
 def _supervisor_assigned_teachers(supervisor_user, period=None):
     profile, _ = UserProfile.objects.get_or_create(
         user=supervisor_user,
-        defaults={"role": "supervisor"},
     )
     supervisor_type = _supervisor_type(profile)
     teaching_user_ids = _teaching_user_ids_for_period(period)
@@ -333,16 +339,16 @@ def _supervisor_assigned_teachers(supervisor_user, period=None):
 
     if supervisor_type == "dean":
         teachers = users_qs.filter(
-            userprofile__role="supervisor",
-            userprofile__supervisor_type="chairperson",
+            role_assignments__role__role_name="supervisor",
+            role_assignments__supervisor_type="chairperson",
             id__in=teaching_user_ids,
         )
     else:
         teachers = users_qs.filter(
-            Q(userprofile__role="teacher")
+            Q(role_assignments__role__role_name="teacher")
             | Q(
-                userprofile__role="supervisor",
-                userprofile__supervisor_type="dean",
+                role_assignments__role__role_name="supervisor",
+                role_assignments__supervisor_type="dean",
                 id__in=teaching_user_ids,
             )
         )
@@ -357,8 +363,7 @@ def _supervisor_assigned_teachers(supervisor_user, period=None):
 
 
 def _can_access_teacher_panel(user):
-    profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"role": "student"})
-    if profile.role == "teacher":
+    if user_has_role(user, "teacher"):
         return True
     return CourseOffering.objects.filter(teacher=user).exists()
 
@@ -502,7 +507,7 @@ def _teacher_faculty_ranking(period, teacher, chart_limit=8):
             computed_rating__gt=0,
             period=period,
         )
-        .filter(Q(teacher__userprofile__role="teacher") | Q(teacher_id__in=teaching_user_ids))
+        .filter(Q(teacher__role_assignments__role__role_name="teacher") | Q(teacher_id__in=teaching_user_ids))
     )
     ranking_rows = list(
         ranking_qs.values(
@@ -625,13 +630,15 @@ def _build_ifer_data(teacher, period):
         ).aggregate(avg=Avg("computed_rating"))["avg"]
         or 0.0
     )
-    aspect_summary = _build_aspect_summary(
-        Feedback.objects.filter(
-            teacher=teacher,
-            evaluator_role="student",
-            period=period,
-        )
-    )
+    feedback_base_qs = Feedback.objects.filter(teacher=teacher, period=period)
+    student_feedback_qs = feedback_base_qs.filter(evaluator_role="student")
+    supervisor_feedback_qs = feedback_base_qs.filter(evaluator_role="supervisor")
+    sentiment_summary = {
+        "student": _build_sentiment_summary(student_feedback_qs),
+        "supervisor": _build_sentiment_summary(supervisor_feedback_qs),
+        "overall": _build_sentiment_summary(feedback_base_qs),
+    }
+    aspect_summary = _build_aspect_summary(student_feedback_qs)
     anonymous_random_comments = _collect_random_anonymous_comments(
         teacher=teacher,
         period=period,
@@ -644,6 +651,7 @@ def _build_ifer_data(teacher, period):
         "total_weighted_set_score": total_weighted_set_score,
         "overall_set_rating": overall_set_rating,
         "sef_rating": sef_rating,
+        "sentiment_summary": sentiment_summary,
         "aspect_summary": aspect_summary,
         "anonymous_random_comments": anonymous_random_comments,
     }
@@ -906,7 +914,7 @@ def _build_faculty_report_rows(period, faculty_query=""):
     teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
     teachers = (
         User.objects.filter(
-            Q(userprofile__role="teacher") | Q(id__in=teaching_user_ids),
+            Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids),
         )
         .distinct()
     )
@@ -1058,6 +1066,17 @@ ASPECT_KEYWORDS = {
 }
 
 
+def _empty_aspect_summary():
+    return {
+        "rows": [],
+        "top_strengths": [],
+        "top_concerns": [],
+        "total_comments": 0,
+        "categorized_comments": 0,
+        "uncategorized_comments": 0,
+    }
+
+
 def _extract_comment_aspects(text):
     normalized = " ".join((text or "").lower().split())
     if not normalized:
@@ -1083,6 +1102,9 @@ def _extract_comment_aspects(text):
 
 
 def _build_aspect_summary(feedback_qs, top_n=3):
+    if not ENABLE_ASPECT_EXTRACTION:
+        return _empty_aspect_summary()
+
     counts_by_aspect = {
         aspect: {"aspect": aspect, "total": 0, "positive": 0, "negative": 0}
         for aspect in ASPECT_KEYWORDS
@@ -1138,7 +1160,7 @@ def _build_aspect_summary(feedback_qs, top_n=3):
 
 
 def _append_pdf_aspect_summary(lines, aspect_summary, title="Keyword-Based Aspect Summary"):
-    if not aspect_summary:
+    if not ENABLE_ASPECT_EXTRACTION or not aspect_summary:
         return
 
     lines.extend(
@@ -1178,7 +1200,7 @@ def _append_pdf_aspect_summary(lines, aspect_summary, title="Keyword-Based Aspec
 
 
 def _append_excel_aspect_summary(rows, aspect_summary, title="Keyword-Based Aspect Summary"):
-    if not aspect_summary:
+    if not ENABLE_ASPECT_EXTRACTION or not aspect_summary:
         return
 
     rows.extend(
@@ -1379,6 +1401,47 @@ def _build_sentiment_summary(feedback_qs):
     }
 
 
+def _append_excel_sentiment_summary(rows, sentiment_summary, title="Sentiment Summary"):
+    if not sentiment_summary:
+        return
+
+    student_sentiment = sentiment_summary.get("student") or {}
+    supervisor_sentiment = sentiment_summary.get("supervisor") or {}
+    overall_sentiment = sentiment_summary.get("overall") or {}
+    rows.extend(
+        [
+            [],
+            [title],
+            ["Source", "Total", "Positive", "Negative", "Other", "Positivity Rate"],
+            [
+                "Student (SET)",
+                int(student_sentiment.get("total") or 0),
+                int(student_sentiment.get("positive") or 0),
+                int(student_sentiment.get("negative") or 0),
+                int(student_sentiment.get("other") or 0),
+                f"{float(student_sentiment.get('positive_rate') or 0.0):.2f}%",
+            ],
+            [
+                "Supervisor (SEF)",
+                int(supervisor_sentiment.get("total") or 0),
+                int(supervisor_sentiment.get("positive") or 0),
+                int(supervisor_sentiment.get("negative") or 0),
+                int(supervisor_sentiment.get("other") or 0),
+                f"{float(supervisor_sentiment.get('positive_rate') or 0.0):.2f}%",
+            ],
+            [
+                "Overall",
+                int(overall_sentiment.get("total") or 0),
+                int(overall_sentiment.get("positive") or 0),
+                int(overall_sentiment.get("negative") or 0),
+                int(overall_sentiment.get("other") or 0),
+                f"{float(overall_sentiment.get('positive_rate') or 0.0):.2f}%",
+            ],
+            ["Average sentiment confidence", f"{float(overall_sentiment.get('avg_confidence') or 0.0):.2f}"],
+        ]
+    )
+
+
 def _append_wrapped_numbered_lines(lines, items, wrap_width=92):
     for idx, item in enumerate(items, start=1):
         wrapped = textwrap.wrap(str(item), width=max(20, wrap_width - 4)) or ["-"]
@@ -1394,7 +1457,7 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     period_academic_year = (getattr(period, "academic_year", "") or "").strip() if period else ""
     period_label = f"{period_semester} / {period_academic_year}" if period_academic_year else period_semester
 
-    profile, _ = UserProfile.objects.get_or_create(user=teacher, defaults={"role": "teacher"})
+    profile, _ = UserProfile.objects.get_or_create(user=teacher)
     department_name = (getattr(profile.department, "name", "") or "").strip()
     college_name = (getattr(profile.college, "name", "") or "").strip()
     department_college = " / ".join(part for part in [department_name, college_name] if part) or "N/A"
@@ -1488,8 +1551,6 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
 
-    overall_aspect_summary = _build_aspect_summary(feedback_base_qs)
-
     student_comments = _collect_report_comments(teacher, period, evaluator_role="student", limit=5)
     supervisor_comments = _collect_report_comments(teacher, period, evaluator_role="supervisor", limit=5)
 
@@ -1523,7 +1584,7 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     lines.extend(
         [
             "",
-            "E. Keyword Extraction and Sentiment Analysis",
+            "E. Sentiment Analysis",
             "",
             "Sentiment Summary",
         ]
@@ -1561,39 +1622,6 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
         )
     )
     lines.append(f"Average sentiment confidence: {overall_sentiment['avg_confidence']:.2f}")
-    lines.extend(
-        [
-            "",
-            "Keyword Extraction (Aspect Tags)",
-            (
-                f"Comments analyzed: {overall_aspect_summary['total_comments']} | "
-                f"Aspect-tagged: {overall_aspect_summary['categorized_comments']} | "
-                f"No aspect match: {overall_aspect_summary['uncategorized_comments']}"
-            ),
-        ]
-    )
-    if overall_aspect_summary["rows"]:
-        lines.extend(
-            _build_pdf_compact_table_lines(
-                headers=["Aspect", "Positive", "Negative", "Total"],
-                rows=[
-                    [
-                        row["aspect"],
-                        str(row["positive"]),
-                        str(row["negative"]),
-                        str(row["total"]),
-                    ]
-                    for row in overall_aspect_summary["rows"]
-                ],
-                column_widths=[22, 10, 10, 10],
-            )
-        )
-    else:
-        lines.append("No keyword/aspect matches detected.")
-    if overall_aspect_summary["top_strengths"]:
-        lines.append("Top strengths: " + ", ".join(row["aspect"] for row in overall_aspect_summary["top_strengths"]))
-    if overall_aspect_summary["top_concerns"]:
-        lines.append("Top concerns: " + ", ".join(row["aspect"] for row in overall_aspect_summary["top_concerns"]))
 
     lines.extend(
         [
@@ -1968,7 +1996,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     period_academic_year = (getattr(period, "academic_year", "") or "").strip() if period else ""
     period_label = f"{period_semester} / {period_academic_year}" if period_academic_year else period_semester
 
-    profile, _ = UserProfile.objects.get_or_create(user=teacher, defaults={"role": "teacher"})
+    profile, _ = UserProfile.objects.get_or_create(user=teacher)
     department_name = (getattr(profile.department, "name", "") or "").strip()
     college_name = (getattr(profile.college, "name", "") or "").strip()
     department_college = " / ".join(part for part in [department_name, college_name] if part) or "N/A"
@@ -2040,7 +2068,6 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     student_sentiment = _build_sentiment_summary(student_feedback_qs)
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
-    overall_aspect_summary = _build_aspect_summary(feedback_base_qs)
 
     pdf = _StyledPdfCanvas(left_margin=90, right_margin=90, top_y=720, bottom_margin=72)
     full_width = pdf.content_width
@@ -2177,7 +2204,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     )
     pdf.add_space(14)
 
-    pdf.write_line("E. Keyword Extraction and Sentiment Analysis", size=14, bold=True, leading=18, color=heading_color)
+    pdf.write_line("E. Sentiment Analysis", size=14, bold=True, leading=18, color=heading_color)
     pdf.add_space(4)
     pdf.write_line("Sentiment Summary", size=10.5, bold=False, leading=14, color=text_color)
     pdf.draw_table(
@@ -2219,54 +2246,6 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     pdf.add_space(3)
     pdf.write_line(f"Average sentiment confidence: {overall_sentiment['avg_confidence']:.2f}", size=9.5, leading=13, color=text_color)
     pdf.add_space(5)
-
-    pdf.write_line("Keyword Extraction (Aspect Tags)", size=10.5, bold=False, leading=14, color=text_color)
-    pdf.write_line(
-        (
-            f"Comments analyzed: {overall_aspect_summary['total_comments']} | "
-            f"Aspect-tagged: {overall_aspect_summary['categorized_comments']} | "
-            f"No aspect match: {overall_aspect_summary['uncategorized_comments']}"
-        ),
-        size=9.5,
-        leading=13,
-        color=text_color,
-    )
-    if overall_aspect_summary["rows"]:
-        pdf.draw_table(
-            headers=["Aspect", "Positive", "Negative", "Total"],
-            rows=[
-                [
-                    row["aspect"],
-                    str(row["positive"]),
-                    str(row["negative"]),
-                    str(row["total"]),
-                ]
-                for row in overall_aspect_summary["rows"]
-            ],
-            col_widths=[180, 84, 84, 84],
-            font_size=9.5,
-            header_bold=False,
-            text_color=text_color,
-            border_color=border_color,
-            line_width=0.5,
-            cell_padding=4.5,
-        )
-    else:
-        pdf.write_line("No keyword/aspect matches detected.", size=9.5, leading=13, color=text_color)
-    if overall_aspect_summary["top_strengths"]:
-        pdf.write_wrapped(
-            "Top strengths: " + ", ".join(row["aspect"] for row in overall_aspect_summary["top_strengths"]),
-            size=9.5,
-            leading=13,
-            color=text_color,
-        )
-    if overall_aspect_summary["top_concerns"]:
-        pdf.write_wrapped(
-            "Top concerns: " + ", ".join(row["aspect"] for row in overall_aspect_summary["top_concerns"]),
-            size=9.5,
-            leading=13,
-            color=text_color,
-        )
 
     pdf.page_break()
     pdf.write_center_line(
@@ -2613,9 +2592,20 @@ def user_profile(request):
     role = role_of(request.user) or "student"
     profile, _ = UserProfile.objects.get_or_create(
         user=request.user,
-        defaults={"role": role},
     )
-    role = profile.role
+    supervisor_assignment = (
+        request.user.role_assignments.filter(role__role_name="supervisor")
+        .select_related("role")
+        .first()
+    )
+    supervisor_type = (getattr(supervisor_assignment, "supervisor_type", "") or "").strip().lower()
+    supervisor_type_label = dict(UserProfile.SUPERVISOR_TYPE_CHOICES).get(
+        supervisor_type,
+        supervisor_type.title(),
+    )
+    role_display = role_label(role)
+    if role == "supervisor" and supervisor_type:
+        role_display = f"{role_display} ({supervisor_type_label})"
 
     form = UserProfileUpdateForm(
         request.POST or None,
@@ -2642,11 +2632,7 @@ def user_profile(request):
             "active": "profile",
             "form": form,
             "base_template": _base_template_for_role(role),
-            "role_label": (
-                f"{profile.get_role_display()} ({profile.get_supervisor_type_display()})"
-                if profile.role == "supervisor" and profile.supervisor_type
-                else profile.get_role_display()
-            ),
+            "role_label": role_display,
             "profile_full_name": full_name,
             "profile_initials": initials,
             "profile_college": profile.college.name if profile.college else "-",
@@ -2735,9 +2721,8 @@ def signup_teacher_invite(request, token):
         user.email = email.strip().lower()
         user.save()
 
-        profile, _ = UserProfile.objects.get_or_create(user=user)
-        profile.role = "teacher"
-        profile.save()
+        UserProfile.objects.get_or_create(user=user)
+        set_user_roles(user, ["teacher"])
 
         invite.is_used = True
         invite.save()
@@ -3088,7 +3073,6 @@ def admin_dashboard(request):
     actor_role = role_of(request.user)
     actor_profile, _ = UserProfile.objects.get_or_create(
         user=request.user,
-        defaults={"role": actor_role},
     )
 
     scoped_profiles = UserProfile.objects.all()
@@ -3126,7 +3110,7 @@ def admin_dashboard(request):
         evaluator_role="student",
         computed_rating__gt=0,
     ).filter(
-        Q(teacher__userprofile__role="teacher") | Q(teacher_id__in=teaching_user_ids)
+        Q(teacher__role_assignments__role__role_name="teacher") | Q(teacher_id__in=teaching_user_ids)
     )
     if completion_period:
         ranking_qs = ranking_qs.filter(period=completion_period)
@@ -3666,9 +3650,7 @@ def subject_catalog_list(request):
             | Q(course__department__college__name__icontains=q)
             | Q(subjects__subject_code__icontains=q)
             | Q(subjects__subject_title__icontains=q)
-            | Q(subjects__subject_description__icontains=q)
             | Q(subjects__semester__icontains=q)
-            | Q(subjects__prerequisites__icontains=q)
         )
 
     curricula = list(
@@ -3712,15 +3694,9 @@ def subject_catalog_list(request):
                     "year_label": year_label,
                     "semester_label": semester_label,
                     "rows": [],
-                    "subtotal_hours_lecture": Decimal("0.0"),
-                    "subtotal_hours_laboratory": Decimal("0.0"),
-                    "subtotal_units_total": Decimal("0.0"),
                 },
             )
             group["rows"].append(row)
-            group["subtotal_hours_lecture"] += row.hours_lecture or Decimal("0.0")
-            group["subtotal_hours_laboratory"] += row.hours_laboratory or Decimal("0.0")
-            group["subtotal_units_total"] += row.units_total or Decimal("0.0")
 
         term_groups = [
             grouped_rows[key]
@@ -3801,7 +3777,7 @@ def subject_catalog_add(request):
             "active": "subjects",
             "form": form,
             "form_title": "Add Curriculum Subject",
-            "form_subtitle": "Assign code, description, year, semester, hours, units, and prerequisites under a curriculum.",
+            "form_subtitle": "Assign a subject code/title with year and semester under a curriculum.",
         },
     )
 
@@ -3837,7 +3813,7 @@ def subject_catalog_edit(request, pk):
             "active": "subjects",
             "form": form,
             "form_title": "Edit Curriculum Subject",
-            "form_subtitle": "Update curriculum subject details (year/semester/hours/units/prerequisites).",
+            "form_subtitle": "Update curriculum subject details (year/semester/code/title).",
         },
     )
 
@@ -4009,12 +3985,6 @@ def subject_catalog_import(request):
                     or row.get("name")
                     or ""
                 ).strip()
-                subject_description = (
-                    row.get("subject_description")
-                    or row.get("description")
-                    or row.get("details")
-                    or ""
-                ).strip()
                 year_level = (
                     row.get("year_level")
                     or row.get("year")
@@ -4026,37 +3996,6 @@ def subject_catalog_import(request):
                     or row.get("term")
                     or row.get("sem")
                     or ""
-                ).strip()
-                hours_lecture = _decimal_from_csv(
-                    row.get("hours_lecture")
-                    or row.get("hours_lec")
-                    or row.get("lec_hours")
-                )
-                hours_laboratory = _decimal_from_csv(
-                    row.get("hours_laboratory")
-                    or row.get("hours_lab")
-                    or row.get("lab_hours")
-                )
-                units_lecture = _decimal_from_csv(
-                    row.get("units_lecture")
-                    or row.get("units_lec")
-                    or row.get("lec_units")
-                )
-                units_laboratory = _decimal_from_csv(
-                    row.get("units_laboratory")
-                    or row.get("units_lab")
-                    or row.get("lab_units")
-                )
-                units_total = _decimal_from_csv(
-                    row.get("units_total")
-                    or row.get("total_units")
-                    or row.get("units")
-                )
-                prerequisites = (
-                    row.get("prerequisites")
-                    or row.get("prerequisite")
-                    or row.get("prereq")
-                    or "NONE"
                 ).strip()
 
                 if not subject_code or not subject_title:
@@ -4072,13 +4011,6 @@ def subject_catalog_import(request):
                         "year_level": year_level,
                         "semester": semester,
                         "subject_title": subject_title,
-                        "subject_description": subject_description,
-                        "hours_lecture": hours_lecture,
-                        "hours_laboratory": hours_laboratory,
-                        "units_lecture": units_lecture,
-                        "units_laboratory": units_laboratory,
-                        "units_total": units_total,
-                        "prerequisites": prerequisites,
                     },
                 )
                 if is_created:
@@ -4101,27 +4033,6 @@ def subject_catalog_import(request):
                 if obj.subject_title != subject_title:
                     obj.subject_title = subject_title
                     updates.append("subject_title")
-                if obj.subject_description != subject_description:
-                    obj.subject_description = subject_description
-                    updates.append("subject_description")
-                if obj.hours_lecture != hours_lecture:
-                    obj.hours_lecture = hours_lecture
-                    updates.append("hours_lecture")
-                if obj.hours_laboratory != hours_laboratory:
-                    obj.hours_laboratory = hours_laboratory
-                    updates.append("hours_laboratory")
-                if obj.units_lecture != units_lecture:
-                    obj.units_lecture = units_lecture
-                    updates.append("units_lecture")
-                if obj.units_laboratory != units_laboratory:
-                    obj.units_laboratory = units_laboratory
-                    updates.append("units_laboratory")
-                if obj.units_total != units_total:
-                    obj.units_total = units_total
-                    updates.append("units_total")
-                if (obj.prerequisites or "").strip() != prerequisites:
-                    obj.prerequisites = prerequisites
-                    updates.append("prerequisites")
                 if updates:
                     obj.save(update_fields=updates)
                     updated += 1
@@ -4553,9 +4464,7 @@ def course_offering_list(request):
             | Q(course__department__college__name__icontains=q)
             | Q(subjects__subject_code__icontains=q)
             | Q(subjects__subject_title__icontains=q)
-            | Q(subjects__subject_description__icontains=q)
             | Q(subjects__semester__icontains=q)
-            | Q(subjects__prerequisites__icontains=q)
         )
 
     curricula = list(
@@ -4587,8 +4496,6 @@ def course_offering_list(request):
             subjects_qs = subjects_qs.filter(
                 Q(subject_code__icontains=q)
                 | Q(subject_title__icontains=q)
-                | Q(subject_description__icontains=q)
-                | Q(prerequisites__icontains=q)
                 | Q(year_level__icontains=q)
                 | Q(semester__icontains=q)
             )
@@ -4674,7 +4581,7 @@ def course_offering_list(request):
 
     teaching_user_ids = offerings_scope.values_list("teacher_id", flat=True)
     teacher_qs = User.objects.filter(
-        Q(userprofile__role__in=("teacher", "supervisor")) | Q(id__in=teaching_user_ids)
+        Q(role_assignments__role__role_name__in=("teacher", "supervisor")) | Q(id__in=teaching_user_ids)
     )
     if actor_college:
         teacher_qs = teacher_qs.filter(
@@ -5376,7 +5283,7 @@ def teacher_ifer_report_export_excel(request):
         export_rows.append([])
         export_rows.append(["Overall SET Rating", round(ifer["overall_set_rating"], 2)])
         export_rows.append(["SEF Rating", round(ifer["sef_rating"], 2)])
-        _append_excel_aspect_summary(export_rows, ifer.get("aspect_summary"), title="Keyword/Aspect Summary")
+        _append_excel_sentiment_summary(export_rows, ifer.get("sentiment_summary"), title="Sentiment Summary")
 
     excel_xml = _build_excel_xml(
         sheet_name="Evaluation Report",
@@ -5554,7 +5461,7 @@ def admin_send_evaluation_report(request, teacher_id):
 
     teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
     teacher_qs = User.objects.filter(
-        Q(userprofile__role="teacher") | Q(id__in=teaching_user_ids)
+        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids)
     ).distinct()
     teacher = get_object_or_404(teacher_qs, id=teacher_id)
 
@@ -5681,7 +5588,7 @@ def admin_teacher_subject_report_export_pdf(request, teacher_id, offering_id):
     period = _selected_period_from_request(request)
     teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
     faculty_qs = User.objects.filter(
-        Q(userprofile__role="teacher") | Q(id__in=teaching_user_ids)
+        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids)
     ).distinct()
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
     offering = get_object_or_404(CourseOffering, id=offering_id, teacher=teacher)
@@ -5700,7 +5607,6 @@ def admin_teacher_subject_report_export_pdf(request, teacher_id, offering_id):
     positive_count = feedbacks.filter(predicted_label__iexact="positive").count()
     negative_count = feedbacks.filter(predicted_label__iexact="negative").count()
     other_count = max(total_responses - positive_count - negative_count, 0)
-    aspect_summary = _build_aspect_summary(feedbacks)
 
     teacher_name = teacher.get_full_name() or teacher.username
     subject_name = f"{offering.course_code} - {offering.course_name}"
@@ -5760,7 +5666,6 @@ def admin_teacher_subject_report_export_pdf(request, teacher_id, offering_id):
         for idx, text in enumerate(comment_rows, start=1):
             flattened = " ".join(text.split())
             lines.append(f"{idx}. {flattened[:160]}")
-    _append_pdf_aspect_summary(lines, aspect_summary)
 
     pdf_content = _build_pdf_from_lines(lines)
     response = HttpResponse(pdf_content, content_type="application/pdf")
@@ -5778,7 +5683,7 @@ def admin_teacher_subject_report_export_excel(request, teacher_id, offering_id):
     period = _selected_period_from_request(request)
     teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
     faculty_qs = User.objects.filter(
-        Q(userprofile__role="teacher") | Q(id__in=teaching_user_ids)
+        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids)
     ).distinct()
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
     offering = get_object_or_404(CourseOffering, id=offering_id, teacher=teacher)
@@ -5797,7 +5702,6 @@ def admin_teacher_subject_report_export_excel(request, teacher_id, offering_id):
     positive_count = feedbacks.filter(predicted_label__iexact="positive").count()
     negative_count = feedbacks.filter(predicted_label__iexact="negative").count()
     other_count = max(total_responses - positive_count - negative_count, 0)
-    aspect_summary = _build_aspect_summary(feedbacks)
 
     teacher_name = teacher.get_full_name() or teacher.username
     subject_name = f"{offering.course_code} - {offering.course_name}"
@@ -5831,7 +5735,6 @@ def admin_teacher_subject_report_export_excel(request, teacher_id, offering_id):
             ["Other sentiment", other_count],
         ]
     )
-    _append_excel_aspect_summary(export_rows, aspect_summary)
 
     subtitle = (
         f"{teacher_name} | {subject_name} | Semester: {semester_label} | Period: {period_label}"
@@ -6004,7 +5907,7 @@ def supervisor_view_evaluation_report(request, teacher_id):
     if role_of(request.user) != "supervisor":
         return redirect("home")
 
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={"role": "supervisor"})
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if _supervisor_type(profile) != "dean":
         messages.error(request, "Only deans can access report approval preview.")
         return _redirect_to_next_or_default(request, "supervisor_dashboard")
@@ -6072,6 +5975,7 @@ def supervisor_view_evaluation_report(request, teacher_id):
                     }
                     for row in ifer.get("rows", [])
                 ],
+                "sentiment_summary": ifer.get("sentiment_summary") or {},
                 "aspect_summary": ifer.get("aspect_summary") or {},
                 "anonymous_comments": ifer.get("anonymous_random_comments") or [],
                 "is_approved": bool(approval and approval.status == "approved"),
@@ -6101,7 +6005,7 @@ def supervisor_approve_evaluation_report(request, teacher_id):
     if request.method != "POST":
         return redirect("supervisor_dashboard")
 
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={"role": "supervisor"})
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if _supervisor_type(profile) != "dean":
         messages.error(request, "Only deans can approve evaluation reports.")
         return _redirect_to_next_or_default(request, "supervisor_dashboard")

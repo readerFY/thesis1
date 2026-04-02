@@ -1,11 +1,28 @@
 import uuid
 import secrets
 import string
-from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+
+ROLE_NAME_CHOICES = (
+    ("student", "Student"),
+    ("teacher", "Teacher"),
+    ("admin", "Secretary/Admin"),
+    ("supervisor", "Supervisor"),
+    ("superadmin", "Superadmin"),
+)
+
+SUPERVISOR_TYPE_CHOICES_VALUES = (
+    ("chairperson", "Chairperson"),
+    ("dean", "Dean"),
+)
+
+ROLE_PRIORITY = ("superadmin", "admin", "supervisor", "teacher", "student")
+ROLE_NAME_VALUES = {value for value, _ in ROLE_NAME_CHOICES}
+
 
 def make_code(length=6):
     alphabet = string.ascii_uppercase + string.digits
@@ -561,13 +578,6 @@ class AcademicSubject(models.Model):
     semester = models.CharField(max_length=20, blank=True, default="")
     subject_code = models.CharField(max_length=30)
     subject_title = models.CharField(max_length=200)
-    subject_description = models.TextField(blank=True, default="")
-    hours_lecture = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
-    hours_laboratory = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
-    units_lecture = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
-    units_laboratory = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
-    units_total = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))
-    prerequisites = models.CharField(max_length=255, blank=True, default="NONE")
 
     class Meta:
         ordering = (
@@ -592,18 +602,8 @@ class AcademicSubject(models.Model):
         self.year_level = (self.year_level or "").strip()
         self.semester = (self.semester or "").strip()
         self.subject_title = (self.subject_title or "").strip()
-        self.subject_description = (self.subject_description or "").strip()
-        self.prerequisites = (self.prerequisites or "").strip() or "NONE"
         update_fields = kwargs.get("update_fields")
         update_fields_set = set(update_fields) if update_fields is not None else None
-
-        calculated_units_total = (self.units_lecture or Decimal("0.0")) + (
-            self.units_laboratory or Decimal("0.0")
-        )
-        if self.units_total != calculated_units_total:
-            self.units_total = calculated_units_total
-            if update_fields_set is not None:
-                update_fields_set.add("units_total")
 
         if self.curriculum_id and self.curriculum:
             if self.course_id != self.curriculum.course_id:
@@ -623,21 +623,56 @@ class AcademicSubject(models.Model):
         return base_label
 
 
+class Role(models.Model):
+    role_id = models.AutoField(primary_key=True)
+    role_name = models.CharField(max_length=30, choices=ROLE_NAME_CHOICES, unique=True)
+
+    class Meta:
+        ordering = ("role_name",)
+
+    def __str__(self):
+        return self.get_role_name_display()
+
+
+class UserRole(models.Model):
+    user_role_id = models.AutoField(primary_key=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="role_assignments",
+    )
+    role = models.ForeignKey(
+        "Role",
+        on_delete=models.PROTECT,
+        related_name="user_assignments",
+    )
+    supervisor_type = models.CharField(
+        max_length=20,
+        choices=SUPERVISOR_TYPE_CHOICES_VALUES,
+        blank=True,
+        default="",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "role"),
+                name="unique_user_role_assignment",
+            )
+        ]
+        ordering = ("user_id", "role__role_name")
+
+    def __str__(self):
+        role_name = getattr(self.role, "role_name", "")
+        if role_name == "supervisor" and self.supervisor_type:
+            return f"{self.user.username} - {self.role.get_role_name_display()} ({self.get_supervisor_type_display()})"
+        return f"{self.user.username} - {self.role.get_role_name_display()}"
+
+
 
 class UserProfile(models.Model):
-    ROLE_CHOICES = (
-        ("student", "Student"),
-        ("teacher", "Teacher"),
-        ("supervisor", "Supervisor"),
-        ("admin", "Admin"),
-        ("superadmin", "Superadmin"),
-    )
-    SUPERVISOR_TYPE_CHOICES = (
-        ("chairperson", "Chairperson"),
-        ("dean", "Dean"),
-    )
+    SUPERVISOR_TYPE_CHOICES = SUPERVISOR_TYPE_CHOICES_VALUES
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="student")
     supervisor_type = models.CharField(
         max_length=20,
         choices=SUPERVISOR_TYPE_CHOICES,
@@ -667,8 +702,104 @@ class UserProfile(models.Model):
     )
 
     def __str__(self):
-        return f"{self.user.username} - {self.role}"
-    
+        return self.user.username
+
+    @property
+    def has_supervisor_role(self):
+        return self.user.role_assignments.filter(role__role_name="supervisor").exists()
+
+
+def normalize_role_name(role_name):
+    return (role_name or "").strip().lower()
+
+
+def get_or_create_role(role_name):
+    normalized = normalize_role_name(role_name)
+    if normalized not in ROLE_NAME_VALUES:
+        raise ValueError(f"Unsupported role: {role_name}")
+    role, _ = Role.objects.get_or_create(role_name=normalized)
+    return role
+
+
+def assign_user_role(user, role_name, supervisor_type=""):
+    normalized = normalize_role_name(role_name)
+    role = get_or_create_role(normalized)
+    is_supervisor = normalized == "supervisor"
+    desired_supervisor_type = (supervisor_type or "").strip().lower() if is_supervisor else ""
+    if is_supervisor and desired_supervisor_type not in {"chairperson", "dean"}:
+        desired_supervisor_type = "chairperson"
+
+    assignment, _ = UserRole.objects.get_or_create(
+        user=user,
+        role=role,
+        defaults={"supervisor_type": desired_supervisor_type},
+    )
+    if assignment.supervisor_type != desired_supervisor_type:
+        assignment.supervisor_type = desired_supervisor_type
+        assignment.save(update_fields=["supervisor_type"])
+    return assignment
+
+
+def set_user_roles(user, role_names, supervisor_type=""):
+    normalized_roles = []
+    seen = set()
+    for role_name in role_names:
+        normalized = normalize_role_name(role_name)
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        normalized_roles.append(normalized)
+
+    if "supervisor" in normalized_roles and "teacher" not in normalized_roles:
+        normalized_roles.append("teacher")
+
+    existing_assignments = list(UserRole.objects.filter(user=user).select_related("role"))
+    keep_names = set(normalized_roles)
+
+    for role_name in keep_names:
+        assign_user_role(user, role_name, supervisor_type=supervisor_type if role_name == "supervisor" else "")
+
+    removable_ids = [
+        assignment.user_role_id
+        for assignment in existing_assignments
+        if assignment.role.role_name not in keep_names
+    ]
+    if removable_ids:
+        UserRole.objects.filter(user_role_id__in=removable_ids).delete()
+
+
+def role_names_for_user(user):
+    if not getattr(user, "pk", None):
+        return set()
+    return set(
+        UserRole.objects.filter(user=user).values_list("role__role_name", flat=True)
+    )
+
+
+def primary_role_for_user(user):
+    roles = role_names_for_user(user)
+    if not roles:
+        if getattr(user, "is_superuser", False):
+            return "superadmin"
+        if getattr(user, "is_staff", False):
+            return "admin"
+        return "student"
+    for role_name in ROLE_PRIORITY:
+        if role_name in roles:
+            return role_name
+    return "student"
+
+
+def user_has_role(user, role_name):
+    normalized = normalize_role_name(role_name)
+    return normalized in role_names_for_user(user)
+
+
+def role_label(role_name):
+    normalized = normalize_role_name(role_name)
+    labels = dict(ROLE_NAME_CHOICES)
+    return labels.get(normalized, normalized.title())
+
 
 class AllowedEmail(models.Model):
     ROLE_CHOICES = (

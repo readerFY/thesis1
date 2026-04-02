@@ -180,30 +180,6 @@
     color: var(--muted);
     font-size: 12px;
   }
-  .preview-meta-cards {
-    margin-top: 12px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .preview-meta-card {
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px;
-    background: #fff;
-  }
-  .preview-meta-card-title {
-    font-size: 13px;
-    color: var(--muted);
-    font-weight: 800;
-  }
-  .preview-list {
-    margin: 8px 0 0;
-    padding-left: 18px;
-  }
-  .preview-list li {
-    margin-bottom: 6px;
-  }
   .preview-comments-list {
     margin: 10px 0 0;
     padding-left: 20px;
@@ -215,8 +191,7 @@
     display: none !important;
   }
   @media (max-width: 860px) {
-    .preview-kpi-grid,
-    .preview-meta-cards {
+    .preview-kpi-grid {
       grid-template-columns: 1fr;
     }
   }
@@ -519,33 +494,24 @@
       </div>
 
       <div class="preview-report-section">
-        <h4 class="preview-section-title">D. Keyword/Aspect Summary</h4>
-        <div id="preview-aspect-summary-hint" class="preview-hint"></div>
+        <h4 class="preview-section-title">D. Sentiment Summary</h4>
+        <div class="preview-hint">ML-based classification of feedback comments by sentiment.</div>
         <div class="preview-table-wrap">
           <table class="preview-table">
             <thead>
               <tr>
-                <th>Aspect</th>
+                <th>Source</th>
+                <th>Total</th>
                 <th>Positive</th>
                 <th>Negative</th>
-                <th>Total Mentions</th>
+                <th>Other</th>
+                <th>Positivity Rate</th>
               </tr>
             </thead>
-            <tbody id="preview-aspect-table-body"></tbody>
+            <tbody id="preview-sentiment-table-body"></tbody>
           </table>
         </div>
-        <div class="preview-meta-cards">
-          <div class="preview-meta-card">
-            <div class="preview-meta-card-title">Top Strengths</div>
-            <ul id="preview-top-strengths-list" class="preview-list is-hidden"></ul>
-            <div id="preview-top-strengths-empty" class="preview-hint">No strengths identified yet.</div>
-          </div>
-          <div class="preview-meta-card">
-            <div class="preview-meta-card-title">Top Concerns</div>
-            <ul id="preview-top-concerns-list" class="preview-list is-hidden"></ul>
-            <div id="preview-top-concerns-empty" class="preview-hint">No concerns identified yet.</div>
-          </div>
-        </div>
+        <div id="preview-sentiment-confidence" class="preview-hint"></div>
       </div>
 
       <div class="preview-report-section">
@@ -581,12 +547,8 @@
     const overallSetNode = document.getElementById("preview-overall-set");
     const sefRatingNode = document.getElementById("preview-sef-rating");
     const classTableBody = document.getElementById("preview-class-table-body");
-    const aspectHintNode = document.getElementById("preview-aspect-summary-hint");
-    const aspectTableBody = document.getElementById("preview-aspect-table-body");
-    const topStrengthsList = document.getElementById("preview-top-strengths-list");
-    const topStrengthsEmpty = document.getElementById("preview-top-strengths-empty");
-    const topConcernsList = document.getElementById("preview-top-concerns-list");
-    const topConcernsEmpty = document.getElementById("preview-top-concerns-empty");
+    const sentimentTableBody = document.getElementById("preview-sentiment-table-body");
+    const sentimentConfidenceNode = document.getElementById("preview-sentiment-confidence");
     const commentsList = document.getElementById("preview-comments-list");
     const commentsEmpty = document.getElementById("preview-comments-empty");
     const previewApproveForm = document.getElementById("preview-approve-form");
@@ -701,60 +663,33 @@
         </tr>
       `;
 
-      const aspectSummary = payload.aspect_summary || {};
-      const totalComments = Number(aspectSummary.total_comments || 0);
-      const categorizedComments = Number(aspectSummary.categorized_comments || 0);
-      const uncategorizedComments = Number(aspectSummary.uncategorized_comments || 0);
-      aspectHintNode.textContent =
-        `Comments analyzed: ${totalComments} | Aspect-tagged: ${categorizedComments} | No aspect match: ${uncategorizedComments}`;
-
-      const aspectRows = Array.isArray(aspectSummary.rows) ? aspectSummary.rows : [];
-      if (!aspectRows.length) {
-        aspectTableBody.innerHTML = '<tr><td colspan="4" class="muted">No keyword/aspect matches yet.</td></tr>';
-      } else {
-        aspectTableBody.innerHTML = aspectRows
-          .map(function (row) {
-            return `
-              <tr>
-                <td>${escapeHtml(row.aspect)}</td>
-                <td>${escapeHtml(row.positive)}</td>
-                <td>${escapeHtml(row.negative)}</td>
-                <td>${escapeHtml(row.total)}</td>
-              </tr>
-            `;
-          })
-          .join("");
-      }
-
-      const topStrengths = Array.isArray(aspectSummary.top_strengths) ? aspectSummary.top_strengths : [];
-      if (topStrengths.length) {
-        topStrengthsList.innerHTML = topStrengths
-          .map(function (row) {
-            return `<li>${escapeHtml(row.aspect)} (${escapeHtml(row.positive)} positive)</li>`;
-          })
-          .join("");
-        topStrengthsList.classList.remove("is-hidden");
-        topStrengthsEmpty.classList.add("is-hidden");
-      } else {
-        topStrengthsList.innerHTML = "";
-        topStrengthsList.classList.add("is-hidden");
-        topStrengthsEmpty.classList.remove("is-hidden");
-      }
-
-      const topConcerns = Array.isArray(aspectSummary.top_concerns) ? aspectSummary.top_concerns : [];
-      if (topConcerns.length) {
-        topConcernsList.innerHTML = topConcerns
-          .map(function (row) {
-            return `<li>${escapeHtml(row.aspect)} (${escapeHtml(row.negative)} negative)</li>`;
-          })
-          .join("");
-        topConcernsList.classList.remove("is-hidden");
-        topConcernsEmpty.classList.add("is-hidden");
-      } else {
-        topConcernsList.innerHTML = "";
-        topConcernsList.classList.add("is-hidden");
-        topConcernsEmpty.classList.remove("is-hidden");
-      }
+      const sentimentSummary = payload.sentiment_summary || {};
+      const studentSentiment = sentimentSummary.student || {};
+      const supervisorSentiment = sentimentSummary.supervisor || {};
+      const overallSentiment = sentimentSummary.overall || {};
+      const sentimentRows = [
+        ["Student (SET)", studentSentiment],
+        ["Supervisor (SEF)", supervisorSentiment],
+        ["Overall", overallSentiment],
+      ];
+      sentimentTableBody.innerHTML = sentimentRows
+        .map(function (entry) {
+          const label = entry[0];
+          const row = entry[1] || {};
+          return `
+            <tr>
+              <td>${escapeHtml(label)}</td>
+              <td>${escapeHtml(Number(row.total || 0))}</td>
+              <td>${escapeHtml(Number(row.positive || 0))}</td>
+              <td>${escapeHtml(Number(row.negative || 0))}</td>
+              <td>${escapeHtml(Number(row.other || 0))}</td>
+              <td>${escapeHtml(Number(row.positive_rate || 0).toFixed(2))}%</td>
+            </tr>
+          `;
+        })
+        .join("");
+      sentimentConfidenceNode.textContent =
+        `Average sentiment confidence: ${Number(overallSentiment.avg_confidence || 0).toFixed(2)}`;
 
       const comments = Array.isArray(payload.anonymous_comments) ? payload.anonymous_comments : [];
       if (!comments.length) {

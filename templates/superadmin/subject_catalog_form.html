@@ -30,23 +30,4 @@
     </div>
   </form>
 </div>
-<script>
-  (function () {
-    const unitsLec = document.querySelector('input[name="units_lecture"]');
-    const unitsLab = document.querySelector('input[name="units_laboratory"]');
-    const unitsTotal = document.querySelector('input[name="units_total"]');
-    if (!unitsLec || !unitsLab || !unitsTotal) return;
-
-    const syncUnitsTotal = () => {
-      const lec = parseFloat(unitsLec.value || "0");
-      const lab = parseFloat(unitsLab.value || "0");
-      const total = (Number.isFinite(lec) ? lec : 0) + (Number.isFinite(lab) ? lab : 0);
-      unitsTotal.value = total.toFixed(1);
-    };
-
-    unitsLec.addEventListener("input", syncUnitsTotal);
-    unitsLab.addEventListener("input", syncUnitsTotal);
-    syncUnitsTotal();
-  })();
-</script>
 {% endblock %}
