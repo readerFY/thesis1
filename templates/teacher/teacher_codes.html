@@ -174,9 +174,7 @@
   <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap">
     <div>
       <h2 class="section-title">My Subjects</h2>
-      {% if period %}
-      <div class="muted section-subtitle">Selected Period: <b>{{ period.display_label }}</b></div>
-      {% else %}
+      {% if not period %}
       <div class="muted section-subtitle"><b>No evaluation period is available.</b> Wait for the secretary to set one up.</div>
       {% endif %}
     </div>

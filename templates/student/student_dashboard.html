@@ -2,190 +2,497 @@
 {% block title %}Student Dashboard | BISU TES{% endblock %}
 {% block content %}
 <style>
+  .student-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .student-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+
+  .student-hero::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -80px;
+    bottom: -95px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(129, 0, 123, 0.17) 0%, rgba(129, 0, 123, 0) 72%);
+  }
+
+  .student-hero-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .student-hero-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(22px, 3.2vw, 28px);
+    line-height: 1.14;
+    letter-spacing: 0.01em;
+  }
+
+  .student-hero-subtitle {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 14px;
+    max-width: 700px;
+  }
+
+  .period-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.24);
+    background: rgba(255, 255, 255, 0.75);
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  .kpi-card {
+    border-radius: 15px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    padding: 14px 15px;
+    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.07);
+  }
+
+  .kpi-card.pending {
+    background: linear-gradient(135deg, #fff4fc 0%, #f9edff 100%);
+  }
+
+  .kpi-card.submitted {
+    background: linear-gradient(135deg, #ecf8ff 0%, #e9f2ff 100%);
+  }
+
+  .kpi-label {
+    color: #5d6b7d;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 900;
+  }
+
+  .kpi-value {
+    margin-top: 4px;
+    font-size: clamp(30px, 4.3vw, 38px);
+    line-height: 1;
+    font-weight: 900;
+    color: #111827;
+  }
+
+  .kpi-note {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 13px;
+  }
+
+  .student-section {
+    border-radius: 16px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 21px;
+    line-height: 1.16;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.24);
+    background: rgba(129, 0, 123, 0.08);
+    color: #650060;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 900;
+  }
+
+  .subject-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .subject-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 14px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: #fff;
+    padding: 14px;
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.05);
+  }
+
+  .subject-head {
+    display: block;
+  }
+
+  .subject-code {
+    margin: 0;
+    color: #0f172a;
+    font-size: 20px;
+    line-height: 1.1;
+  }
+
+  .subject-name {
+    margin: 0;
+    color: #334155;
+    font-size: 14px;
+    line-height: 1.38;
+    min-height: 38px;
+  }
+
+  .subject-meta {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    color: #475569;
+  }
+
+  .subject-meta b {
+    color: #0f172a;
+  }
+
+  .subject-card .btn {
+    width: 100%;
+    text-align: center;
+    padding: 10px 12px;
+  }
+
+  .empty-state {
+    border-radius: 14px;
+    border: 1px dashed rgba(129, 0, 123, 0.28);
+    background: linear-gradient(180deg, #ffffff 0%, #fff9ff 100%);
+    padding: 14px;
+    color: #475569;
+    line-height: 1.45;
+  }
+
+  .history-table-wrap {
+    margin-top: 6px;
+    overflow-x: auto;
+  }
+
+  .history-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 720px;
+    font-size: 13px;
+  }
+
+  .history-table th,
+  .history-table td {
+    padding: 11px 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    text-align: left;
+  }
+
+  .history-table th {
+    position: sticky;
+    top: 0;
+    background: #f8f7ff;
+    color: #5b6475;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 900;
+  }
+
+  .history-table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .history-subject {
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .history-muted {
+    color: #64748b;
+  }
+
+  .history-rating {
+    display: inline-flex;
+    min-width: 56px;
+    justify-content: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(59, 130, 246, 0.24);
+    background: rgba(59, 130, 246, 0.1);
+    color: #1d4ed8;
+    font-weight: 800;
+    font-size: 12px;
+  }
+
+  .history-rating.empty {
+    border-color: rgba(148, 163, 184, 0.24);
+    background: rgba(241, 245, 249, 0.86);
+    color: #64748b;
+  }
+
   .enroll-modal {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 80;
+    z-index: 90;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 14px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(2px);
   }
+
   .enroll-modal[hidden] {
     display: none;
   }
+
   .enroll-modal-card {
-    width: 100%;
-    max-width: 520px;
+    width: min(520px, 100%);
+    border-radius: 18px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 140px at 100% 0%, rgba(246, 195, 67, 0.15), transparent 74%),
+      linear-gradient(180deg, #ffffff 0%, #fbf8ff 100%);
+    box-shadow: 0 22px 40px rgba(15, 23, 42, 0.22);
   }
-  .subject-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 12px;
+
+  .enroll-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 22px;
+  }
+
+  .enroll-form {
     margin-top: 12px;
+    display: grid;
+    gap: 10px;
   }
-  .period-mini {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(129, 0, 123, 0.22);
-    background: rgba(129, 0, 123, 0.07);
-    color: #5a0056;
-    font-size: 12px;
-    font-weight: 800;
-    white-space: nowrap;
+
+  .enroll-label {
+    color: #5d6b7d;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 900;
   }
-  .dashboard-kpi-row {
-    margin-top: 14px;
+
+  .enroll-form input {
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 700;
   }
-  .dashboard-kpi-card {
+
+  .enroll-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .enroll-actions .btn {
     flex: 1;
-    min-width: 220px;
-    border: 1px solid rgba(129, 0, 123, 0.14);
-    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.08);
+    min-width: 140px;
+    text-align: center;
   }
-  .dashboard-kpi-row .dashboard-kpi-card:nth-child(1) {
-    background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
+
+  .page-enter {
+    animation: studentPageIn 0.35s ease;
   }
-  .dashboard-kpi-row .dashboard-kpi-card:nth-child(2) {
-    background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
+
+  @keyframes studentPageIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .kpi-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .subject-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 
-<div{% if request.GET.view != 'history' %} class="card"{% endif %}>
-  {% if request.GET.view != 'history' %}
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
-    <div>
-      <h2 style="margin: 0; color: var(--p); font-size: 24px">Welcome, {{ request.user.username }}!</h2>
-      <div class="muted">
-        Submit and manage your evaluations here.
+{% if request.GET.view != 'history' %}
+<div class="student-shell page-enter">
+  <section class="student-hero">
+    <div class="student-hero-head">
+      <div>
+        <h2 class="student-hero-title">Welcome, {{ request.user.username }}!</h2>
       </div>
-    </div>
-    <div>
-      <div class="period-mini">
+      <span class="period-chip">
         {% if period %}
-        A.Y. {{ period.academic_year|default:"N/A" }} | {{ period.get_semester_display }}
+        AY {{ period.academic_year|default:"N/A" }} | {{ period.get_semester_display }}
         {% else %}
         No Open Period
         {% endif %}
-      </div>
+      </span>
     </div>
-  </div>
+  </section>
 
-  <div class="row dashboard-kpi-row">
-    <div class="card dashboard-kpi-card">
-      <div class="muted">Evaluation Subjects</div>
-      <div style="font-size: 28px; font-weight: 900">{{ pending_count }}</div>
-      <div class="muted">Subjects ready for evaluation.</div>
-    </div>
+  <section class="kpi-grid">
+    <article class="kpi-card pending">
+      <div class="kpi-label">Pending Subjects</div>
+      <div class="kpi-value">{{ pending_count }}</div>
+    </article>
 
-    <div class="card dashboard-kpi-card">
-      <div class="muted">Evaluation Status</div>
-      <div style="font-size: 28px; font-weight: 900">{{ submission_count }}</div>
-      <div class="muted">Total submitted evaluations.</div>
+    <article class="kpi-card submitted">
+      <div class="kpi-label">Submitted Evaluations</div>
+      <div class="kpi-value">{{ submission_count }}</div>
       {% if latest_submission %}
-      <div class="muted" style="margin-top: 6px">
-        Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}
-      </div>
+      <div class="kpi-note">Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}</div>
       {% endif %}
+    </article>
+  </section>
+
+  <section class="card student-section">
+    <div class="section-head">
+      <h3 class="section-title">My Evaluation Subjects</h3>
+      <span class="status-pill">{{ pending_count }} Pending</span>
     </div>
 
-  </div>
-
-  <div class="card" style="margin-top: 16px">
-    <div class="row" style="justify-content: space-between; align-items: center">
-      <h3 style="margin: 0; color: var(--p)">My Evaluation Subjects</h3>
-      <span class="pill">{{ pending_count }} pending</span>
-    </div>
     {% if enrollments %}
     <div class="subject-grid">
       {% for e in enrollments %}
-      <div class="card">
-        <h4 style="margin: 0">{{ e.offering.course_code }}</h4>
-        <div class="muted">{{ e.offering.course_name }}</div>
-        <div class="muted" style="margin-top: 6px">
-          Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b>
+      <article class="subject-card">
+        <div class="subject-head">
+          <h4 class="subject-code">{{ e.offering.course_code }}</h4>
         </div>
-        <div class="muted">Period: <b>{{ e.period.display_label }}</b></div>
-        <div style="margin-top: 12px">
-          <a class="btn" href="{% url 'student_evaluate_offering' e.offering.id %}">Evaluate</a>
+        <p class="subject-name">{{ e.offering.course_name }}</p>
+        <div class="subject-meta">
+          <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
+          <div>Period: <b>{{ e.period.display_label }}</b></div>
         </div>
-      </div>
+        <a class="btn" href="{% url 'student_evaluate_offering' e.offering.id %}">Start Evaluation</a>
+      </article>
       {% endfor %}
     </div>
     {% else %}
-    <div class="muted" style="margin-top: 12px">
-      No pending subjects. Click <b>Add Subject</b> in the top bar to enroll using an evaluation code.
+    <div class="empty-state">
+      No pending subjects right now. Click <b>Add Subject</b> in the top bar and enter a valid class code from your instructor.
     </div>
     {% endif %}
-  </div>
-  {% endif %}
+  </section>
+</div>
+{% endif %}
 
-  {% if request.GET.view == 'history' %}
-  <div class="card" id="submission-history" style="margin-top: 0">
-    <div class="row" style="justify-content: space-between; align-items: center">
-      <h3 style="margin: 0; color: var(--p)">My Previous Submissions</h3>
-      <span class="pill">{{ submission_count }} total</span>
+{% if request.GET.view == 'history' %}
+<div class="page-enter">
+  <section class="card student-section">
+    <div class="section-head">
+      <h3 class="section-title">My Previous Submissions</h3>
+      <span class="status-pill">{{ submission_count }} Total</span>
     </div>
 
     {% if submission_history %}
-    <div style="overflow-x: auto; margin-top: 12px">
-      <table style="width: 100%; border-collapse: collapse; font-size: 13px">
+    <div class="history-table-wrap">
+      <table class="history-table">
         <thead>
-          <tr style="text-align: left; border-bottom: 1px solid var(--border)">
-            <th style="padding: 8px">Subject</th>
-            <th style="padding: 8px">Teacher</th>
-            <th style="padding: 8px">Period</th>
-            <th style="padding: 8px">Rating</th>
-            <th style="padding: 8px">Submitted At</th>
+          <tr>
+            <th>Subject</th>
+            <th>Teacher</th>
+            <th>Period</th>
+            <th>Rating</th>
+            <th>Submitted At</th>
           </tr>
         </thead>
         <tbody>
           {% for item in submission_history %}
-          <tr style="border-bottom: 1px solid var(--border)">
-            <td style="padding: 8px">
+          <tr>
+            <td class="history-subject">
               {% if item.offering %}
               {{ item.offering.course_code }} - {{ item.offering.course_name }}
               {% else %}
               General Feedback
               {% endif %}
             </td>
-            <td style="padding: 8px">{{ item.teacher.username }}</td>
-            <td style="padding: 8px">{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
-            <td style="padding: 8px">
-              {% if item.computed_rating %}{{ item.computed_rating|floatformat:2 }}{% else %}-{% endif %}
+            <td>{{ item.teacher.get_full_name|default:item.teacher.username }}</td>
+            <td class="history-muted">{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
+            <td>
+              {% if item.computed_rating %}
+              <span class="history-rating">{{ item.computed_rating|floatformat:2 }}</span>
+              {% else %}
+              <span class="history-rating empty">-</span>
+              {% endif %}
             </td>
-            <td style="padding: 8px">{{ item.created_at|date:"M d, Y h:i A" }}</td>
+            <td class="history-muted">{{ item.created_at|date:"M d, Y h:i A" }}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     {% else %}
-    <div class="muted" style="margin-top: 12px">
-      No submissions yet. Start by adding a subject with an evaluation code.
-    </div>
+    <div class="empty-state">No submissions yet. Start by adding a subject with an evaluation code.</div>
     {% endif %}
-  </div>
-  {% endif %}
+  </section>
 </div>
+{% endif %}
 
 <div class="enroll-modal" id="enrollModal" hidden>
   <div class="card enroll-modal-card">
-    <div class="row" style="align-items: center">
-      <h3 style="margin: 0; color: var(--p)">Enroll Subject</h3>
-    </div>
-    <div class="muted" style="margin-top: 6px">
-      Enter the evaluation code provided by your instructor.
-    </div>
+    <h3 class="enroll-title">Add Subject</h3>
+    <div class="muted">Enter the evaluation code provided by your instructor.</div>
 
-    <form method="post" style="margin-top: 12px">
+    <form method="post" class="enroll-form">
       {% csrf_token %}
       <input type="hidden" name="action" value="enroll_code" />
-      <input name="code" placeholder="BISU-XXXXXX" required />
-      <div class="row" style="margin-top: 12px">
+      <label class="enroll-label" for="enrollCodeInput">Evaluation Code</label>
+      <input id="enrollCodeInput" name="code" placeholder="BISU-XXXXXX" required />
+      <div class="enroll-actions">
         <button class="btn" type="submit">Add Subject</button>
         <button class="btn secondary" type="button" data-close-enroll>Cancel</button>
       </div>
@@ -197,11 +504,15 @@
   (function () {
     const modal = document.getElementById("enrollModal");
     const topbarOpenBtn = document.getElementById("openEnrollTopbarBtn");
+    const codeInput = document.getElementById("enrollCodeInput");
     if (!modal) return;
 
     const openModal = () => {
       modal.hidden = false;
       document.body.style.overflow = "hidden";
+      if (codeInput) {
+        window.setTimeout(() => codeInput.focus(), 40);
+      }
     };
     const closeModal = () => {
       modal.hidden = true;
@@ -240,4 +551,3 @@
   })();
 </script>
 {% endblock %}
-

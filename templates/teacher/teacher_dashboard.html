@@ -95,7 +95,7 @@ BISU TES{% endblock %} {% block content %}
   .charts-grid {
     margin-top: 14px;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
     gap: 14px;
     align-items: start;
   }
@@ -104,19 +104,10 @@ BISU TES{% endblock %} {% block content %}
   }
   .section-chart-wrap {
     margin-top: 12px;
-    height: 260px;
-  }
-  .ranking-chart-wrap {
-    height: 300px;
-  }
-  .section-chart-wrap.tall {
-    height: 340px;
+    height: 280px;
   }
   .section-chart-wrap.compact {
-    height: 190px;
-    max-width: 520px;
-    margin-left: auto;
-    margin-right: auto;
+    height: 220px;
   }
   .section-chart-meta {
     margin-top: 10px;
@@ -128,6 +119,91 @@ BISU TES{% endblock %} {% block content %}
     border-color: var(--border);
     background: #fff;
     color: #1f2937;
+  }
+  .comment-scroll-shell {
+    margin-top: 12px;
+    height: 280px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  }
+  .comment-scroll-shell::before,
+  .comment-scroll-shell::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 18px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .comment-scroll-shell::before {
+    top: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0));
+  }
+  .comment-scroll-shell::after {
+    bottom: 0;
+    background: linear-gradient(0deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0));
+  }
+  .comment-scroll-track {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: commentFeedScroll 22s linear infinite;
+    will-change: transform;
+  }
+  .comment-scroll-shell:hover .comment-scroll-track {
+    animation-play-state: paused;
+  }
+  .comment-scroll-shell.is-single .comment-scroll-track {
+    animation: none;
+  }
+  .comment-scroll-shell.is-single::before,
+  .comment-scroll-shell.is-single::after {
+    display: none;
+  }
+  .comment-list {
+    list-style: none;
+    margin: 0;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .comment-item {
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 12px;
+    background: #fff;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 10px 12px 10px 14px;
+    position: relative;
+  }
+  .comment-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #81007b 0%, #2563eb 100%);
+  }
+  @keyframes commentFeedScroll {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .comment-scroll-track {
+      animation: none;
+    }
   }
   .period-mini {
     display: inline-flex;
@@ -239,29 +315,6 @@ BISU TES{% endblock %} {% block content %}
 <div class="charts-grid">
   <div class="card section-chart-card">
     <h3 class="section-title" style="font-size: 18px; margin: 0">
-      Faculty Ranking by SET
-    </h3>
-    <div class="muted section-subtitle">
-      Ranking is based on average SET rating for the selected period.
-    </div>
-
-    {% if can_view_ratings and faculty_rank_chart_labels %}
-    <div class="section-chart-wrap ranking-chart-wrap {% if faculty_rank_chart_labels|length > 4 %}tall{% endif %}">
-      <canvas id="teacherFacultyRankingChart"></canvas>
-    </div>
-    {% elif can_view_ratings %}
-    <div class="muted" style="margin-top: 10px">
-      No faculty ranking data available yet for the current period.
-    </div>
-    {% else %}
-    <div class="muted" style="margin-top: 10px">
-      {{ rating_status_message|default:"Ranking is not available yet for the current period." }}
-    </div>
-    {% endif %}
-  </div>
-
-  <div class="card section-chart-card">
-    <h3 class="section-title" style="font-size: 18px; margin: 0">
       Average SET Rating by Class
     </h3>
     <div class="muted section-subtitle">
@@ -269,10 +322,7 @@ BISU TES{% endblock %} {% block content %}
     </div>
 
     {% if can_view_ratings and class_rating_chart_labels %}
-    <div class="section-chart-meta">
-      <span class="code-chip">Overall SET Rating: {{ overall_set_rating|floatformat:2 }}%</span>
-    </div>
-    <div class="section-chart-wrap {% if class_rating_chart_labels|length <= 1 %}compact{% endif %}">
+    <div class="section-chart-wrap {% if class_rating_chart_labels|length <= 2 %}compact{% endif %}">
       <canvas id="teacherClassRatingChart"></canvas>
     </div>
     {% else %}
@@ -281,12 +331,44 @@ BISU TES{% endblock %} {% block content %}
     </div>
     {% endif %}
   </div>
+
+  <div class="card section-chart-card">
+    <h3 class="section-title" style="font-size: 18px; margin: 0">
+      Anonymous Comments
+    </h3>
+    <div class="muted section-subtitle">
+      Recent anonymized student comments for the selected period.
+    </div>
+
+    {% if can_view_ratings and dashboard_comments %}
+    <div class="comment-scroll-shell {% if dashboard_comments|length == 1 %}is-single{% endif %}">
+      <div class="comment-scroll-track">
+        <ul class="comment-list">
+          {% for comment in dashboard_comments %}
+          <li class="comment-item">{{ comment }}</li>
+          {% endfor %}
+        </ul>
+        {% if dashboard_comments|length > 1 %}
+        <ul class="comment-list" aria-hidden="true">
+          {% for comment in dashboard_comments %}
+          <li class="comment-item">{{ comment }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+    {% elif can_view_ratings %}
+    <div class="muted" style="margin-top: 10px">
+      No comments available yet for the selected period.
+    </div>
+    {% else %}
+    <div class="muted" style="margin-top: 10px">
+      {{ rating_status_message|default:"Comments are not available yet for the current period." }}
+    </div>
+    {% endif %}
+  </div>
 </div>
 
-{{ faculty_rank_chart_labels|json_script:"teacher-faculty-rank-labels" }}
-{{ faculty_rank_chart_values|json_script:"teacher-faculty-rank-values" }}
-{{ faculty_rank_chart_ranks|json_script:"teacher-faculty-rank-ranks" }}
-{{ faculty_rank_chart_highlights|json_script:"teacher-faculty-rank-highlights" }}
 {{ class_rating_chart_labels|json_script:"teacher-class-rating-labels" }}
 {{ class_rating_chart_values|json_script:"teacher-class-rating-values" }}
 {{ class_rating_chart_responses|json_script:"teacher-class-rating-responses" }}
@@ -294,125 +376,6 @@ BISU TES{% endblock %} {% block content %}
 <script>
   (function () {
     if (typeof Chart === "undefined") return;
-
-    const readJsonArray = function (elementId) {
-      const node = document.getElementById(elementId);
-      if (!node) return [];
-      try {
-        return JSON.parse(node.textContent || "[]");
-      } catch (error) {
-        return [];
-      }
-    };
-
-    const rankingCanvas = document.getElementById("teacherFacultyRankingChart");
-    const rankLabels = readJsonArray("teacher-faculty-rank-labels");
-    const rankValues = readJsonArray("teacher-faculty-rank-values");
-    const rankNumbers = readJsonArray("teacher-faculty-rank-ranks");
-    const rankHighlights = readJsonArray("teacher-faculty-rank-highlights");
-
-    if (rankingCanvas && rankLabels.length) {
-      const buildRankingChart = function () {
-        const zeroValues = rankValues.map(function () {
-          return 0;
-        });
-        const chart = new Chart(rankingCanvas.getContext("2d"), {
-          type: "bar",
-          data: {
-            labels: rankLabels,
-            datasets: [
-              {
-                label: "Average SET Rating (%)",
-                data: zeroValues,
-                backgroundColor: rankHighlights.map(function (isCurrentTeacher) {
-                  return isCurrentTeacher ? "rgba(22, 163, 74, 0.82)" : "rgba(59, 130, 246, 0.78)";
-                }),
-                borderColor: rankHighlights.map(function (isCurrentTeacher) {
-                  return isCurrentTeacher ? "#15803d" : "#2563eb";
-                }),
-                borderWidth: 1,
-                borderRadius: 8,
-                maxBarThickness: 68,
-                barPercentage: 0.72,
-                categoryPercentage: 0.8,
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: {
-              duration: 1300,
-              easing: "easeOutQuart",
-              delay: function (context) {
-                if (context.type === "data" && context.mode === "default") {
-                  return context.dataIndex * 120;
-                }
-                return 0;
-              },
-            },
-            scales: {
-              x: {
-                ticks: {
-                  maxRotation: 32,
-                  minRotation: 32,
-                },
-              },
-              y: {
-                beginAtZero: true,
-                min: 0,
-                max: 100,
-                ticks: {
-                  callback: function (value) {
-                    return value + "%";
-                  },
-                },
-              },
-            },
-            plugins: {
-              legend: {
-                display: false,
-              },
-              tooltip: {
-                callbacks: {
-                  title: function (tooltipItems) {
-                    const idx = tooltipItems[0] ? tooltipItems[0].dataIndex : 0;
-                    return rankLabels[idx] || "";
-                  },
-                  label: function (context) {
-                    const idx = context.dataIndex;
-                    const rank = rankNumbers[idx] || idx + 1;
-                    const isCurrentTeacher = !!rankHighlights[idx];
-                    const value = Number(context.parsed.y || 0).toFixed(2);
-                    return "Rank #" + rank + (isCurrentTeacher ? " (You)" : "") + ": " + value + "%";
-                  },
-                },
-              },
-            },
-          },
-        });
-
-        requestAnimationFrame(function () {
-          chart.data.datasets[0].data = rankValues.slice();
-          chart.update();
-        });
-        return chart;
-      };
-
-      let rankingChartInstance = buildRankingChart();
-      const replayRankingAnimation = function () {
-        if (rankingChartInstance) {
-          rankingChartInstance.destroy();
-        }
-        rankingChartInstance = buildRankingChart();
-      };
-
-      window.addEventListener("pageshow", function (event) {
-        if (event.persisted) {
-          replayRankingAnimation();
-        }
-      });
-    }
 
     const ratingCanvas = document.getElementById("teacherClassRatingChart");
     const ratingLabelsNode = document.getElementById("teacher-class-rating-labels");
@@ -442,7 +405,7 @@ BISU TES{% endblock %} {% block content %}
               borderColor: "#2563eb",
               borderWidth: 1,
               borderRadius: 6,
-              maxBarThickness: 72,
+              maxBarThickness: 26,
             },
           ],
         },
@@ -460,9 +423,17 @@ BISU TES{% endblock %} {% block content %}
             },
           },
           scales: {
+            x: {
+              ticks: {
+                autoSkip: false,
+                maxRotation: 30,
+                minRotation: 0,
+              },
+            },
             y: {
               min: 0,
               max: 100,
+              beginAtZero: true,
               ticks: {
                 callback: function (value) {
                   return value + "%";
@@ -471,12 +442,18 @@ BISU TES{% endblock %} {% block content %}
             },
           },
           plugins: {
+            legend: {
+              position: "top",
+              align: "start",
+            },
             tooltip: {
               callbacks: {
                 label: function (context) {
                   const idx = context.dataIndex;
                   const responses = ratingResponses[idx] || 0;
-                  return context.parsed.y + "% | Responses: " + responses;
+                  const score = Number(context.parsed.y);
+                  const ratingText = Number.isFinite(score) ? score.toFixed(2) : "0.00";
+                  return ratingText + "% | Responses: " + responses;
                 },
               },
             },

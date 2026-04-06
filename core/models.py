@@ -1,4 +1,3 @@
-import uuid
 import secrets
 import string
 
@@ -464,23 +463,6 @@ class EvaluationReportApproval(models.Model):
         teacher_name = getattr(self.teacher, "username", "teacher")
         period_name = getattr(self.period, "display_label", None) or getattr(self.period, "name", "period")
         return f"{teacher_name} | {period_name} | {self.status}"
-
-
-class Invite(models.Model):
-    ROLE_CHOICES = (
-        ("teacher", "Teacher"),
-        ("admin", "Admin"),
-        ("superadmin", "Superadmin"),
-    )
-
-    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
-    email = models.EmailField(blank=True, null=True)
-    is_used = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.role} invite - {self.token}"
 
 
 class AcademicCollege(models.Model):

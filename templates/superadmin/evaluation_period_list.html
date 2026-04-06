@@ -141,7 +141,7 @@
             {% endif %}
           </td>
           <td>
-            <div style="display: flex; gap: 6px; align-items: center">
+            <div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end">
               <form method="post" action="{% url 'evaluation_period_toggle_open' r.pk %}" style="margin: 0">
                 {% csrf_token %}
                 <button class="btn secondary" type="submit" style="padding: 6px 10px; font-size: 11px">
@@ -151,19 +151,19 @@
 
               <button
                 type="button"
-                class="icon-btn edit js-open-modal"
-                data-modal-target="edit-period-{{ r.pk }}"
-                title="Edit"
-              >
-                <i data-lucide="pencil"></i>
-              </button>
-              <button
-                type="button"
                 class="icon-btn delete js-open-modal"
                 data-modal-target="delete-period-{{ r.pk }}"
                 title="Delete"
               >
                 <i data-lucide="trash-2"></i>
+              </button>
+              <button
+                type="button"
+                class="icon-btn edit js-open-modal"
+                data-modal-target="edit-period-{{ r.pk }}"
+                title="Edit"
+              >
+                <i data-lucide="pencil"></i>
               </button>
             </div>
           </td>

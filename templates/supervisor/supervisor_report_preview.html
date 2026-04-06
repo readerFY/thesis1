@@ -64,6 +64,29 @@
     font-size: 12px;
     color: var(--muted);
   }
+  .comment-filter-group {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .comment-filter-btn {
+    border: 1px solid rgba(129, 0, 123, 0.2);
+    border-radius: 999px;
+    background: #fff;
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  .comment-filter-btn.active {
+    border-color: rgba(129, 0, 123, 0.36);
+    background: rgba(129, 0, 123, 0.12);
+  }
+  .comment-bucket[hidden] {
+    display: none;
+  }
 </style>
 
 <div class="card">
@@ -79,14 +102,14 @@
 </div>
 
 <div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">B. Summary of Average SET Rating</h3>
+  <h3 class="section-title" style="font-size: 18px; margin: 0">A. Summary of Average SET Rating</h3>
   <div class="table-wrap">
     <table class="preview-table">
       <thead>
         <tr>
           <th>Seq</th>
           <th>Course Code</th>
-          <th>Semester</th>
+          <th>Class Section</th>
           <th>No. of Students</th>
           <th>Average SET Rating</th>
           <th>Weighted SET Score</th>
@@ -97,7 +120,7 @@
         <tr>
           <td>{{ row.seq }}</td>
           <td>{{ row.offering.course_code }}</td>
-          <td>{{ row.offering.get_semester_display }}</td>
+          <td>{% if row.offering.year_level or row.offering.section %}{{ row.offering.year_level }}{{ row.offering.section }}{% else %}-{% endif %}</td>
           <td>{{ row.num_students }}</td>
           <td>{{ row.avg_set_rating|floatformat:2 }}</td>
           <td>{{ row.weighted_set_score|floatformat:2 }}</td>
@@ -119,7 +142,7 @@
 </div>
 
 <div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">C. SET and SEF Ratings</h3>
+  <h3 class="section-title" style="font-size: 18px; margin: 0">B. SET and SEF Ratings</h3>
   <div class="kpi-grid">
     <div class="kpi">
       <div class="label">Overall SET Rating</div>
@@ -135,10 +158,7 @@
 </div>
 
 <div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">D. Sentiment Summary</h3>
-  <div class="muted section-subtitle">
-    ML-based classification of feedback comments by sentiment.
-  </div>
+  <h3 class="section-title" style="font-size: 18px; margin: 0">C. Sentiment Summary</h3>
   <div class="table-wrap">
     <table class="preview-table">
       <thead>
@@ -148,7 +168,8 @@
           <th>Positive</th>
           <th>Negative</th>
           <th>Other</th>
-          <th>Positivity Rate</th>
+          <th>Positive %</th>
+          <th>Negative %</th>
         </tr>
       </thead>
       <tbody>
@@ -159,6 +180,7 @@
           <td>{{ ifer.sentiment_summary.student.negative }}</td>
           <td>{{ ifer.sentiment_summary.student.other }}</td>
           <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
+          <td>{{ ifer.sentiment_summary.student.negative_rate|floatformat:2 }}%</td>
         </tr>
         <tr>
           <td>Supervisor (SEF)</td>
@@ -167,6 +189,7 @@
           <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.other }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
+          <td>{{ ifer.sentiment_summary.supervisor.negative_rate|floatformat:2 }}%</td>
         </tr>
         <tr>
           <td><b>Overall</b></td>
@@ -175,6 +198,7 @@
           <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.other }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
+          <td><b>{{ ifer.sentiment_summary.overall.negative_rate|floatformat:2 }}%</b></td>
         </tr>
       </tbody>
     </table>
@@ -185,16 +209,73 @@
 </div>
 
 <div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">E. Anonymous Comments</h3>
-  <div class="muted section-subtitle">
-    Comments are shown randomly per refresh and no evaluator identity is displayed.
+  <h3 class="section-title" style="font-size: 18px; margin: 0">D. Anonymous Comments</h3>
+  {% if ifer.anonymous_comment_groups %}
+  <div class="comment-filter-group" data-comment-filters>
+    <button
+      type="button"
+      class="comment-filter-btn"
+      data-bucket="positive"
+      data-count="{{ ifer.anonymous_comment_groups.positive_count }}"
+    >
+      Positive ({{ ifer.anonymous_comment_groups.positive_count }})
+    </button>
+    <button
+      type="button"
+      class="comment-filter-btn"
+      data-bucket="negative"
+      data-count="{{ ifer.anonymous_comment_groups.negative_count }}"
+    >
+      Negative ({{ ifer.anonymous_comment_groups.negative_count }})
+    </button>
+    <button
+      type="button"
+      class="comment-filter-btn"
+      data-bucket="other"
+      data-count="{{ ifer.anonymous_comment_groups.other_count }}"
+    >
+      Mixed/Other ({{ ifer.anonymous_comment_groups.other_count }})
+    </button>
   </div>
-  {% if ifer.anonymous_random_comments %}
-  <ul style="margin: 10px 0 0; padding-left: 20px">
-    {% for comment in ifer.anonymous_random_comments %}
-    <li style="margin-bottom: 8px">{{ comment }}</li>
-    {% endfor %}
-  </ul>
+
+  <div class="comment-bucket" data-bucket-panel="positive" style="margin-top: 8px">
+    {% if ifer.anonymous_comment_groups.positive_comments %}
+    <ul style="margin: 8px 0 0; padding-left: 20px">
+      {% for comment in ifer.anonymous_comment_groups.positive_comments %}
+      <li style="margin-bottom: 8px">{{ comment }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="muted" style="margin-top: 8px">No positive comments available.</div>
+    {% endif %}
+  </div>
+
+  <div class="comment-bucket" data-bucket-panel="negative" hidden style="margin-top: 8px">
+    {% if ifer.anonymous_comment_groups.negative_comments %}
+    <ul style="margin: 8px 0 0; padding-left: 20px">
+      {% for comment in ifer.anonymous_comment_groups.negative_comments %}
+      <li style="margin-bottom: 8px">{{ comment }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="muted" style="margin-top: 8px">No negative comments available.</div>
+    {% endif %}
+  </div>
+
+  <div class="comment-bucket" data-bucket-panel="other" hidden style="margin-top: 8px">
+    {% if ifer.anonymous_comment_groups.other_comments %}
+    <ul style="margin: 8px 0 0; padding-left: 20px">
+      {% for comment in ifer.anonymous_comment_groups.other_comments %}
+      <li style="margin-bottom: 8px">{{ comment }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="muted" style="margin-top: 8px">No mixed/other comments available.</div>
+    {% endif %}
+    <div class="muted" style="margin-top: 8px">
+      Mixed/Other includes low-confidence or unclear polarity comments.
+    </div>
+  </div>
   {% else %}
   <div class="muted" style="margin-top: 10px">No comments available yet.</div>
   {% endif %}
@@ -217,4 +298,29 @@
     <a class="btn secondary" href="{{ next_url }}">Back to Dashboard</a>
   </div>
 </div>
+<script>
+  (function () {
+    const groups = document.querySelectorAll("[data-comment-filters]");
+    groups.forEach((group) => {
+      const buttons = Array.from(group.querySelectorAll("[data-bucket]"));
+      const host = group.parentElement;
+      const panels = Array.from(host.querySelectorAll("[data-bucket-panel]"));
+      if (!buttons.length || !panels.length) return;
+
+      const activate = (bucket) => {
+        buttons.forEach((btn) => btn.classList.toggle("active", btn.dataset.bucket === bucket));
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.bucketPanel !== bucket;
+        });
+      };
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => activate(btn.dataset.bucket));
+      });
+
+      const firstWithData = buttons.find((btn) => Number(btn.dataset.count || "0") > 0);
+      activate((firstWithData || buttons[0]).dataset.bucket);
+    });
+  })();
+</script>
 {% endblock %}

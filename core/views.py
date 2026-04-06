@@ -15,7 +15,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse, JsonResponse
@@ -44,7 +44,6 @@ from .forms import (
     SignUpForm,
     SubjectCatalogForm,
     SubjectCatalogUploadForm,
-    TeacherInviteSignUpForm,
     UserProfileUpdateForm,
 )
 from .models import (
@@ -60,7 +59,6 @@ from .models import (
     EvaluationReportApproval,
     EvaluationReportRelease,
     Feedback,
-    Invite,
     QuestionnaireQuestion,
     QuestionnaireResponse,
     UserRole,
@@ -81,6 +79,8 @@ model = joblib.load(os.path.join(MODEL_DIR, "naive_bayes_model.joblib"))
 
 # Temporary toggle: keep this False while keyword/aspect extraction is disabled.
 ENABLE_ASPECT_EXTRACTION = False
+# Comments with low confidence are treated as mixed/other for split comment display.
+SENTIMENT_MIXED_CONFIDENCE_THRESHOLD = 0.65
 
 
 def role_of(user):
@@ -382,6 +382,32 @@ def _filter_offerings_to_period_term(offerings_qs, period):
     return offerings_qs
 
 
+def _filter_offerings_to_actor_college(offerings_qs, actor_college):
+    if actor_college is None:
+        return offerings_qs
+    return offerings_qs.filter(course__department__college=actor_college)
+
+
+def _faculty_report_offerings_qs(period=None, actor_college=None):
+    return _filter_offerings_to_actor_college(
+        _filter_offerings_to_period_term(CourseOffering.objects.all(), period),
+        actor_college,
+    )
+
+
+def _faculty_report_teachers_qs(period=None, actor_college=None):
+    scoped_offerings = _faculty_report_offerings_qs(period=period, actor_college=actor_college)
+    teaching_user_ids = scoped_offerings.values_list("teacher_id", flat=True).distinct()
+    teachers_qs = User.objects.filter(
+        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids),
+    )
+    if actor_college:
+        teachers_qs = teachers_qs.filter(
+            Q(userprofile__college=actor_college) | Q(id__in=teaching_user_ids),
+        )
+    return teachers_qs.distinct()
+
+
 def _teacher_code_overview(user, period=None):
     if period is None:
         period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
@@ -460,9 +486,13 @@ def _teacher_code_overview(user, period=None):
     section_chart_rows = []
     for row in rows:
         offering = row["offering"]
+        year_level = (getattr(offering, "year_level", "") or "").strip()
+        section = (getattr(offering, "section", "") or "").strip()
+        class_section = f"{year_level}{section}" if (year_level or section) else ""
+        class_label = class_section or offering.get_semester_display() or "-"
         section_chart_rows.append(
             {
-                "section_label": f"{offering.course_code} - {offering.course_name} ({offering.get_semester_display()})",
+                "section_label": f"{offering.course_code} - {offering.course_name} ({class_label})",
                 "joined_students": row["joined_students"],
                 "submitted_students": row["submitted_students"],
                 "pending_students": row["pending_students"],
@@ -581,10 +611,13 @@ def _compute_score(questionnaire_answers):
     return total_score, computed_rating, max_score
 
 
-def _build_ifer_data(teacher, period):
-    offerings = _filter_offerings_to_period_term(
-        CourseOffering.objects.filter(teacher=teacher),
-        period,
+def _build_ifer_data(teacher, period, actor_college=None):
+    offerings = _filter_offerings_to_actor_college(
+        _filter_offerings_to_period_term(
+            CourseOffering.objects.filter(teacher=teacher),
+            period,
+        ),
+        actor_college,
     ).order_by(
         "subject__subject_code",
         "academic_year_ref__ay_name",
@@ -632,17 +665,47 @@ def _build_ifer_data(teacher, period):
     )
     feedback_base_qs = Feedback.objects.filter(teacher=teacher, period=period)
     student_feedback_qs = feedback_base_qs.filter(evaluator_role="student")
+    if actor_college:
+        student_feedback_qs = student_feedback_qs.filter(
+            offering__course__department__college=actor_college,
+        )
     supervisor_feedback_qs = feedback_base_qs.filter(evaluator_role="supervisor")
+    overall_feedback_qs = feedback_base_qs
+    if actor_college:
+        overall_feedback_qs = feedback_base_qs.filter(
+            Q(evaluator_role="supervisor")
+            | Q(
+                evaluator_role="student",
+                offering__course__department__college=actor_college,
+            )
+        )
     sentiment_summary = {
         "student": _build_sentiment_summary(student_feedback_qs),
         "supervisor": _build_sentiment_summary(supervisor_feedback_qs),
-        "overall": _build_sentiment_summary(feedback_base_qs),
+        "overall": _build_sentiment_summary(overall_feedback_qs),
     }
     aspect_summary = _build_aspect_summary(student_feedback_qs)
+    comments_qs = feedback_base_qs
+    if actor_college:
+        comments_qs = feedback_base_qs.filter(
+            Q(evaluator_role="supervisor")
+            | Q(
+                evaluator_role="student",
+                offering__course__department__college=actor_college,
+            )
+        )
     anonymous_random_comments = _collect_random_anonymous_comments(
         teacher=teacher,
         period=period,
         limit=5,
+        feedback_qs=comments_qs,
+    )
+    anonymous_comment_groups = _collect_anonymous_comments_by_sentiment(
+        teacher=teacher,
+        period=period,
+        feedback_qs=comments_qs,
+        limit_per_bucket=3,
+        mixed_confidence_threshold=SENTIMENT_MIXED_CONFIDENCE_THRESHOLD,
     )
 
     return {
@@ -654,6 +717,7 @@ def _build_ifer_data(teacher, period):
         "sentiment_summary": sentiment_summary,
         "aspect_summary": aspect_summary,
         "anonymous_random_comments": anonymous_random_comments,
+        "anonymous_comment_groups": anonymous_comment_groups,
     }
 
 
@@ -823,25 +887,104 @@ def _selected_released_report(request, teacher):
     )
 
 
-def _build_student_completion_chart_data(period):
+def _build_student_completion_chart_data(period, actor_college=None):
     if not period:
         return {
             "rows": [],
+            "course_rows": [],
+            "college_rows": [],
             "labels": [],
             "percentages": [],
             "submitted_counts": [],
             "pending_counts": [],
+            "college_labels": [],
+            "college_percentages": [],
+            "college_submitted_counts": [],
+            "college_pending_counts": [],
             "overall_total": 0,
             "overall_submitted": 0,
             "overall_pending": 0,
             "overall_percentage": 0.0,
         }
 
+    course_qs = AcademicCourse.objects.all()
+    if actor_college:
+        course_qs = course_qs.filter(department__college=actor_college)
+    course_qs = course_qs.order_by("name", "code", "id")
+
+    rows_by_course_id = {}
+    ordered_course_ids = []
+
+    for course in course_qs.values("id", "name", "code"):
+        course_id = course.get("id")
+        if not course_id:
+            continue
+        course_name = (course.get("name") or "").strip()
+        course_code = (course.get("code") or "").strip()
+        if course_code and course_name:
+            course_label = f"{course_code} - {course_name}"
+        elif course_name:
+            course_label = course_name
+        elif course_code:
+            course_label = course_code
+        else:
+            course_label = "Unassigned course"
+        rows_by_course_id[course_id] = {
+            "label": course_label,
+            "course_label": course_label,
+            "total": 0,
+            "submitted": 0,
+            "pending": 0,
+            "percentage": 0.0,
+        }
+        ordered_course_ids.append(course_id)
+
+    college_qs = AcademicCollege.objects.all()
+    if actor_college:
+        college_qs = college_qs.filter(pk=actor_college.pk)
+    college_qs = college_qs.order_by("name", "code", "id")
+
+    rows_by_college_id = {}
+    ordered_college_ids = []
+    for college in college_qs.values("id", "name", "code"):
+        college_id = college.get("id")
+        if not college_id:
+            continue
+        college_name = (college.get("name") or "").strip()
+        college_code = (college.get("code") or "").strip()
+        if college_code and college_name:
+            college_label = f"{college_code} - {college_name}"
+        elif college_name:
+            college_label = college_name
+        elif college_code:
+            college_label = college_code
+        else:
+            college_label = "Unassigned college"
+        rows_by_college_id[college_id] = {
+            "label": college_label,
+            "college_label": college_label,
+            "total": 0,
+            "submitted": 0,
+            "pending": 0,
+            "percentage": 0.0,
+        }
+        ordered_college_ids.append(college_id)
+
+    enrollment_qs = StudentEnrollment.objects.filter(period=period)
+    if actor_college:
+        enrollment_qs = enrollment_qs.filter(
+            offering__course__department__college=actor_college,
+        )
+
     grouped_rows = (
-        StudentEnrollment.objects.filter(period=period)
+        enrollment_qs
         .values(
+            "offering__course_id",
             "offering__course__name",
             "offering__course__code",
+            "offering__course__department__college_id",
+            "offering__course__department__college__name",
+            "offering__course__department__college__code",
         )
         .annotate(
             total=Count("id"),
@@ -858,51 +1001,174 @@ def _build_student_completion_chart_data(period):
 
     overall_total = 0
     overall_submitted = 0
+    unassigned_total = 0
+    unassigned_submitted = 0
+    unassigned_college_total = 0
+    unassigned_college_submitted = 0
 
     for row in grouped_rows:
+        course_id = row.get("offering__course_id")
         course_name = (row.get("offering__course__name") or "").strip()
         course_code = (row.get("offering__course__code") or "").strip()
+        college_id = row.get("offering__course__department__college_id")
+        college_name = (row.get("offering__course__department__college__name") or "").strip()
+        college_code = (row.get("offering__course__department__college__code") or "").strip()
         if course_code and course_name:
             course_label = f"{course_code} - {course_name}"
         elif course_name:
             course_label = course_name
+        elif course_code:
+            course_label = course_code
         else:
             course_label = "Unassigned course"
 
         total = int(row.get("total") or 0)
         submitted = int(row.get("submitted") or 0)
-        pending = max(total - submitted, 0)
-        percentage = round((submitted / total) * 100, 2) if total else 0.0
-
-        label = course_label
-
-        rows.append(
-            {
-                "label": label,
-                "course_label": course_label,
-                "total": total,
-                "submitted": submitted,
-                "pending": pending,
-                "percentage": percentage,
-            }
-        )
-        labels.append(label)
-        percentages.append(percentage)
-        submitted_counts.append(submitted)
-        pending_counts.append(pending)
-
         overall_total += total
         overall_submitted += submitted
+
+        if college_code and college_name:
+            college_label = f"{college_code} - {college_name}"
+        elif college_name:
+            college_label = college_name
+        elif college_code:
+            college_label = college_code
+        else:
+            college_label = "Unassigned college"
+
+        if not college_id:
+            unassigned_college_total += total
+            unassigned_college_submitted += submitted
+        else:
+            if college_id not in rows_by_college_id:
+                rows_by_college_id[college_id] = {
+                    "label": college_label,
+                    "college_label": college_label,
+                    "total": 0,
+                    "submitted": 0,
+                    "pending": 0,
+                    "percentage": 0.0,
+                }
+                ordered_college_ids.append(college_id)
+            college_row = rows_by_college_id[college_id]
+            college_row["total"] += total
+            college_row["submitted"] += submitted
+            college_row["pending"] = max(college_row["total"] - college_row["submitted"], 0)
+            college_row["percentage"] = (
+                round((college_row["submitted"] / college_row["total"]) * 100, 2)
+                if college_row["total"]
+                else 0.0
+            )
+
+        if not course_id:
+            unassigned_total += total
+            unassigned_submitted += submitted
+            continue
+
+        if course_id not in rows_by_course_id:
+            rows_by_course_id[course_id] = {
+                "label": course_label,
+                "course_label": course_label,
+                "total": 0,
+                "submitted": 0,
+                "pending": 0,
+                "percentage": 0.0,
+            }
+            ordered_course_ids.append(course_id)
+
+        row_data = rows_by_course_id[course_id]
+        row_data["total"] += total
+        row_data["submitted"] += submitted
+        row_data["pending"] = max(row_data["total"] - row_data["submitted"], 0)
+        row_data["percentage"] = (
+            round((row_data["submitted"] / row_data["total"]) * 100, 2)
+            if row_data["total"]
+            else 0.0
+        )
+
+    for course_id in ordered_course_ids:
+        row_data = rows_by_course_id.get(course_id)
+        if not row_data:
+            continue
+        rows.append(row_data)
+        labels.append(row_data["label"])
+        percentages.append(row_data["percentage"])
+        submitted_counts.append(row_data["submitted"])
+        pending_counts.append(row_data["pending"])
+
+    if unassigned_total > 0:
+        unassigned_pending = max(unassigned_total - unassigned_submitted, 0)
+        unassigned_percentage = (
+            round((unassigned_submitted / unassigned_total) * 100, 2)
+            if unassigned_total
+            else 0.0
+        )
+        unassigned_row = {
+            "label": "Unassigned course",
+            "course_label": "Unassigned course",
+            "total": unassigned_total,
+            "submitted": unassigned_submitted,
+            "pending": unassigned_pending,
+            "percentage": unassigned_percentage,
+        }
+        rows.append(unassigned_row)
+        labels.append(unassigned_row["label"])
+        percentages.append(unassigned_row["percentage"])
+        submitted_counts.append(unassigned_row["submitted"])
+        pending_counts.append(unassigned_row["pending"])
+
+    college_rows = []
+    college_labels = []
+    college_percentages = []
+    college_submitted_counts = []
+    college_pending_counts = []
+
+    for college_id in ordered_college_ids:
+        row_data = rows_by_college_id.get(college_id)
+        if not row_data:
+            continue
+        college_rows.append(row_data)
+        college_labels.append(row_data["label"])
+        college_percentages.append(row_data["percentage"])
+        college_submitted_counts.append(row_data["submitted"])
+        college_pending_counts.append(row_data["pending"])
+
+    if unassigned_college_total > 0:
+        unassigned_college_pending = max(unassigned_college_total - unassigned_college_submitted, 0)
+        unassigned_college_percentage = (
+            round((unassigned_college_submitted / unassigned_college_total) * 100, 2)
+            if unassigned_college_total
+            else 0.0
+        )
+        unassigned_college_row = {
+            "label": "Unassigned college",
+            "college_label": "Unassigned college",
+            "total": unassigned_college_total,
+            "submitted": unassigned_college_submitted,
+            "pending": unassigned_college_pending,
+            "percentage": unassigned_college_percentage,
+        }
+        college_rows.append(unassigned_college_row)
+        college_labels.append(unassigned_college_row["label"])
+        college_percentages.append(unassigned_college_row["percentage"])
+        college_submitted_counts.append(unassigned_college_row["submitted"])
+        college_pending_counts.append(unassigned_college_row["pending"])
 
     overall_pending = max(overall_total - overall_submitted, 0)
     overall_percentage = round((overall_submitted / overall_total) * 100, 2) if overall_total else 0.0
 
     return {
         "rows": rows,
+        "course_rows": rows,
+        "college_rows": college_rows,
         "labels": labels,
         "percentages": percentages,
         "submitted_counts": submitted_counts,
         "pending_counts": pending_counts,
+        "college_labels": college_labels,
+        "college_percentages": college_percentages,
+        "college_submitted_counts": college_submitted_counts,
+        "college_pending_counts": college_pending_counts,
         "overall_total": overall_total,
         "overall_submitted": overall_submitted,
         "overall_pending": overall_pending,
@@ -910,14 +1176,8 @@ def _build_student_completion_chart_data(period):
     }
 
 
-def _build_faculty_report_rows(period, faculty_query=""):
-    teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
-    teachers = (
-        User.objects.filter(
-            Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids),
-        )
-        .distinct()
-    )
+def _build_faculty_report_rows(period, faculty_query="", actor_college=None):
+    teachers = _faculty_report_teachers_qs(period=period, actor_college=actor_college)
     faculty_query = (faculty_query or "").strip()
     if faculty_query:
         name_filter = (
@@ -932,7 +1192,7 @@ def _build_faculty_report_rows(period, faculty_query=""):
     teachers = teachers.order_by("last_name", "first_name", "username")
     rows = []
     for teacher in teachers:
-        ifer = _build_ifer_data(teacher, period) if period else None
+        ifer = _build_ifer_data(teacher, period, actor_college=actor_college) if period else None
         rows.append(
             {
                 "teacher": teacher,
@@ -944,8 +1204,11 @@ def _build_faculty_report_rows(period, faculty_query=""):
     return rows
 
 
-def _build_teacher_subject_rows(teacher, period):
-    offerings = CourseOffering.objects.filter(teacher=teacher).order_by(
+def _build_teacher_subject_rows(teacher, period, actor_college=None):
+    offerings = _filter_offerings_to_actor_college(
+        CourseOffering.objects.filter(teacher=teacher),
+        actor_college,
+    ).order_by(
         "subject__subject_code", "semester_ref__semester_name", "id"
     )
     rows = []
@@ -1357,10 +1620,11 @@ def _collect_report_comments(teacher, period, evaluator_role, limit=5):
     return comments
 
 
-def _collect_random_anonymous_comments(teacher, period, limit=5):
-    feedback_qs = Feedback.objects.filter(teacher=teacher)
-    if period:
-        feedback_qs = feedback_qs.filter(period=period)
+def _collect_random_anonymous_comments(teacher, period, limit=5, feedback_qs=None):
+    if feedback_qs is None:
+        feedback_qs = Feedback.objects.filter(teacher=teacher)
+        if period:
+            feedback_qs = feedback_qs.filter(period=period)
 
     comments = []
     seen = set()
@@ -1383,6 +1647,63 @@ def _collect_random_anonymous_comments(teacher, period, limit=5):
     return comments[: max(1, int(limit or 5))]
 
 
+def _collect_anonymous_comments_by_sentiment(
+    teacher,
+    period,
+    feedback_qs=None,
+    limit_per_bucket=3,
+    mixed_confidence_threshold=SENTIMENT_MIXED_CONFIDENCE_THRESHOLD,
+):
+    """
+    Split anonymous comments by predicted sentiment using existing label/confidence.
+    Low-confidence labels are grouped into 'other' to handle mixed/ambiguous comments.
+    """
+    if feedback_qs is None:
+        feedback_qs = Feedback.objects.filter(teacher=teacher)
+        if period:
+            feedback_qs = feedback_qs.filter(period=period)
+
+    bucket_all = {"positive": [], "negative": [], "other": []}
+    seen = set()
+    for raw_text, predicted_label, confidence in feedback_qs.values_list("text", "predicted_label", "confidence"):
+        clean_text = " ".join((raw_text or "").split())
+        if not clean_text:
+            continue
+        if clean_text.lower() in {"no additional comments.", "none", "n/a"}:
+            continue
+
+        dedupe_key = clean_text.lower()
+        if dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
+
+        label = (predicted_label or "").strip().lower()
+        score = float(confidence or 0.0)
+        if label in {"positive", "negative"} and score >= float(mixed_confidence_threshold or 0.0):
+            bucket = label
+        else:
+            bucket = "other"
+        bucket_all[bucket].append(clean_text)
+
+    bucket_counts = {key: len(value) for key, value in bucket_all.items()}
+    bucket_sample = {}
+    max_take = max(1, int(limit_per_bucket or 3))
+    for key, comments in bucket_all.items():
+        sampled = list(comments)
+        random.shuffle(sampled)
+        bucket_sample[key] = sampled[:max_take]
+
+    return {
+        "positive_comments": bucket_sample["positive"],
+        "negative_comments": bucket_sample["negative"],
+        "other_comments": bucket_sample["other"],
+        "positive_count": bucket_counts["positive"],
+        "negative_count": bucket_counts["negative"],
+        "other_count": bucket_counts["other"],
+        "mixed_confidence_threshold": float(mixed_confidence_threshold or 0.0),
+    }
+
+
 def _build_sentiment_summary(feedback_qs):
     labeled_qs = feedback_qs.exclude(predicted_label__isnull=True).exclude(predicted_label__exact="")
     total = labeled_qs.count()
@@ -1391,6 +1712,8 @@ def _build_sentiment_summary(feedback_qs):
     other = max(total - positive - negative, 0)
     avg_confidence = float(labeled_qs.aggregate(avg=Avg("confidence")).get("avg") or 0.0)
     positive_rate = (positive / total * 100.0) if total else 0.0
+    negative_rate = (negative / total * 100.0) if total else 0.0
+    other_rate = (other / total * 100.0) if total else 0.0
     return {
         "total": total,
         "positive": positive,
@@ -1398,6 +1721,8 @@ def _build_sentiment_summary(feedback_qs):
         "other": other,
         "avg_confidence": avg_confidence,
         "positive_rate": positive_rate,
+        "negative_rate": negative_rate,
+        "other_rate": other_rate,
     }
 
 
@@ -2707,32 +3032,6 @@ def signup_courses(request):
     return JsonResponse({"results": rows})
 
 
-def signup_teacher_invite(request, token):
-    invite = get_object_or_404(Invite, token=token, role="teacher", is_used=False)
-    form = TeacherInviteSignUpForm(request.POST or None)
-
-    if request.method == "POST" and form.is_valid():
-        email = form.cleaned_data["email"]
-        if invite.email and invite.email.lower() != email.lower():
-            form.add_error("email", "This invite is for a different email.")
-            return render(request, "signup_teacher_invite.html", {"form": form, "invite": invite})
-
-        user = form.save(commit=False)
-        user.email = email.strip().lower()
-        user.save()
-
-        UserProfile.objects.get_or_create(user=user)
-        set_user_roles(user, ["teacher"])
-
-        invite.is_used = True
-        invite.save()
-
-        login(request, user)
-        return redirect("home")
-
-    return render(request, "signup_teacher_invite.html", {"form": form, "invite": invite})
-
-
 @login_required
 def student_dashboard(request):
     if role_of(request.user) != "student":
@@ -2830,14 +3129,7 @@ def teacher_dashboard(request):
     )
 
     can_view_ratings = bool(period and report_release)
-    context["faculty_ranking_total"] = 0
-    context["teacher_faculty_rank"] = None
-    context["highest_rank_faculty_name"] = ""
-    context["highest_rank_faculty_rating"] = None
-    context["faculty_rank_chart_labels"] = []
-    context["faculty_rank_chart_values"] = []
-    context["faculty_rank_chart_ranks"] = []
-    context["faculty_rank_chart_highlights"] = []
+    context["dashboard_comments"] = []
     if can_view_ratings:
         set_qs = Feedback.objects.filter(
             teacher=request.user,
@@ -2856,17 +3148,12 @@ def teacher_dashboard(request):
         context["set_responses"] = set_qs.count()
         context["sef_responses"] = sef_qs.count()
         context["rating_status_message"] = ""
-
-        ranking_data = _teacher_faculty_ranking(period, request.user)
-        highest_rank_faculty = ranking_data["highest_rank_faculty"] or {}
-        context["faculty_ranking_total"] = ranking_data["total_faculty"]
-        context["teacher_faculty_rank"] = ranking_data["teacher_rank"]
-        context["highest_rank_faculty_name"] = highest_rank_faculty.get("display_name", "")
-        context["highest_rank_faculty_rating"] = highest_rank_faculty.get("avg_rating")
-        context["faculty_rank_chart_labels"] = ranking_data["chart_labels"]
-        context["faculty_rank_chart_values"] = ranking_data["chart_values"]
-        context["faculty_rank_chart_ranks"] = ranking_data["chart_ranks"]
-        context["faculty_rank_chart_highlights"] = ranking_data["chart_highlights"]
+        context["dashboard_comments"] = _collect_random_anonymous_comments(
+            request.user,
+            period,
+            limit=12,
+            feedback_qs=set_qs,
+        )
     elif not period:
         context["overall_set_rating"] = None
         context["overall_sef_rating"] = None
@@ -3068,17 +3355,20 @@ def admin_dashboard(request):
     open_period = periods_qs.filter(is_open=True).order_by("-id").first()
     completion_period, selected_year, selected_semester = _select_period_from_list(period_options, request)
     year_options, semester_options = _period_filter_options(period_options)
-
-    completion_data = _build_student_completion_chart_data(completion_period)
     actor_role = role_of(request.user)
     actor_profile, _ = UserProfile.objects.get_or_create(
         user=request.user,
+    )
+    actor_college = actor_profile.college if actor_role == "admin" else None
+    has_admin_college_scope = not (actor_role == "admin" and actor_college is None)
+    completion_data = _build_student_completion_chart_data(
+        completion_period if has_admin_college_scope else None,
+        actor_college=actor_college,
     )
 
     scoped_profiles = UserProfile.objects.all()
     dashboard_scope_label = "All colleges"
     if actor_role == "admin":
-        actor_college = actor_profile.college
         if actor_college:
             scoped_profiles = scoped_profiles.filter(
                 Q(college=actor_college)
@@ -3090,30 +3380,51 @@ def admin_dashboard(request):
             scoped_profiles = scoped_profiles.none()
             dashboard_scope_label = "No college assigned"
 
+    scoped_user_ids = scoped_profiles.values_list("user_id", flat=True)
     total_allowed = (
-        scoped_profiles.filter(
-            Q(role="teacher") | Q(role="supervisor")
+        UserRole.objects.filter(
+            user_id__in=scoped_user_ids,
+            role__role_name__in=("teacher", "supervisor"),
         )
         .values("user_id")
         .distinct()
         .count()
     )
     total_registered = (
-        scoped_profiles.filter(role="student")
+        UserRole.objects.filter(
+            user_id__in=scoped_user_ids,
+            role__role_name="student",
+        )
         .values("user_id")
         .distinct()
         .count()
     )
     total_pending = AllowedEmail.objects.filter(is_registered=False).count()
-    teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
+    scoped_offerings = (
+        _faculty_report_offerings_qs(
+            period=completion_period,
+            actor_college=actor_college,
+        )
+        if has_admin_college_scope
+        else CourseOffering.objects.none()
+    )
+    teaching_user_ids = scoped_offerings.values_list("teacher_id", flat=True).distinct()
     ranking_qs = Feedback.objects.filter(
         evaluator_role="student",
         computed_rating__gt=0,
-    ).filter(
-        Q(teacher__role_assignments__role__role_name="teacher") | Q(teacher_id__in=teaching_user_ids)
     )
-    if completion_period:
+    if completion_period and has_admin_college_scope:
         ranking_qs = ranking_qs.filter(period=completion_period)
+    if actor_college:
+        ranking_qs = ranking_qs.filter(
+            offering__course__department__college=actor_college,
+        )
+    if not has_admin_college_scope:
+        ranking_qs = ranking_qs.none()
+    ranking_qs = ranking_qs.filter(
+        Q(teacher__role_assignments__role__role_name="teacher")
+        | Q(teacher_id__in=teaching_user_ids)
+    )
 
     ranking_rows = (
         ranking_qs.values(
@@ -3180,10 +3491,16 @@ def admin_dashboard(request):
             "highest_rank_faculty": highest_rank_faculty,
             "student_completion_period": completion_period,
             "student_completion_rows": completion_data["rows"],
+            "student_completion_course_rows": completion_data["course_rows"],
+            "student_completion_college_rows": completion_data["college_rows"],
             "student_completion_labels": completion_data["labels"],
             "student_completion_percentages": completion_data["percentages"],
             "student_completion_submitted_counts": completion_data["submitted_counts"],
             "student_completion_pending_counts": completion_data["pending_counts"],
+            "student_completion_college_labels": completion_data["college_labels"],
+            "student_completion_college_percentages": completion_data["college_percentages"],
+            "student_completion_college_submitted_counts": completion_data["college_submitted_counts"],
+            "student_completion_college_pending_counts": completion_data["college_pending_counts"],
             "student_completion_overall_total": completion_data["overall_total"],
             "student_completion_overall_submitted": completion_data["overall_submitted"],
             "student_completion_overall_pending": completion_data["overall_pending"],
@@ -4618,27 +4935,73 @@ def course_offering_list(request):
     )
 
 
+def _ensure_open_period_code_for_offering(offering, created_by):
+    """
+    Ensure the offering has an ACTIVE code in the currently open evaluation period.
+
+    Returns:
+    - (code_obj, period_obj, status)
+      status in {"created", "reactivated", "exists", "no_open_period"}
+    """
+    period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
+    if not period:
+        return None, None, "no_open_period"
+
+    existing = (
+        EvaluationCode.objects.filter(offering=offering, period=period)
+        .order_by("-is_active", "-created_at", "-id")
+        .first()
+    )
+    if existing:
+        if not existing.is_active:
+            existing.is_active = True
+            existing.save(update_fields=["is_active"])
+            return existing, period, "reactivated"
+        return existing, period, "exists"
+
+    try:
+        created = EvaluationCode.objects.create(
+            offering=offering,
+            period=period,
+            created_by=created_by,
+            is_active=True,
+        )
+        return created, period, "created"
+    except IntegrityError:
+        # Safety fallback for race conditions on unique(offering, period).
+        existing = (
+            EvaluationCode.objects.filter(offering=offering, period=period)
+            .order_by("-is_active", "-created_at", "-id")
+            .first()
+        )
+        if existing:
+            if not existing.is_active:
+                existing.is_active = True
+                existing.save(update_fields=["is_active"])
+                return existing, period, "reactivated"
+            return existing, period, "exists"
+        raise
+
+
 @login_required
 def course_offering_generate_code(request, pk):
     is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
 
     def respond(level, message_text, status=200, code_value="", offering_id=None):
+        # Keep code generation silent on success/info; only surface explicit errors.
+        outgoing_message = message_text if level == "error" else ""
         if is_ajax:
             return JsonResponse(
                 {
                     "ok": level != "error",
                     "level": level,
-                    "message": message_text,
+                    "message": outgoing_message,
                     "code_value": code_value or "",
                     "offering_id": offering_id,
                 },
                 status=status,
             )
-        if level == "success":
-            messages.success(request, message_text)
-        elif level == "info":
-            messages.info(request, message_text)
-        else:
+        if level == "error":
             messages.error(request, message_text)
         return _redirect_to_next_or_default(request, "course_offering_list")
 
@@ -4646,10 +5009,6 @@ def course_offering_generate_code(request, pk):
         if is_ajax:
             return JsonResponse({"ok": False, "level": "error", "message": "Unauthorized."}, status=403)
         return redirect("home")
-
-    period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
-    if not period:
-        return respond("error", "No evaluation period is open.", status=400)
 
     offering = get_object_or_404(
         CourseOffering.objects.select_related("course", "course__department", "course__department__college"),
@@ -4665,41 +5024,34 @@ def course_offering_generate_code(request, pk):
     if actor_college and not _offering_belongs_to_college(offering, actor_college):
         return respond("error", "You can only manage offerings under your assigned college.", status=403)
 
-    existing = (
-        EvaluationCode.objects.filter(offering=offering, period=period)
-        .order_by("-is_active", "-created_at", "-id")
-        .first()
+    code_obj, _period, status = _ensure_open_period_code_for_offering(
+        offering=offering,
+        created_by=request.user,
     )
-    if existing:
-        if not existing.is_active:
-            existing.is_active = True
-            existing.save(update_fields=["is_active"])
-            return respond(
-                "success",
-                f"Existing code reactivated: {existing.code_value}",
-                code_value=existing.code_value,
-                offering_id=offering.id,
-            )
-        else:
-            return respond(
-                "info",
-                f"Code already exists for this class: {existing.code_value}",
-                code_value=existing.code_value,
-                offering_id=offering.id,
-            )
-    else:
-        existing = EvaluationCode.objects.create(
-            offering=offering,
-            period=period,
-            created_by=request.user,
-            is_active=True,
-        )
+    if status == "no_open_period":
+        return respond("error", "No evaluation period is open.", status=400)
+    if status == "reactivated":
         return respond(
             "success",
-            f"Code generated: {existing.code_value}",
-            code_value=existing.code_value,
+            f"Existing code reactivated: {code_obj.code_value}",
+            code_value=code_obj.code_value,
             offering_id=offering.id,
         )
+    if status == "exists":
+        return respond(
+            "info",
+            f"Code already exists for this class: {code_obj.code_value}",
+            code_value=code_obj.code_value,
+            offering_id=offering.id,
+        )
+    if status == "created":
+        return respond(
+            "success",
+            f"Code generated: {code_obj.code_value}",
+            code_value=code_obj.code_value,
+            offering_id=offering.id,
+        )
+    return respond("error", "Unable to generate code.", status=500)
 
 
 @login_required
@@ -4721,6 +5073,10 @@ def course_offering_add(request):
     if form.is_valid():
         obj = form.save()
         messages.success(request, "Course offering added successfully.")
+        _auto_code, _period, _auto_status = _ensure_open_period_code_for_offering(
+            offering=obj,
+            created_by=request.user,
+        )
         subject_curriculum_id = (
             getattr(getattr(obj, "subject", None), "curriculum_id", None) if obj else None
         )
@@ -4788,6 +5144,10 @@ def course_offering_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         updated_obj = form.save()
         messages.success(request, "Course offering updated successfully.")
+        _auto_code, _period, _auto_status = _ensure_open_period_code_for_offering(
+            offering=updated_obj,
+            created_by=request.user,
+        )
         subject_curriculum_id = (
             getattr(getattr(updated_obj, "subject", None), "curriculum_id", None) if updated_obj else None
         )
@@ -5260,11 +5620,15 @@ def teacher_ifer_report_export_excel(request):
     export_rows = []
     if ifer:
         for row in ifer["rows"]:
+            offering = row["offering"]
+            year_level = (getattr(offering, "year_level", "") or "").strip()
+            section = (getattr(offering, "section", "") or "").strip()
+            class_section = f"{year_level}{section}" if (year_level or section) else "-"
             export_rows.append(
                 [
                     row["seq"],
-                    row["offering"].course_code,
-                    row["offering"].get_semester_display(),
+                    offering.course_code,
+                    class_section,
                     row["num_students"],
                     round(row["avg_set_rating"], 2),
                     round(row["weighted_set_score"], 2),
@@ -5292,7 +5656,7 @@ def teacher_ifer_report_export_excel(request):
         headers=[
             "Seq",
             "Course Code",
-            "Semester",
+            "Class Section",
             "Students",
             "Avg SET",
             "Weighted SET",
@@ -5317,7 +5681,12 @@ def admin_faculty_reports(request):
     period, selected_year, selected_semester = _select_period_from_list(period_options, request)
     year_options, semester_options = _period_filter_options(period_options)
     q = (request.GET.get("q") or "").strip()
-    rows = _build_faculty_report_rows(period, faculty_query=q)
+    actor_college = _admin_actor_college(request.user)
+    rows = _build_faculty_report_rows(
+        period,
+        faculty_query=q,
+        actor_college=actor_college,
+    )
     for row in rows:
         teacher = row["teacher"]
         first_name = (teacher.first_name or "").strip()
@@ -5341,10 +5710,11 @@ def admin_faculty_reports(request):
         ),
     )
     teacher_lookup = {row["teacher"].id: row["teacher"] for row in rows}
-    teaching_user_ids = (
-        set(_teaching_user_ids_for_period(period))
-        if period
-        else set(CourseOffering.objects.values_list("teacher_id", flat=True).distinct())
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
     )
 
     selected_teacher = None
@@ -5408,7 +5778,11 @@ def admin_faculty_reports(request):
             )
             row["is_report_approved"] = False
 
-    subject_rows = _build_teacher_subject_rows(selected_teacher, period) if selected_teacher else []
+    subject_rows = (
+        _build_teacher_subject_rows(selected_teacher, period, actor_college=actor_college)
+        if selected_teacher
+        else []
+    )
     period_query_items = []
     if period:
         period_query_items.append(("period", str(period.id)))
@@ -5459,11 +5833,15 @@ def admin_send_evaluation_report(request, teacher_id):
         messages.error(request, "Selected evaluation period was not found.")
         return redirect("admin_faculty_reports")
 
-    teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
-    teacher_qs = User.objects.filter(
-        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids)
-    ).distinct()
+    actor_college = _admin_actor_college(request.user)
+    teacher_qs = _faculty_report_teachers_qs(period=period, actor_college=actor_college)
     teacher = get_object_or_404(teacher_qs, id=teacher_id)
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
+    )
 
     query_items = []
     q = (request.POST.get("q") or "").strip()
@@ -5473,7 +5851,7 @@ def admin_send_evaluation_report(request, teacher_id):
     query_items.append(("period", str(period.id)))
     query = urlencode(query_items)
 
-    if _teacher_requires_dean_approval(teacher, period=period):
+    if _teacher_requires_dean_approval(teacher, period=period, teaching_user_ids=teaching_user_ids):
         approval = EvaluationReportApproval.objects.filter(
             teacher=teacher,
             period=period,
@@ -5513,7 +5891,8 @@ def admin_faculty_reports_export_pdf(request):
         return redirect("home")
 
     period = _selected_period_from_request(request)
-    rows = _build_faculty_report_rows(period)
+    actor_college = _admin_actor_college(request.user)
+    rows = _build_faculty_report_rows(period, actor_college=actor_college)
     subtitle = f"Period: {_period_label(period)}" if period else "Period: N/A"
 
     export_rows = []
@@ -5550,7 +5929,8 @@ def admin_faculty_reports_export_excel(request):
         return redirect("home")
 
     period = _selected_period_from_request(request)
-    rows = _build_faculty_report_rows(period)
+    actor_college = _admin_actor_college(request.user)
+    rows = _build_faculty_report_rows(period, actor_college=actor_college)
     subtitle = f"Period: {_period_label(period)}" if period else "Period: N/A"
 
     export_rows = []
@@ -5586,12 +5966,11 @@ def admin_teacher_subject_report_export_pdf(request, teacher_id, offering_id):
         return redirect("home")
 
     period = _selected_period_from_request(request)
-    teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
-    faculty_qs = User.objects.filter(
-        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids)
-    ).distinct()
+    actor_college = _admin_actor_college(request.user)
+    faculty_qs = _faculty_report_teachers_qs(period=period, actor_college=actor_college)
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
-    offering = get_object_or_404(CourseOffering, id=offering_id, teacher=teacher)
+    offering_qs = _filter_offerings_to_actor_college(CourseOffering.objects.all(), actor_college)
+    offering = get_object_or_404(offering_qs, id=offering_id, teacher=teacher)
 
     feedbacks = Feedback.objects.filter(
         teacher=teacher,
@@ -5681,12 +6060,11 @@ def admin_teacher_subject_report_export_excel(request, teacher_id, offering_id):
         return redirect("home")
 
     period = _selected_period_from_request(request)
-    teaching_user_ids = CourseOffering.objects.values_list("teacher_id", flat=True)
-    faculty_qs = User.objects.filter(
-        Q(role_assignments__role__role_name="teacher") | Q(id__in=teaching_user_ids)
-    ).distinct()
+    actor_college = _admin_actor_college(request.user)
+    faculty_qs = _faculty_report_teachers_qs(period=period, actor_college=actor_college)
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
-    offering = get_object_or_404(CourseOffering, id=offering_id, teacher=teacher)
+    offering_qs = _filter_offerings_to_actor_college(CourseOffering.objects.all(), actor_college)
+    offering = get_object_or_404(offering_qs, id=offering_id, teacher=teacher)
 
     feedbacks = Feedback.objects.filter(
         teacher=teacher,
@@ -5952,6 +6330,11 @@ def supervisor_view_evaluation_report(request, teacher_id):
         f"?{urlencode({'next': next_url})}"
     )
 
+    def _class_section_label(offering):
+        year_level = (getattr(offering, "year_level", "") or "").strip()
+        section = (getattr(offering, "section", "") or "").strip()
+        return f"{year_level}{section}" if (year_level or section) else "-"
+
     if wants_json:
         return JsonResponse(
             {
@@ -5968,6 +6351,7 @@ def supervisor_view_evaluation_report(request, teacher_id):
                         "seq": row["seq"],
                         "course_code": row["offering"].course_code,
                         "course_name": row["offering"].course_name,
+                        "class_section": _class_section_label(row["offering"]),
                         "semester": row["offering"].get_semester_display(),
                         "num_students": row["num_students"],
                         "avg_set_rating": round(row["avg_set_rating"] or 0.0, 2),

@@ -1,131 +1,349 @@
-{% extends "supervisor/base_supervisor.html" %} {% block title %}Supervisor Evaluation | BISU TES{% endblock %} {% block content %}
+{% extends "supervisor/base_supervisor.html" %}
+{% block title %}Evaluation Form | BISU TES{% endblock %}
+{% block content %}
 <style>
+  .eval-shell {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .eval-top-actions {
+    margin-bottom: 10px;
+  }
+
+  .eval-back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: #fff;
+    color: var(--p2);
+    text-decoration: none;
+    transition:
+      transform 0.15s ease,
+      background 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .eval-back-btn:hover {
+    transform: translateY(-1px);
+    background: rgba(129, 0, 123, 0.06);
+    border-color: rgba(129, 0, 123, 0.34);
+  }
+
+  .eval-back-btn i,
+  .eval-back-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .eval-header {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+    padding: 18px 20px;
+  }
+
+  .eval-header::after {
+    content: "";
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    right: -88px;
+    bottom: -100px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(129, 0, 123, 0.18) 0%, rgba(129, 0, 123, 0) 74%);
+  }
+
+  .eval-header-main {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .eval-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(24px, 3.3vw, 30px);
+    line-height: 1.15;
+  }
+
+  .eval-meta-grid {
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+    gap: 6px 14px;
+    font-size: 13px;
+    color: #475569;
+  }
+
+  .eval-meta-grid b {
+    color: #0f172a;
+  }
+
+  .eval-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.2);
+    background: rgba(129, 0, 123, 0.08);
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 6px 10px;
+  }
+
+  .set-panel {
+    margin-top: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .set-head {
+    margin-bottom: 12px;
+  }
+
+  .set-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 20px;
+    line-height: 1.18;
+  }
+
+  .set-guide {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .formula-card {
+    margin-top: 10px;
+    border-radius: 14px;
+    border: 1px solid rgba(59, 130, 246, 0.22);
+    background: linear-gradient(180deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.06));
+    padding: 12px 13px;
+    color: #1e3a8a;
+    line-height: 1.45;
+    font-size: 13px;
+  }
+
+  .section-card {
+    border-radius: 14px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: #fff;
+    padding: 13px;
+    margin-top: 10px;
+  }
+
+  .section-title {
+    margin: 0;
+    color: #650060;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .section-description {
+    margin-top: 5px;
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.4;
+  }
+
   .rating-question {
     margin-top: 10px;
-    padding: 12px;
-    border: 1px solid var(--border);
+    padding: 11px 12px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 12px;
     background: #fcfcff;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
   }
+
   .rating-question-text {
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.4;
     flex: 1;
-    min-width: 200px;
+    min-width: 180px;
   }
+
+  .verification-guide {
+    margin-top: 6px;
+    color: #64748b;
+    font-size: 12.5px;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+
   .rating-options {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: nowrap;
   }
+
   .rating-choice {
     display: inline-flex;
-    flex-direction: column;
     align-items: center;
-    gap: 4px;
-    min-width: 34px;
-    font-size: 11px;
-    color: var(--muted);
-    cursor: pointer;
-    user-select: none;
-  }
-  .rating-choice input[type="radio"] {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    border-radius: 50%;
-    border: 2px solid #c7d0dc;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.5);
     background: #fff;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 900;
+    position: relative;
     cursor: pointer;
-    transition: all 0.14s ease;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      color 0.16s ease,
+      transform 0.16s ease;
   }
-  .rating-choice input[type="radio"]:checked {
-    border-color: var(--p);
-    background: radial-gradient(circle, var(--p) 0 52%, #fff 55% 100%);
+
+  .rating-choice input[type="radio"] {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
   }
-  .rating-choice:hover input[type="radio"] {
-    border-color: var(--p2);
+
+  .rating-choice:hover {
+    transform: translateY(-1px);
+    border-color: rgba(129, 0, 123, 0.48);
+    color: #5a0056;
   }
-  .rating-legend {
-    margin-top: 8px;
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    color: var(--muted);
+
+  .rating-choice:has(input[type="radio"]:checked) {
+    border-color: rgba(129, 0, 123, 0.5);
+    background: linear-gradient(135deg, rgba(129, 0, 123, 0.14), rgba(90, 0, 86, 0.18));
+    color: #4a0048;
+    box-shadow: 0 6px 12px rgba(90, 0, 86, 0.16);
+  }
+
+  .comment-wrap {
+    margin-top: 14px;
+  }
+
+  .comment-label {
+    color: #5d6b7d;
     font-size: 11px;
-    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 900;
   }
+
+  .comment-wrap textarea {
+    margin-top: 6px;
+    min-height: 170px;
+    border-radius: 14px;
+    border-color: rgba(129, 0, 123, 0.2);
+  }
+
+  .comment-wrap textarea:focus {
+    border-color: rgba(129, 0, 123, 0.3);
+    box-shadow: 0 0 0 3px rgba(129, 0, 123, 0.08);
+  }
+
+  .eval-actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .eval-actions .btn {
+    min-width: 176px;
+    text-align: center;
+  }
+
+  @media (max-width: 860px) {
+    .eval-meta-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   @media (max-width: 760px) {
     .rating-question {
-      padding: 10px;
-      gap: 10px;
       flex-direction: column;
+      align-items: stretch;
     }
+
     .rating-options {
-      width: 100%;
-      justify-content: flex-end;
-      gap: 6px;
-    }
-    .rating-choice {
-      min-width: 38px;
-    }
-    .rating-choice input[type="radio"] {
-      width: 22px;
-      height: 22px;
+      justify-content: flex-start;
+      flex-wrap: wrap;
     }
   }
 </style>
-<div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
-    <div>
-      <h2 style="margin: 0; color: var(--p)">Annex B - Supervisor's Evaluation of Faculty (SEF)</h2>
-      <div class="muted">Faculty: <b>{{ teacher.get_full_name|default:teacher.username }}</b></div>
-      <div class="muted">Period: <b>{{ period.display_label }}</b></div>
-    </div>
-    <span class="pill">SEF</span>
+
+<div class="eval-shell">
+  <div class="eval-top-actions">
+    <a class="eval-back-btn" href="{% url 'supervisor_dashboard' %}" aria-label="Back" title="Back">
+      <i data-lucide="arrow-left"></i>
+    </a>
   </div>
 
-  <form method="post" style="margin-top: 14px">
+  <section class="eval-header">
+    <div class="eval-header-main">
+      <div>
+        <h2 class="eval-title">Evaluation Form</h2>
+        <div class="eval-meta-grid">
+          <div>Faculty: <b>{{ teacher.get_full_name|default:teacher.username }}</b></div>
+          <div>Period: <b>{{ period.display_label }}</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <form method="post" class="set-panel card">
     {% csrf_token %}
 
-    <div class="card" style="background: #fafafa; margin-bottom: 14px">
-      <div class="muted" style="font-weight: 900; margin-bottom: 8px">
-        Rating Scale
-      </div>
-      <div class="muted">
-        5 = Always manifested (91-100%), 4 = Often manifested (61-90%), 3 = Sometimes
-        manifested (31-60%), 2 = Seldom manifested (11-30%), 1 = Never/Rarely manifested (0-10%).
-      </div>
-      <div class="muted" style="margin-top: 8px">
-        Formula: Rating = (Total Score / {{ max_score }}) x 100
+    <div class="set-head">
+      <h3 class="set-title">Questionnaire</h3>
+      <div class="set-guide">
+        Rating scale: 5 = Always manifested, 4 = Often manifested, 3 = Sometimes manifested, 2 = Seldom
+        manifested, 1 = Never/Rarely manifested.
       </div>
     </div>
 
+    <div class="formula-card">Formula: Rating = (Total Score / {{ max_score }}) x 100</div>
+
+    {% if grouped_questions %}
     {% for group in grouped_questions %}
-    <div class="card" style="margin-top: 10px; background: #fff">
-      <div style="font-weight: 900; color: var(--p)">{{ group.section }}</div>
+    <section class="section-card">
+      <h4 class="section-title">{{ group.section }}</h4>
       {% if group.section_description %}
-      <div class="muted" style="margin-top: 4px">{{ group.section_description }}</div>
+      <div class="section-description">{{ group.section_description }}</div>
       {% endif %}
-      <div class="rating-legend">
-        <span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
-      </div>
 
       {% for q in group.items %}
       <div class="rating-question">
         <div class="rating-question-text">
           <div><b>{{ q.order }}. {{ q.text }}</b></div>
           {% if q.verification_guide %}
-          <div class="muted" style="margin-top: 6px; white-space: pre-line">
-            Suggested Means for Verification:
-            {{ q.verification_guide }}
-          </div>
+          <div class="verification-guide">Suggested Means for Verification: {{ q.verification_guide }}</div>
           {% endif %}
         </div>
         <div class="rating-options" role="radiogroup" aria-label="Question {{ q.order }} rating">
@@ -152,20 +370,23 @@
         </div>
       </div>
       {% endfor %}
-    </div>
+    </section>
     {% endfor %}
+    {% else %}
+    <div class="muted" style="margin-top: 12px">No active supervisor questionnaire items are available.</div>
+    {% endif %}
 
-    <div style="margin-top: 14px">
-      <label class="muted" style="font-weight: 900">Other Comments and Suggestions (Optional)</label>
+    <div class="comment-wrap">
+      <label class="comment-label" for="supervisorCommentInput">Other Comments and Suggestions (Optional)</label>
       <textarea
+        id="supervisorCommentInput"
         name="text"
         placeholder="Write your comments and suggestions..."
-        style="margin-top: 6px; min-height: 140px"
       ></textarea>
     </div>
 
-    <div class="row" style="margin-top: 12px">
-      <button class="btn" type="submit">Submit SEF</button>
+    <div class="eval-actions">
+      <button class="btn" type="submit">Submit Evaluation</button>
       <a class="btn secondary" href="{% url 'supervisor_dashboard' %}">Cancel</a>
     </div>
   </form>

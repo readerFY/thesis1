@@ -172,7 +172,10 @@
           <td>{{ row.departments_count }}</td>
           <td>{{ row.courses_count }}</td>
           <td>
-            <div style="display: flex; gap: 6px">
+            <div style="display: flex; gap: 6px; justify-content: flex-end">
+              <a class="icon-btn delete" href="{% url 'academic_college_delete' row.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
               <button
                 type="button"
                 class="icon-btn edit js-open-edit"
@@ -181,9 +184,6 @@
               >
                 <i data-lucide="pencil"></i>
               </button>
-              <a class="icon-btn delete" href="{% url 'academic_college_delete' row.pk %}" title="Delete">
-                <i data-lucide="trash-2"></i>
-              </a>
             </div>
           </td>
         </tr>
@@ -194,7 +194,10 @@
           <td>{{ row.college.name }}</td>
           <td>{{ row.courses_count }}</td>
           <td>
-            <div style="display: flex; gap: 6px">
+            <div style="display: flex; gap: 6px; justify-content: flex-end">
+              <a class="icon-btn delete" href="{% url 'academic_department_delete' row.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
               <button
                 type="button"
                 class="icon-btn edit js-open-edit"
@@ -203,9 +206,6 @@
               >
                 <i data-lucide="pencil"></i>
               </button>
-              <a class="icon-btn delete" href="{% url 'academic_department_delete' row.pk %}" title="Delete">
-                <i data-lucide="trash-2"></i>
-              </a>
             </div>
           </td>
         </tr>
@@ -216,7 +216,10 @@
           <td>{{ row.department.name }}</td>
           <td>{{ row.department.college.name }}</td>
           <td>
-            <div style="display: flex; gap: 6px">
+            <div style="display: flex; gap: 6px; justify-content: flex-end">
+              <a class="icon-btn delete" href="{% url 'academic_course_delete' row.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
               <button
                 type="button"
                 class="icon-btn edit js-open-edit"
@@ -225,9 +228,6 @@
               >
                 <i data-lucide="pencil"></i>
               </button>
-              <a class="icon-btn delete" href="{% url 'academic_course_delete' row.pk %}" title="Delete">
-                <i data-lucide="trash-2"></i>
-              </a>
             </div>
           </td>
         </tr>

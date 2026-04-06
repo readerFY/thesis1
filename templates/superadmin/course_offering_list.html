@@ -1711,7 +1711,9 @@
           }
 
           const level = payload.level || "success";
-          showGenerateToast(payload.message || "Code generated.", level);
+          if (payload.message) {
+            showGenerateToast(payload.message, level);
+          }
           const offeringId = String(payload.offering_id || button.dataset.offeringId || "");
           const detailTrigger = detailButtons.find((detailButton) => String(detailButton.dataset.offeringId) === offeringId);
           if (detailTrigger && payload.code_value) {
@@ -1826,14 +1828,16 @@
           }
         }
 
-        let summary = `${successCount} code${successCount === 1 ? "" : "s"} generated.`;
-        if (infoCount) {
-          summary += ` ${infoCount} already had active code${infoCount === 1 ? "" : "s"}.`;
-        }
         if (errorCount) {
-          summary += ` ${errorCount} failed.`;
+          let summary = `${errorCount} code generation request${errorCount === 1 ? "" : "s"} failed.`;
+          if (successCount) {
+            summary = `${successCount} code${successCount === 1 ? "" : "s"} generated. ${summary}`;
+          }
+          if (infoCount) {
+            summary += ` ${infoCount} already had active code${infoCount === 1 ? "" : "s"}.`;
+          }
+          showGenerateToast(summary, successCount || infoCount ? "info" : "error");
         }
-        showGenerateToast(summary, errorCount && !successCount && !infoCount ? "error" : "success");
 
         generateSelectedButton.dataset.loading = "0";
         generateSelectedButton.classList.remove("is-loading");

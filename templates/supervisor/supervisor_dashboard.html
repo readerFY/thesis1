@@ -459,14 +459,14 @@
 
     <div id="report-preview-content" class="is-hidden">
       <div class="preview-report-section">
-        <h4 class="preview-section-title">B. Summary of Average SET Rating</h4>
+        <h4 class="preview-section-title">A. Summary of Average SET Rating</h4>
         <div class="preview-table-wrap">
           <table class="preview-table">
             <thead>
               <tr>
                 <th>Seq</th>
                 <th>Course Code</th>
-                <th>Semester</th>
+                <th>Class Section</th>
                 <th>No. of Students</th>
                 <th>Average SET Rating</th>
                 <th>Weighted SET Score</th>
@@ -478,7 +478,7 @@
       </div>
 
       <div class="preview-report-section">
-        <h4 class="preview-section-title">C. SET and SEF Ratings</h4>
+        <h4 class="preview-section-title">B. SET and SEF Ratings</h4>
         <div class="preview-kpi-grid">
           <div class="preview-kpi">
             <div class="label">Overall SET Rating</div>
@@ -494,8 +494,7 @@
       </div>
 
       <div class="preview-report-section">
-        <h4 class="preview-section-title">D. Sentiment Summary</h4>
-        <div class="preview-hint">ML-based classification of feedback comments by sentiment.</div>
+        <h4 class="preview-section-title">C. Sentiment Summary</h4>
         <div class="preview-table-wrap">
           <table class="preview-table">
             <thead>
@@ -515,8 +514,7 @@
       </div>
 
       <div class="preview-report-section">
-        <h4 class="preview-section-title">E. Anonymous Comments</h4>
-        <div class="preview-hint">Comments are shown randomly per refresh and no evaluator identity is displayed.</div>
+        <h4 class="preview-section-title">D. Anonymous Comments</h4>
         <ul id="preview-comments-list" class="preview-comments-list is-hidden"></ul>
         <div id="preview-comments-empty" class="preview-hint">No comments available yet.</div>
       </div>
@@ -644,7 +642,7 @@
               <tr>
                 <td>${escapeHtml(row.seq)}</td>
                 <td>${escapeHtml(row.course_code)}</td>
-                <td>${escapeHtml(row.semester)}</td>
+                <td>${escapeHtml(row.class_section || row.semester || "-")}</td>
                 <td>${escapeHtml(row.num_students)}</td>
                 <td>${escapeHtml(Number(row.avg_set_rating || 0).toFixed(2))}</td>
                 <td>${escapeHtml(Number(row.weighted_set_score || 0).toFixed(2))}</td>

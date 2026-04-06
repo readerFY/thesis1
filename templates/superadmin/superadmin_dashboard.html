@@ -127,11 +127,36 @@ TES{% endblock %} {% block content %}
     gap: 14px;
     align-items: start;
   }
+  .charts-grid.course-view-expanded .faculty-panel {
+    display: none;
+  }
+  .charts-grid.course-view-expanded .completion-panel {
+    grid-column: 1 / -1;
+  }
   .section-chart-card {
     margin-top: 0;
     border-radius: 16px;
     border: 1px solid #efddee;
     background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+  }
+  .section-chart-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .completion-expand-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #d9c3ea;
+    background: #fff;
+    color: #81007b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 34px;
   }
   .section-chart-wrap {
     margin-top: 12px;
@@ -169,19 +194,19 @@ TES{% endblock %} {% block content %}
   .completion-circles-grid {
     margin-top: 12px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
   }
   .completion-circle-item {
     border: 1px solid #eceff7;
-    border-radius: 14px;
+    border-radius: 12px;
     background: #fff;
-    padding: 12px;
+    padding: 8px 6px;
   }
   .completion-ring {
     position: relative;
-    width: 128px;
-    height: 128px;
+    width: 82px;
+    height: 82px;
     margin: 0 auto;
   }
   .completion-ring-svg {
@@ -192,7 +217,7 @@ TES{% endblock %} {% block content %}
   .completion-ring-track,
   .completion-ring-bar {
     fill: none;
-    stroke-width: 10;
+    stroke-width: 8;
   }
   .completion-ring-track {
     stroke: #e6eaf3;
@@ -209,7 +234,7 @@ TES{% endblock %} {% block content %}
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 25px;
+    font-size: 15px;
     font-weight: 900;
     color: #334155;
   }
@@ -220,13 +245,31 @@ TES{% endblock %} {% block content %}
     font-weight: 700;
     color: #1f2937;
     line-height: 1.35;
-    min-height: 32px;
+    min-height: 26px;
+    word-break: break-word;
   }
   .completion-ring-caption {
     margin-top: 3px;
     text-align: center;
-    font-size: 11px;
+    font-size: 9px;
     color: #64748b;
+  }
+  .completion-view[hidden] {
+    display: none !important;
+  }
+  .completion-details-toggle-wrap {
+    margin-top: 10px;
+    display: flex;
+    justify-content: center;
+  }
+  .completion-details-toggle-btn {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  .completion-table-wrap[hidden] {
+    display: none !important;
   }
   .completion-table-wrap {
     margin-top: 12px;
@@ -257,6 +300,11 @@ TES{% endblock %} {% block content %}
   @media (max-width: 1100px) {
     .charts-grid {
       grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 1024px) {
+    .completion-circles-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>
@@ -313,8 +361,8 @@ TES{% endblock %} {% block content %}
     </div>
   </div>
 
-  <div class="charts-grid">
-    <div class="card section-chart-card">
+  <div class="charts-grid js-charts-grid">
+    <div class="card section-chart-card faculty-panel">
       <h3 class="section-title" style="font-size: 18px; margin: 0">Faculty Ranking by SET</h3>
       <div class="muted section-subtitle">
         Average computed rating (percentage) from student evaluations per faculty.
@@ -336,13 +384,26 @@ TES{% endblock %} {% block content %}
       {% endif %}
     </div>
 
-    <div class="card section-chart-card">
-      <h3 class="section-title" style="font-size: 18px; margin: 0">Student Evaluation Completion by Course</h3>
-      <div class="muted section-subtitle">
-        Completion percentage from student enrollments for the selected evaluation period.
+    <div class="card section-chart-card completion-panel">
+      <div class="section-chart-head">
+        <div>
+          <h3 class="section-title" style="font-size: 18px; margin: 0">Student Evaluation Completion by College</h3>
+          <div class="muted section-subtitle">
+            Default view is by college. Use expand to switch and view all by course.
+          </div>
+        </div>
+        <button
+          type="button"
+          class="completion-expand-btn js-completion-expand"
+          title="Expand to course view"
+          aria-label="Expand to course view"
+          aria-expanded="false"
+        >
+          <i data-lucide="maximize-2"></i>
+        </button>
       </div>
 
-      {% if student_completion_rows %}
+      {% if student_completion_college_rows or student_completion_course_rows %}
       <div class="section-chart-meta">
         <span class="pill">Submitted: <b>{{ student_completion_overall_submitted }}</b></span>
         <span class="pill">Pending: <b>{{ student_completion_overall_pending }}</b></span>
@@ -350,46 +411,73 @@ TES{% endblock %} {% block content %}
         <span class="pill top-badge">{{ student_completion_overall_percentage|floatformat:2 }}% completed</span>
       </div>
 
-      <div class="completion-circles-grid">
-        {% for row in student_completion_rows %}
-        {% cycle "#f59e0b" "#34c38f" "#3b82f6" "#8b5cf6" "#ec4899" as completion_ring_color silent %}
-        <div class="completion-circle-item">
-          <div class="completion-ring js-completion-ring" data-progress="{{ row.percentage|floatformat:2 }}">
-            <svg class="completion-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="completion-ring-track" cx="60" cy="60" r="48"></circle>
-              <circle class="completion-ring-bar js-completion-ring-bar" cx="60" cy="60" r="48" style="stroke: {{ completion_ring_color }}"></circle>
-            </svg>
-            <div class="completion-ring-value js-completion-ring-value">0%</div>
+      <div class="completion-view js-completion-college-view">
+        <div class="completion-circles-grid">
+          {% for row in student_completion_college_rows %}
+          {% cycle "#f59e0b" "#34c38f" "#3b82f6" "#8b5cf6" "#ec4899" as completion_college_ring_color silent %}
+          <div class="completion-circle-item">
+            <div class="completion-ring js-completion-ring" data-progress="{{ row.percentage|floatformat:2 }}">
+              <svg class="completion-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="completion-ring-track" cx="60" cy="60" r="48"></circle>
+                <circle class="completion-ring-bar js-completion-ring-bar" cx="60" cy="60" r="48" style="stroke: {{ completion_college_ring_color }}"></circle>
+              </svg>
+              <div class="completion-ring-value js-completion-ring-value">0%</div>
+            </div>
+            <div class="completion-ring-course" title="{{ row.college_label }}">{{ row.college_label }}</div>
+            <div class="completion-ring-caption">{{ row.submitted }} submitted | {{ row.pending }} pending</div>
           </div>
-          <div class="completion-ring-course" title="{{ row.course_label }}">{{ row.course_label }}</div>
-          <div class="completion-ring-caption">{{ row.submitted }} submitted | {{ row.pending }} pending</div>
+          {% endfor %}
         </div>
-        {% endfor %}
       </div>
 
-      <div class="completion-table-wrap">
-        <table class="completion-table">
-          <thead>
-            <tr>
-              <th>Course</th>
-              <th>Submitted</th>
-              <th>Pending</th>
-              <th>Total</th>
-              <th>Completion</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in student_completion_rows %}
-            <tr>
-              <td>{{ row.course_label }}</td>
-              <td>{{ row.submitted }}</td>
-              <td>{{ row.pending }}</td>
-              <td>{{ row.total }}</td>
-              <td>{{ row.percentage|floatformat:2 }}%</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="completion-view js-completion-course-view" hidden>
+        <div class="completion-circles-grid">
+          {% for row in student_completion_course_rows %}
+          {% cycle "#f59e0b" "#34c38f" "#3b82f6" "#8b5cf6" "#ec4899" as completion_course_ring_color silent %}
+          <div class="completion-circle-item">
+            <div class="completion-ring js-completion-ring" data-progress="{{ row.percentage|floatformat:2 }}">
+              <svg class="completion-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="completion-ring-track" cx="60" cy="60" r="48"></circle>
+                <circle class="completion-ring-bar js-completion-ring-bar" cx="60" cy="60" r="48" style="stroke: {{ completion_course_ring_color }}"></circle>
+              </svg>
+              <div class="completion-ring-value js-completion-ring-value">0%</div>
+            </div>
+            <div class="completion-ring-course" title="{{ row.course_label }}">{{ row.course_label }}</div>
+            <div class="completion-ring-caption">{{ row.submitted }} submitted | {{ row.pending }} pending</div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="completion-details-toggle-wrap">
+          <button type="button" class="btn secondary completion-details-toggle-btn js-course-details-toggle" hidden>
+            Show Details
+          </button>
+        </div>
+
+        <div class="completion-table-wrap js-course-table-wrap" hidden>
+          <table class="completion-table">
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Submitted</th>
+                <th>Pending</th>
+                <th>Total</th>
+                <th>Completion</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in student_completion_course_rows %}
+              <tr>
+                <td>{{ row.course_label }}</td>
+                <td>{{ row.submitted }}</td>
+                <td>{{ row.pending }}</td>
+                <td>{{ row.total }}</td>
+                <td>{{ row.percentage|floatformat:2 }}%</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </div>
       {% else %}
       <div class="muted" style="margin-top: 12px">
@@ -543,8 +631,10 @@ TES{% endblock %} {% block content %}
       });
     }
 
-    const animateCompletionCircles = function () {
-      const rings = Array.from(document.querySelectorAll(".js-completion-ring"));
+    const animateCompletionCircles = function (inputRings) {
+      const rings = Array.isArray(inputRings)
+        ? inputRings
+        : Array.from(document.querySelectorAll(".js-completion-ring"));
       if (!rings.length) return;
 
       const ringCircumference = 2 * Math.PI * 48;
@@ -585,12 +675,85 @@ TES{% endblock %} {% block content %}
       });
     };
 
-    animateCompletionCircles();
+    const initCompletionExpandToggle = function () {
+      const expandButton = document.querySelector(".js-completion-expand");
+      const chartsGrid = document.querySelector(".js-charts-grid");
+      const collegeView = document.querySelector(".js-completion-college-view");
+      const courseView = document.querySelector(".js-completion-course-view");
+      const courseDetailsButton = document.querySelector(".js-course-details-toggle");
+      const courseTableWrap = document.querySelector(".js-course-table-wrap");
+      if (!expandButton || !chartsGrid || !collegeView || !courseView) return;
+
+      let expanded = false;
+      let detailsExpanded = false;
+      const getRingsForVisibleView = function () {
+        const activeView = expanded ? courseView : collegeView;
+        return Array.from(activeView.querySelectorAll(".js-completion-ring"));
+      };
+      const setDetailsState = function () {
+        if (!courseDetailsButton || !courseTableWrap) return;
+        courseTableWrap.hidden = !detailsExpanded;
+        courseDetailsButton.textContent = detailsExpanded ? "Hide Details" : "Show Details";
+        courseDetailsButton.setAttribute("aria-expanded", detailsExpanded ? "true" : "false");
+      };
+
+      const setState = function () {
+        chartsGrid.classList.toggle("course-view-expanded", expanded);
+        collegeView.hidden = expanded;
+        courseView.hidden = !expanded;
+        expandButton.setAttribute("aria-expanded", expanded ? "true" : "false");
+        expandButton.setAttribute("title", expanded ? "Collapse to college view" : "Expand to course view");
+        expandButton.setAttribute("aria-label", expanded ? "Collapse to college view" : "Expand to course view");
+        const iconNode = expandButton.querySelector("i");
+        if (iconNode) {
+          iconNode.setAttribute("data-lucide", expanded ? "minimize-2" : "maximize-2");
+        }
+        if (window.lucide && typeof window.lucide.createIcons === "function") {
+          window.lucide.createIcons();
+        }
+        if (courseDetailsButton && courseTableWrap) {
+          if (!expanded) {
+            detailsExpanded = false;
+            courseDetailsButton.hidden = true;
+            courseTableWrap.hidden = true;
+          } else {
+            courseDetailsButton.hidden = false;
+            setDetailsState();
+          }
+        }
+      };
+
+      setState();
+      if (courseDetailsButton && courseTableWrap) {
+        courseDetailsButton.addEventListener("click", function () {
+          detailsExpanded = !detailsExpanded;
+          setDetailsState();
+        });
+      }
+      expandButton.addEventListener("click", function () {
+        expanded = !expanded;
+        setState();
+        animateCompletionCircles(getRingsForVisibleView());
+      });
+
+      return getRingsForVisibleView;
+    };
+
+    const getRingsForActiveCompletionView = initCompletionExpandToggle();
+    if (typeof getRingsForActiveCompletionView === "function") {
+      animateCompletionCircles(getRingsForActiveCompletionView());
+    } else {
+      animateCompletionCircles();
+    }
     window.addEventListener("pageshow", function (event) {
       if (event.persisted) {
         window.setTimeout(function () {
           animateCompletionKpiValue();
-          animateCompletionCircles();
+          if (typeof getRingsForActiveCompletionView === "function") {
+            animateCompletionCircles(getRingsForActiveCompletionView());
+          } else {
+            animateCompletionCircles();
+          }
         }, 60);
       }
     });

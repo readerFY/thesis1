@@ -7,7 +7,6 @@ urlpatterns = [
     path("landing/", views.home, name="landing"),
     path("profile/", views.user_profile, name="user_profile"),
     path("signup/student/", views.signup, name="signup_student"),
-    path("invite/teacher/<uuid:token>/", views.signup_teacher_invite, name="signup_teacher_invite"),
     path("signup/", views.signup, name="signup"),
     path("signup/options/email-role/", views.signup_email_role, name="signup_email_role"),
     path("signup/options/departments/", views.signup_departments, name="signup_departments"),

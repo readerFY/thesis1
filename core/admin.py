@@ -8,7 +8,6 @@ from .models import (
     AcademicSubject,
     EvaluationPeriod,
     EvaluationReportApproval,
-    Invite,
     QuestionnaireQuestion,
     QuestionnaireResponse,
     Semester,
@@ -29,7 +28,6 @@ class EvaluationPeriodAdmin(admin.ModelAdmin):
     list_filter = ("semester_ref", "academic_year_ref", "is_open")
     search_fields = ("name", "academic_year_ref__ay_name", "semester_ref__semester_name")
 
-admin.site.register(Invite)
 admin.site.register(UserProfile)
 admin.site.register(QuestionnaireQuestion)
 admin.site.register(QuestionnaireResponse)

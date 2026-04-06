@@ -67,6 +67,88 @@
     font-size: 13px;
   }
 
+  .delete-warning-intro {
+    margin-bottom: 6px;
+    color: #7f1d1d;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .delete-modal-card {
+    border-color: #fecaca;
+    border-radius: 0;
+    width: min(420px, 100%);
+    text-align: center;
+    padding: 14px 16px 16px;
+  }
+
+  .edit-modal.show .delete-modal-card {
+    animation: deleteModalPop 0.28s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .delete-modal-top {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 2px;
+  }
+
+  .delete-alert-icon {
+    width: 60px;
+    height: 60px;
+    margin: 2px auto 10px;
+    border-radius: 999px;
+    border: 1px solid #fecaca;
+    background: linear-gradient(180deg, #fff5f5 0%, #ffe4e6 100%);
+    color: #b91c1c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1;
+    animation: warningJump 0.9s ease-in-out infinite;
+  }
+
+  .delete-target-name {
+    text-align: center;
+  }
+
+  .delete-modal-card .edit-actions {
+    justify-content: center;
+  }
+
+  .delete-modal-card .edit-actions .btn {
+    min-width: 90px;
+  }
+
+  @keyframes deleteModalPop {
+    0% {
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+    }
+    70% {
+      opacity: 1;
+      transform: translateY(-1px) scale(1.01);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes warningJump {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    35% {
+      transform: translateY(-7px);
+    }
+    60% {
+      transform: translateY(0);
+    }
+  }
+
   .edit-field {
     margin-bottom: 10px;
   }
@@ -124,13 +206,16 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: #fff;
+    width: 20px;
+    height: 20px;
     color: var(--p);
     text-decoration: none;
+  }
+
+  .back-icon-link i {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2.2;
   }
 
   .curriculum-row {
@@ -162,7 +247,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
   }
 
   .detail-icon-actions {
@@ -184,17 +270,11 @@
     cursor: pointer;
   }
 
-  .subject-title-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
   .subject-inline-action {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 9px;
     background: #fff;
     color: var(--p);
     display: inline-flex;
@@ -202,43 +282,125 @@
     justify-content: center;
     cursor: pointer;
   }
+
+  .subject-inline-action i {
+    width: 15px;
+    height: 15px;
+  }
+
+  .subject-inline-action.delete-action {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fff7f7;
+  }
+
+  .inline-action-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .term-subject-table th.action-col,
+  .term-subject-table td.action-col {
+    width: 102px;
+    text-align: right;
+  }
+
+  .curriculum-table th.action-col,
+  .curriculum-table td.action-col {
+    width: 102px;
+    text-align: right;
+  }
+
+  .curriculum-detail-header-card {
+    margin-bottom: 12px;
+    background: linear-gradient(120deg, #fff7f3 0%, #f5f0ff 55%, #edf6ff 100%);
+    border-color: #e8d9f6;
+  }
+
+  .catalog-top-row {
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .catalog-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .catalog-actions .btn.secondary {
+    min-height: 34px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 11px;
+    font-size: 14px;
+  }
+
+  .catalog-actions .detail-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    border-color: #d9c3ea;
+    flex: 0 0 34px;
+  }
+
+  .catalog-actions .detail-icon-btn i {
+    width: 16px;
+    height: 16px;
+  }
+
+  .catalog-search-form {
+    margin-top: 12px;
+    max-width: 360px;
+    width: 100%;
+  }
 </style>
 
+{% if not selected_curriculum %}
 <div class="card">
-  {% if not selected_curriculum %}
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="row catalog-top-row">
     <div>
       <h2 style="margin: 0; color: var(--p)">Curriculum</h2>
       <div class="muted">Manage curriculum records and open complete details by clicking a curriculum name.</div>
     </div>
-    <div class="row">
+    <div class="catalog-actions">
       <button type="button" class="btn secondary js-open-modal" data-modal-target="curriculum-import-modal">
         Import CSV
       </button>
-      <button type="button" class="btn secondary js-open-modal" data-modal-target="curriculum-add-modal">
-        + Add Curriculum
-      </button>
-      <button type="button" class="btn js-open-modal" data-modal-target="subject-add-modal" {% if not selected_curriculum %}disabled{% endif %}>
-        + Add Subject
+      <button
+        type="button"
+        class="detail-icon-btn js-open-modal"
+        data-modal-target="curriculum-add-modal"
+        title="Add Curriculum"
+        aria-label="Add Curriculum"
+      >
+        <i data-lucide="plus"></i>
       </button>
     </div>
   </div>
   {% endif %}
 
   {% if not selected_curriculum %}
-  <form method="get" style="margin-top: 12px">
+  <form method="get" class="catalog-search-form">
     <input
+      id="curriculum-search"
       name="q"
       value="{{ q }}"
-      placeholder="Search curriculum name..."
+      placeholder="Search name, email, username..."
     />
   </form>
 
   <div style="margin-top: 12px">
-    <table>
+    <table class="curriculum-table">
       <thead>
         <tr>
           <th>Curriculum Name</th>
+          <th class="action-col"></th>
         </tr>
       </thead>
       <tbody>
@@ -249,17 +411,41 @@
               {{ curriculum.curriculum_name }}
             </a>
           </td>
+          <td class="action-col">
+            <div class="inline-action-group">
+              <button
+                type="button"
+                class="subject-inline-action js-open-modal"
+                data-modal-target="curriculum-edit-{{ curriculum.id }}"
+                title="Edit Curriculum"
+                aria-label="Edit Curriculum"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="subject-inline-action delete-action js-open-modal"
+                data-modal-target="curriculum-delete-{{ curriculum.id }}"
+                title="Delete Curriculum"
+                aria-label="Delete Curriculum"
+              >
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </td>
         </tr>
         {% empty %}
         <tr>
-          <td class="muted">No curriculum records found.</td>
+          <td colspan="2" class="muted">No curriculum records found.</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
-  <div class="row" style="align-items: center; gap: 8px; margin-top: 0">
+</div>
+{% else %}
+<div class="card curriculum-detail-header-card">
+  <div class="row" style="align-items: center; gap: 8px; margin-top: 0; flex-wrap: nowrap">
     <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
       <i data-lucide="arrow-left"></i>
     </a>
@@ -276,75 +462,77 @@
         >
           <i data-lucide="plus"></i>
         </button>
-        <button
-          type="button"
-          class="detail-icon-btn js-open-modal"
-          data-modal-target="curriculum-edit-{{ selected_curriculum.id }}"
-          title="Edit Curriculum"
-          aria-label="Edit Curriculum"
-        >
-          <i data-lucide="pencil"></i>
-        </button>
       </div>
     </div>
   </div>
-  <div style="margin-top: 8px; border-top: 1px solid var(--border)"></div>
-
-  {% for group in term_groups %}
-  <section class="term-block">
-    <div class="term-head">
-      <h4 class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</h4>
-      <button
-        type="button"
-        class="detail-icon-btn js-open-modal"
-        data-modal-target="subject-add-modal"
-        data-subject-curriculum="{{ selected_curriculum.id }}"
-        data-subject-year="{{ group.year_label }}"
-        data-subject-semester="{{ group.semester_label }}"
-        title="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}"
-        aria-label="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}"
-      >
-        <i data-lucide="plus"></i>
-      </button>
-    </div>
-
-    <div style="overflow-x: auto; margin-top: 8px">
-      <table>
-        <thead>
-          <tr>
-            <th>Subject Code</th>
-            <th>Subject Title</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in group.rows %}
-          <tr>
-            <td><b>{{ row.subject_code }}</b></td>
-            <td>
-              <span class="subject-title-wrap">
-                <span>{{ row.subject_title }}</span>
-                <button
-                  type="button"
-                  class="subject-inline-action js-open-modal"
-                  data-modal-target="subject-edit-{{ row.pk }}"
-                  title="Edit Subject"
-                  aria-label="Edit Subject"
-                >
-                  <i data-lucide="pencil"></i>
-                </button>
-              </span>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-  {% empty %}
-  <div class="muted" style="margin-top: 10px">No subjects yet in this curriculum.</div>
-  {% endfor %}
-  {% endif %}
 </div>
+
+{% for group in term_groups %}
+<section class="term-block">
+  <div class="term-head">
+    <h4 class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</h4>
+    <button
+      type="button"
+      class="detail-icon-btn js-open-modal"
+      data-modal-target="subject-add-modal"
+      data-subject-curriculum="{{ selected_curriculum.id }}"
+      data-subject-year="{{ group.year_label }}"
+      data-subject-semester="{{ group.semester_label }}"
+      title="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}"
+      aria-label="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}"
+    >
+      <i data-lucide="plus"></i>
+    </button>
+  </div>
+
+  <div style="overflow-x: auto; margin-top: 8px">
+    <table class="term-subject-table">
+      <thead>
+        <tr>
+          <th>Subject Code</th>
+          <th>Subject Title</th>
+          <th class="action-col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in group.rows %}
+        <tr>
+          <td><b>{{ row.subject_code }}</b></td>
+          <td>{{ row.subject_title }}</td>
+          <td class="action-col">
+            <div class="inline-action-group">
+              <button
+                type="button"
+                class="subject-inline-action js-open-modal"
+                data-modal-target="subject-edit-{{ row.pk }}"
+                title="Edit Subject"
+                aria-label="Edit Subject"
+              >
+                <i data-lucide="pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="subject-inline-action delete-action js-open-modal"
+                data-modal-target="subject-delete-{{ row.pk }}"
+                title="Delete Subject"
+                aria-label="Delete Subject"
+              >
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% empty %}
+<div class="card">
+  <div class="muted">No subjects yet in this curriculum.</div>
+</div>
+{% endfor %}
+{% endif %}
 
 <div class="edit-modal" id="curriculum-add-modal" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-add-title">
@@ -492,12 +680,13 @@
 </div>
 
 <div class="edit-modal" id="curriculum-delete-{{ curriculum.id }}" aria-hidden="true">
-  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-delete-title-{{ curriculum.id }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="curriculum-delete-title-{{ curriculum.id }}">Delete Curriculum</h3>
+  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-label="Delete confirmation">
+    <div class="delete-modal-top">
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint"><b>{{ curriculum.curriculum_name }}</b></p>
+    <div class="delete-alert-icon" aria-hidden="true">!</div>
+    <p class="edit-modal-hint delete-warning-intro">Are you sure you want to delete?</p>
+    <p class="edit-modal-hint delete-target-name"><b>{{ curriculum.curriculum_name }}</b></p>
     {% if curriculum.subjects_count > 0 %}
     <div class="card" style="background: #fff7ed; border-color: #fdba74">
       <div style="color: #9a3412; font-weight: 700">
@@ -508,9 +697,9 @@
     <form method="post" action="{% url 'curriculum_delete' curriculum.id %}">
       {% csrf_token %}
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button type="button" class="btn secondary js-modal-close">No</button>
         {% if curriculum.subjects_count == 0 %}
-        <button class="btn" type="submit">Confirm Delete</button>
+        <button class="btn" type="submit">Yes</button>
         {% endif %}
       </div>
     </form>
@@ -585,12 +774,13 @@
 </div>
 
 <div class="edit-modal" id="subject-delete-{{ row.pk }}" aria-hidden="true">
-  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="subject-delete-title-{{ row.pk }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="subject-delete-title-{{ row.pk }}">Delete Subject</h3>
+  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-label="Delete confirmation">
+    <div class="delete-modal-top">
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint"><b>{{ row.subject_code }}</b> - {{ row.subject_title }}</p>
+    <div class="delete-alert-icon" aria-hidden="true">!</div>
+    <p class="edit-modal-hint delete-warning-intro">Are you sure you want to delete?</p>
+    <p class="edit-modal-hint delete-target-name"><b>{{ row.subject_code }}</b> - {{ row.subject_title }}</p>
     {% if row.offerings_count > 0 %}
     <div class="card" style="background: #fff7ed; border-color: #fdba74">
       <div style="color: #9a3412; font-weight: 700">
@@ -601,9 +791,9 @@
     <form method="post" action="{% url 'subject_catalog_delete' row.pk %}">
       {% csrf_token %}
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button type="button" class="btn secondary js-modal-close">No</button>
         {% if row.offerings_count == 0 %}
-        <button class="btn" type="submit">Confirm Delete</button>
+        <button class="btn" type="submit">Yes</button>
         {% endif %}
       </div>
     </form>

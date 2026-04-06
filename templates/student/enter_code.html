@@ -1,48 +1,210 @@
-{% extends "student/base_student.html" %} {% block title %}Enter Evaluation Code
-| BISU TES{% endblock %} {% block content %}
-<div class="card" style="max-width: 900px">
-  <h2 style="margin: 0; color: var(--p)">Join Evaluation</h2>
-  <div class="muted">Enter the code provided by your instructor.</div>
+{% extends "student/base_student.html" %}
+{% block title %}Enter Evaluation Code | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .join-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 
-  <form method="post" style="margin-top: 14px">
-    {% csrf_token %}
-    <input name="code" placeholder="BISU-XXXXXX" required />
-    <div style="margin-top: 12px">
-      <button class="btn" type="submit">Add Subject</button>
+  .join-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(240px 140px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+
+  .join-card::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -80px;
+    bottom: -95px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(129, 0, 123, 0.17) 0%, rgba(129, 0, 123, 0) 72%);
+  }
+
+  .join-head {
+    position: relative;
+    z-index: 1;
+  }
+
+  .join-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(24px, 3.3vw, 30px);
+    line-height: 1.16;
+  }
+
+  .join-subtitle {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.44;
+    max-width: 780px;
+  }
+
+  .join-form {
+    margin-top: 14px;
+    display: grid;
+    gap: 10px;
+    max-width: 460px;
+  }
+
+  .join-label {
+    color: #5d6b7d;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 900;
+  }
+
+  .join-form input {
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 700;
+    border-color: rgba(129, 0, 123, 0.24);
+  }
+
+  .join-form .btn {
+    width: fit-content;
+    min-width: 180px;
+  }
+
+  .subject-section {
+    border-radius: 16px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .subject-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .subject-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 21px;
+    line-height: 1.16;
+  }
+
+  .subject-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.24);
+    background: rgba(129, 0, 123, 0.08);
+    color: #650060;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 900;
+  }
+
+  .subject-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .subject-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 14px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: #fff;
+    padding: 14px;
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.05);
+  }
+
+  .subject-code {
+    margin: 0;
+    color: #0f172a;
+    font-size: 20px;
+    line-height: 1.1;
+  }
+
+  .subject-name {
+    margin: 0;
+    color: #334155;
+    font-size: 14px;
+    line-height: 1.38;
+    min-height: 38px;
+  }
+
+  .subject-meta {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    color: #475569;
+  }
+
+  .subject-meta b {
+    color: #0f172a;
+  }
+
+  .subject-card .btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  @media (max-width: 860px) {
+    .subject-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="join-shell">
+  <section class="card join-card">
+    <div class="join-head">
+      <h2 class="join-title">Join an Evaluation Class</h2>
+      <div class="join-subtitle">Enter the code given by your instructor so the subject will appear in your evaluation list.</div>
+
+      <form method="post" class="join-form">
+        {% csrf_token %}
+        <label class="join-label" for="joinCodeInput">Evaluation Code</label>
+        <input id="joinCodeInput" name="code" placeholder="BISU-XXXXXX" required />
+        <button class="btn" type="submit">Add Subject</button>
+      </form>
     </div>
-  </form>
-</div>
+  </section>
 
-{% if enrollments %}
-<div style="margin-top: 20px">
-  <h3 style="color: var(--p)">Your Evaluation Subjects</h3>
-
-  <div
-    style="
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 16px;
-      margin-top: 12px;
-    "
-  >
-    {% for e in enrollments %}
-    <div class="card" style="cursor: pointer; transition: 0.2s">
-      <h4 style="margin: 0">{{ e.offering.course_code }}</h4>
-      <div class="muted">{{ e.offering.course_name }}</div>
-      <div class="muted" style="margin-top: 6px">
-        Teacher: <b>{{ e.offering.teacher.username }}</b>
-      </div>
-
-      <div style="margin-top: 12px">
-        <a
-          class="btn"
-          href="{% url 'student_evaluate_offering' e.offering.id %}"
-        >
-          Evaluate
-        </a>
-      </div>
+  {% if enrollments %}
+  <section class="card subject-section">
+    <div class="subject-head">
+      <h3 class="subject-title">Your Evaluation Subjects</h3>
+      <span class="subject-pill">{{ enrollments|length }} Active</span>
     </div>
-    {% endfor %}
-  </div>
+
+    <div class="subject-grid">
+      {% for e in enrollments %}
+      <article class="subject-card">
+        <h4 class="subject-code">{{ e.offering.course_code }}</h4>
+        <p class="subject-name">{{ e.offering.course_name }}</p>
+        <div class="subject-meta">
+          <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
+          <div>Period: <b>{{ e.period.display_label }}</b></div>
+        </div>
+        <a class="btn" href="{% url 'student_evaluate_offering' e.offering.id %}">Evaluate</a>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 </div>
-{% endif %} {% endblock %}
+{% endblock %}

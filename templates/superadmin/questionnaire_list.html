@@ -148,7 +148,10 @@
           </td>
           <td>{{ r.updated_at }}</td>
           <td>
-            <div style="display: flex; gap: 6px">
+            <div style="display: flex; gap: 6px; justify-content: flex-end">
+              <a class="icon-btn delete" href="{% url 'questionnaire_delete' r.pk %}" title="Delete">
+                <i data-lucide="trash-2"></i>
+              </a>
               <button
                 type="button"
                 class="icon-btn edit js-open-edit"
@@ -157,9 +160,6 @@
               >
                 <i data-lucide="pencil"></i>
               </button>
-              <a class="icon-btn delete" href="{% url 'questionnaire_delete' r.pk %}" title="Delete">
-                <i data-lucide="trash-2"></i>
-              </a>
             </div>
           </td>
         </tr>
