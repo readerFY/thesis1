@@ -7,7 +7,7 @@
     <title>{% block title %}Supervisor | BISU TES{% endblock %}</title>
 
     <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -184,6 +184,26 @@
         border-radius: 999px;
         background: currentColor;
       }
+      .sidebar-context-label {
+        position: absolute;
+        top: 13px;
+        left: 54px;
+        z-index: 4;
+        display: inline-flex;
+        align-items: center;
+        min-height: 28px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--p2);
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow: none;
+        backdrop-filter: none;
+      }
 
       .nav {
         display: flex;
@@ -272,7 +292,7 @@
       }
 
       .main {
-        padding: 18px;
+        padding: 20px;
         min-width: 0;
         min-height: 0;
         overflow-x: hidden;
@@ -280,16 +300,62 @@
         overscroll-behavior: contain;
       }
       .card {
-        background: var(--card);
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.98)),
+          var(--card);
         border: 1px solid var(--border);
-        border-radius: 14px;
+        border-radius: 16px;
         padding: 16px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+        box-shadow:
+          0 10px 25px rgba(15, 23, 42, 0.05),
+          0 1px 0 rgba(255, 255, 255, 0.6) inset;
+      }
+      .card + .card {
+        margin-top: 14px;
+      }
+      .section-title {
+        margin: 0;
+        font-size: 20px;
+        color: var(--p);
+      }
+      .section-subtitle {
+        margin-top: 5px;
       }
       .row {
         display: flex;
         gap: 12px;
         flex-wrap: wrap;
+      }
+      .kpi-grid {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+      }
+      .kpi {
+        border-radius: 14px;
+        padding: 14px;
+        border: 1px solid var(--border);
+        background: linear-gradient(180deg, #ffffff, #fafbff);
+      }
+      .kpi .label {
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 700;
+      }
+      .kpi .value {
+        margin-top: 8px;
+        font-size: 30px;
+        line-height: 1.05;
+        font-weight: 900;
+        color: #111827;
+      }
+      .kpi .hint {
+        margin-top: 5px;
+        font-size: 12px;
+        color: var(--muted);
       }
       .btn {
         display: inline-block;
@@ -363,6 +429,7 @@
       .muted {
         color: var(--muted);
         font-size: 13px;
+        line-height: 1.45;
       }
       .messages {
         position: fixed;
@@ -489,6 +556,7 @@
       .layout.sidebar-collapsed .sidebar {
         padding: 52px 16px 14px;
       }
+      .layout.sidebar-collapsed .sidebar-context-label,
       .layout.sidebar-collapsed .side-title,
       .layout.sidebar-collapsed .sidebar-role,
       .layout.sidebar-collapsed .sidebar-description,
@@ -607,6 +675,12 @@
           height: 34px;
           border-radius: 10px;
           box-shadow: none;
+        }
+        .sidebar-context-label {
+          left: 54px;
+          max-width: calc(100vw - 120px);
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
       }
 
@@ -731,6 +805,13 @@
           <span class="burger-line"></span>
           <span class="burger-line"></span>
         </button>
+        {% for assignment in request.user.role_assignments.all %}
+        {% if assignment.role.role_name == "supervisor" %}
+        <div class="sidebar-context-label">
+          {% if assignment.supervisor_type %}{{ assignment.get_supervisor_type_display }}{% else %}Supervisor{% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
 
         <nav class="nav">
           <a

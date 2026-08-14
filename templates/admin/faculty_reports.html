@@ -18,36 +18,64 @@
     flex-direction: column;
     gap: 8px;
   }
+  .faculty-search-form {
+    margin-top: 10px;
+  }
+  .faculty-search-box {
+    width: min(320px, 100%);
+  }
+  .faculty-search-box input {
+    min-height: 40px;
+    font-size: 13px;
+    padding: 0 12px 0 40px;
+    background-position: 12px center;
+    background-size: 16px 16px;
+  }
+  .faculty-row-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 180px 160px;
+    gap: 12px;
+    padding: 0 12px;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .faculty-row-header span:last-child {
+    text-align: right;
+    justify-self: end;
+  }
   .faculty-row {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: #fff;
-    padding: 10px 12px;
-    display: flex;
+    border: 0;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 0;
+    background: transparent;
+    padding: 14px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 180px 160px;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-    transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+    gap: 12px;
+    box-shadow: none;
+    transition: background 0.14s ease, transform 0.14s ease;
+    position: relative;
+    overflow: visible;
+    z-index: 1;
   }
   .faculty-row:hover {
     transform: translateY(-1px);
-    border-color: rgba(129, 0, 123, 0.24);
     background: rgba(129, 0, 123, 0.03);
+    z-index: 2;
   }
   .faculty-row.active {
-    border-color: rgba(129, 0, 123, 0.34);
     background: rgba(129, 0, 123, 0.07);
+    z-index: 3;
   }
   .faculty-main {
-    flex: 1;
     min-width: 0;
     text-decoration: none;
     color: #1f2937;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    display: block;
   }
   .faculty-name {
     font-size: 16px;
@@ -57,6 +85,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .faculty-status-cell {
+    display: flex;
+    justify-content: flex-start;
   }
   .faculty-status-pill {
     font-size: 11px;
@@ -75,11 +107,6 @@
     border-color: rgba(6, 95, 70, 0.24);
     background: rgba(6, 95, 70, 0.08);
   }
-  .faculty-status-pill.approved {
-    color: #1d4ed8;
-    border-color: rgba(29, 78, 216, 0.24);
-    background: rgba(29, 78, 216, 0.08);
-  }
   .faculty-status-pill.pending {
     color: #b45309;
     border-color: rgba(180, 83, 9, 0.24);
@@ -88,8 +115,45 @@
   .action-icons {
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
     flex-wrap: wrap;
+  }
+  .download-menu {
+    position: relative;
+  }
+  .download-menu.is-open {
+    z-index: 30;
+  }
+  .download-options {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 150px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 16px 28px rgba(15, 23, 42, 0.12);
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 40;
+  }
+  .download-menu.is-open .download-options {
+    display: flex;
+  }
+  .download-option {
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: #334155;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .download-option:hover {
+    background: rgba(129, 0, 123, 0.06);
+    color: var(--p);
   }
   .report-icon-btn {
     width: 36px;
@@ -170,6 +234,23 @@
     font-weight: 700;
   }
   @media (max-width: 980px) {
+    .faculty-row-header,
+    .faculty-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .faculty-row-header span:last-child {
+      text-align: left;
+      justify-self: start;
+    }
+    .faculty-status-cell {
+      justify-content: flex-start;
+    }
+    .action-icons {
+      justify-content: flex-start;
+    }
+    .faculty-search-box {
+      width: 100%;
+    }
     .faculty-name {
       font-size: 16px;
     }
@@ -184,9 +265,6 @@
       {% else %}
       <div class="muted"><b>No evaluation period found.</b></div>
       {% endif %}
-      <div class="muted">
-        Select a faculty member and send the evaluation report.
-      </div>
     </div>
     <form method="get" class="period-mini" style="margin: 0">
       {% if q %}
@@ -221,21 +299,21 @@
       <div class="muted" style="font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em">
         Faculty List
       </div>
-      <form method="get" style="display: flex; gap: 8px; margin-top: 10px">
+      <form method="get" class="faculty-search-form">
         {% if selected_academic_year %}
         <input type="hidden" name="academic_year" value="{{ selected_academic_year }}" />
         {% endif %}
         {% if selected_semester %}
         <input type="hidden" name="semester" value="{{ selected_semester }}" />
         {% endif %}
-        <input
-          type="text"
-          name="q"
-          value="{{ q }}"
-          placeholder="Search faculty name..."
-          style="flex: 1; min-width: 0"
-        />
-        <button class="btn secondary" type="submit">Search</button>
+        <div class="faculty-search-box">
+          <input
+            type="text"
+            name="q"
+            value="{{ q }}"
+            placeholder="Search faculty name..."
+          />
+        </div>
       </form>
       {% if q %}
       <div style="margin-top: 8px">
@@ -249,6 +327,11 @@
       {% endif %}
 
       <div class="faculty-row-list">
+        <div class="faculty-row-header">
+          <span>Faculty</span>
+          <span>Status</span>
+          <span>Actions</span>
+        </div>
         {% for row in rows %}
         <div class="faculty-row {% if selected_teacher and selected_teacher.id == row.teacher.id %}active{% endif %}">
           <a
@@ -257,35 +340,44 @@
             title="View {{ row.list_display_name }}"
           >
             <span class="faculty-name">{{ row.list_display_name }}</span>
+          </a>
+
+          <div class="faculty-status-cell">
             {% if period and row.is_report_released %}
             <span class="faculty-status-pill sent">Sent</span>
-            {% elif period and row.requires_approval and row.is_report_approved %}
-            <span class="faculty-status-pill approved">Approved</span>
-            {% elif period and row.requires_approval %}
+            {% elif period and row.requires_approval and not row.is_report_approved %}
             <span class="faculty-status-pill pending">Awaiting Approval</span>
             {% else %}
             <span class="faculty-status-pill">Ready</span>
             {% endif %}
-          </a>
+          </div>
 
           <div class="action-icons">
             {% if period %}
-            <a
-              class="report-icon-btn"
-              href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              title="Export Faculty Report (PDF)"
-              aria-label="Export Faculty Report (PDF)"
-            >
-              <i data-lucide="file-text"></i>
-            </a>
-            <a
-              class="report-icon-btn"
-              href="{% url 'admin_faculty_reports_export_excel' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              title="Export Faculty Report (Excel)"
-              aria-label="Export Faculty Report (Excel)"
-            >
-              <i data-lucide="table"></i>
-            </a>
+            <div class="download-menu js-download-menu">
+              <button
+                class="report-icon-btn download-toggle"
+                type="button"
+                title="Download report"
+                aria-label="Download report"
+              >
+                <i data-lucide="download"></i>
+              </button>
+              <div class="download-options">
+                <a
+                  class="download-option"
+                  href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Download PDF
+                </a>
+                <a
+                  class="download-option"
+                  href="{% url 'admin_faculty_reports_export_excel' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Download Excel
+                </a>
+              </div>
+            </div>
             {% else %}
             <button
               class="report-icon-btn"
@@ -294,16 +386,7 @@
               title="Select a period first"
               aria-label="Select a period first"
             >
-              <i data-lucide="file-text"></i>
-            </button>
-            <button
-              class="report-icon-btn"
-              type="button"
-              disabled
-              title="Select a period first"
-              aria-label="Select a period first"
-            >
-              <i data-lucide="table"></i>
+              <i data-lucide="download"></i>
             </button>
             {% endif %}
 
@@ -375,4 +458,39 @@
     </div>
   </div>
 </div>
+<script>
+  (function () {
+    const menus = Array.from(document.querySelectorAll(".js-download-menu"));
+    if (!menus.length) return;
+
+    const closeAllMenus = () => {
+      menus.forEach((menu) => menu.classList.remove("is-open"));
+    };
+
+    menus.forEach((menu) => {
+      const toggle = menu.querySelector(".download-toggle");
+      if (!toggle) return;
+
+      toggle.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const shouldOpen = !menu.classList.contains("is-open");
+        closeAllMenus();
+        if (shouldOpen) {
+          menu.classList.add("is-open");
+        }
+      });
+
+      menu.addEventListener("mouseleave", function () {
+        menu.classList.remove("is-open");
+      });
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!event.target.closest(".js-download-menu")) {
+        closeAllMenus();
+      }
+    });
+  })();
+</script>
 {% endblock %}

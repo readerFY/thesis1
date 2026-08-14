@@ -88,6 +88,59 @@
     margin-top: 14px;
   }
 
+  .academic-year-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 10px;
+    min-width: 270px;
+    border-radius: 999px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: rgba(129, 0, 123, 0.07);
+    color: #5a0056;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .academic-year-pill select {
+    border: 0;
+    background: transparent;
+    color: #5a0056;
+    font-size: 12px;
+    font-weight: 800;
+    outline: none;
+    min-width: 148px;
+    padding-right: 18px;
+    line-height: 1.25;
+  }
+
+  .academic-year-pill select option {
+    color: #0f172a;
+    background: #ffffff;
+  }
+
+  .academic-year-pill select option:checked {
+    color: #ffffff;
+    background: #81007b;
+  }
+
+  .academic-year-filter-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-left: auto;
+    width: fit-content;
+  }
+
+  .academic-year-filter-wrap .edit-label {
+    width: 100%;
+    text-align: left;
+    align-self: stretch;
+  }
+
   .term-block {
     margin-top: 12px;
     border: 1px solid var(--border);
@@ -151,12 +204,45 @@
     transform: translateX(2px);
   }
 
+  .curriculum-view-cell {
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .curriculum-view-btn {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    transition:
+      transform 0.16s ease,
+      border-color 0.16s ease,
+      background-color 0.16s ease;
+  }
+
+  .curriculum-view-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(129, 0, 123, 0.3);
+    background: rgba(129, 0, 123, 0.05);
+  }
+
   .detail-title-wrap {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     width: 100%;
+  }
+
+  .curriculum-detail-title {
+    margin: 0;
+    color: var(--p);
   }
 
   .detail-icon-actions {
@@ -264,44 +350,135 @@
       grid-template-columns: 1fr;
     }
   }
+
+  .curriculum-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    margin-top: 0;
+  }
+
+  .curriculum-year-filter {
+    min-width: 270px;
+    max-width: 320px;
+    flex: 0 0 270px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: auto;
+  }
+
+  .curriculum-year-filter .edit-label {
+    width: 270px;
+    text-align: left;
+    align-self: flex-end;
+  }
+
+  .curriculum-search-row {
+    margin-top: 12px;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .curriculum-search-label {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .curriculum-search-box {
+    width: min(320px, 100%);
+  }
+
+  .curriculum-search-box input {
+    min-height: 40px;
+    font-size: 13px;
+    padding: 0 12px 0 40px;
+    background-position: 12px center;
+    background-size: 16px 16px;
+  }
+
+  @media (max-width: 860px) {
+    .curriculum-header-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .curriculum-year-filter {
+      min-width: 0;
+      max-width: none;
+      flex: 1 1 auto;
+      width: 100%;
+      align-items: flex-end;
+    }
+
+    .curriculum-search-row {
+      justify-content: stretch;
+      flex-wrap: wrap;
+    }
+
+    .curriculum-search-box {
+      width: 100%;
+      flex: 1 1 100%;
+    }
+  }
 </style>
 
 <div class="card">
   {% if not selected_curriculum %}
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Course Offerings</h2>
-      <div class="muted">Select a curriculum to assign instructor and section directly to curriculum subjects.</div>
+      <h2 style="margin: 0 0 12px; color: var(--p)">Course Offerings</h2>
       {% if not open_period %}
       <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
       {% endif %}
     </div>
   </div>
   {% else %}
-  <div class="row" style="align-items: center; gap: 8px; margin-top: 0">
-    <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
-      <i data-lucide="arrow-left"></i>
-    </a>
-    <div class="detail-title-wrap">
-      <div>
-        <h3 style="margin: 0; color: var(--p)">{{ selected_curriculum.curriculum_name }}</h3>
-        <div class="muted">
-          {% if academic_year_filter %}
-          Academic Year: <b>AY {{ academic_year_filter }}</b>
-          {% else %}
-          Select an academic year to start assigning instructor and section.
-          {% endif %}
+  <form method="get" style="margin-top: 0">
+    <input type="hidden" name="curriculum" value="{{ selected_curriculum.id }}" />
+    <div class="curriculum-header-row">
+      <div class="row" style="align-items: center; gap: 8px; margin-top: 0">
+        <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
+          <i data-lucide="arrow-left"></i>
+        </a>
+        <div class="detail-title-wrap">
+          <div>
+            <h2 class="curriculum-detail-title">{{ selected_curriculum.curriculum_name }}</h2>
+          </div>
+        </div>
+      </div>
+      <div class="curriculum-year-filter">
+        <label class="edit-label">Academic Year</label>
+        <div class="academic-year-pill">
+          <select name="academic_year">
+            <option value="">Select Academic Year</option>
+            {% for ay in academic_year_options %}
+            <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
+            {% endfor %}
+          </select>
         </div>
       </div>
     </div>
-  </div>
-  <div style="margin-top: 8px; border-top: 1px solid var(--border)"></div>
+    <div style="margin-top: 8px; border-top: 1px solid var(--border)"></div>
+    <div class="curriculum-search-row">
+      <label class="edit-label curriculum-search-label" for="curriculum-search-input">Search</label>
+      <div class="curriculum-search-box">
+        <input
+          id="curriculum-search-input"
+          name="q"
+          value="{{ q }}"
+          placeholder="Search curriculum, code, title, or year/semester..."
+        />
+      </div>
+    </div>
+  </form>
   {% endif %}
 
+  {% if not selected_curriculum %}
   <form method="get" style="margin-top: 12px">
-    {% if selected_curriculum %}
-    <input type="hidden" name="curriculum" value="{{ selected_curriculum.id }}" />
-    {% endif %}
     <div class="row">
       <div style="flex: 2; min-width: 240px">
         <label class="edit-label">Search</label>
@@ -311,25 +488,20 @@
           placeholder="Search curriculum, code, title, or year/semester..."
         />
       </div>
-      <div style="flex: 1; min-width: 200px">
+      <div class="academic-year-filter-wrap">
         <label class="edit-label">Academic Year</label>
-        <select name="academic_year">
-          <option value="">Select Academic Year</option>
-          {% for ay in academic_year_options %}
-          <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
-          {% endfor %}
-        </select>
+        <div class="academic-year-pill">
+          <select name="academic_year">
+            <option value="">Select Academic Year</option>
+            {% for ay in academic_year_options %}
+            <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
+            {% endfor %}
+          </select>
+        </div>
       </div>
     </div>
-    <div class="edit-actions" style="margin-top: 10px">
-      <button class="btn" type="submit">Apply</button>
-      {% if selected_curriculum %}
-      <a class="btn secondary" href="{% url 'course_offering_list' %}?curriculum={{ selected_curriculum.id }}">Clear</a>
-      {% else %}
-      <a class="btn secondary" href="{% url 'course_offering_list' %}">Clear</a>
-      {% endif %}
-    </div>
   </form>
+  {% endif %}
 
   {% if not selected_curriculum %}
   <div style="margin-top: 12px">
@@ -340,6 +512,7 @@
           <th>Course</th>
           <th>Subjects</th>
           <th>Assigned Classes</th>
+          <th>View</th>
         </tr>
       </thead>
       <tbody>
@@ -356,6 +529,16 @@
           <td>{% if curriculum.course.code %}{{ curriculum.course.code }} - {% endif %}{{ curriculum.course.name }}</td>
           <td>{{ curriculum.subjects_count }}</td>
           <td>{{ curriculum.offerings_count }}</td>
+          <td class="curriculum-view-cell">
+            <a
+              class="curriculum-view-btn"
+              href="{% url 'course_offering_list' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if academic_year_filter %}&academic_year={{ academic_year_filter|urlencode }}{% endif %}"
+              aria-label="View {{ curriculum.curriculum_name }}"
+              title="View curriculum"
+            >
+              <i data-lucide="eye"></i>
+            </a>
+          </td>
         </tr>
         {% empty %}
         <tr>

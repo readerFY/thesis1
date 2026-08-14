@@ -1,6 +1,54 @@
 {% extends "teacher/base_teacher.html" %} {% block title %}Teacher Dashboard |
 BISU TES{% endblock %} {% block content %}
 <style>
+  .teacher-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .teacher-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+  .teacher-hero::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -80px;
+    bottom: -95px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(129, 0, 123, 0.17) 0%, rgba(129, 0, 123, 0) 72%);
+  }
+  .teacher-hero-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .teacher-hero-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(22px, 3.2vw, 28px);
+    line-height: 1.14;
+    letter-spacing: 0.01em;
+  }
+  .teacher-hero-subtitle {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 14px;
+    max-width: 700px;
+  }
   .subject-grid {
     margin-top: 14px;
     display: grid;
@@ -97,14 +145,18 @@ BISU TES{% endblock %} {% block content %}
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
     gap: 14px;
-    align-items: start;
+    align-items: stretch;
   }
   .section-chart-card {
     margin-top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
   }
   .section-chart-wrap {
     margin-top: 12px;
     height: 280px;
+    flex: 1;
   }
   .section-chart-wrap.compact {
     height: 220px;
@@ -123,6 +175,7 @@ BISU TES{% endblock %} {% block content %}
   .comment-scroll-shell {
     margin-top: 12px;
     height: 280px;
+    flex: 1;
     overflow: hidden;
     position: relative;
     border: 1px solid rgba(129, 0, 123, 0.14);
@@ -205,68 +258,77 @@ BISU TES{% endblock %} {% block content %}
       animation: none;
     }
   }
-  .period-mini {
+  .period-chip {
     display: inline-flex;
     align-items: center;
-    padding: 6px 10px;
+    gap: 8px;
+    padding: 7px 12px;
     border-radius: 999px;
-    border: 1px solid rgba(129, 0, 123, 0.22);
-    background: rgba(129, 0, 123, 0.07);
+    border: 1px solid rgba(129, 0, 123, 0.24);
+    background: rgba(255, 255, 255, 0.75);
     color: #5a0056;
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     white-space: nowrap;
   }
-  .period-mini select {
+  .period-chip select {
     border: 0;
     background: transparent;
     color: #5a0056;
-    font-weight: 800;
+    font-weight: 900;
     outline: none;
     min-width: 210px;
   }
-  .period-mini select option {
+  .period-chip select option {
     color: #0f172a;
     background: #ffffff;
   }
-  .period-mini select option:checked {
+  .period-chip select option:checked {
     color: #ffffff;
     background: #81007b;
   }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
   .kpi {
+    border-radius: 15px;
     border: 1px solid rgba(129, 0, 123, 0.14);
-    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.08);
+    padding: 14px 15px;
+    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.07);
   }
-  .kpi:nth-child(1) {
-    background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
-  }
-  .kpi:nth-child(2) {
-    background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
-  }
+  .kpi:nth-child(1),
   .kpi:nth-child(3) {
-    background: linear-gradient(135deg, #fff2f3 0%, #ffe7ea 100%);
+    background: linear-gradient(135deg, #fff4fc 0%, #f9edff 100%);
   }
+  .kpi:nth-child(2),
   .kpi:nth-child(4) {
-    background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
+    background: linear-gradient(135deg, #ecf8ff 0%, #e9f2ff 100%);
   }
   @media (max-width: 1100px) {
     .charts-grid {
       grid-template-columns: 1fr;
     }
   }
+  @media (max-width: 860px) {
+    .kpi-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
-<div class="card">
-  <div
-    class="row"
-    style="justify-content: space-between; align-items: flex-start"
-  >
+<div class="teacher-shell">
+<div class="teacher-hero">
+  <div class="teacher-hero-head">
     <div>
-      <h2 class="section-title" style="font-size: 24px">Welcome, {{ request.user.username }}!</h2>
-      <div class="muted section-subtitle">
+      <h2 class="teacher-hero-title">Welcome, {{ request.user.username }}!</h2>
+      <div class="teacher-hero-subtitle">
         Track your evaluation status and view your assigned class codes.
       </div>
     </div>
-    <form method="get" class="period-mini" style="gap: 8px; margin: 0">
+    <form method="get" class="period-chip" style="margin: 0">
       <span>Period:</span>
       <select name="period" onchange="this.form.submit()">
         {% if period_options %}
@@ -281,34 +343,34 @@ BISU TES{% endblock %} {% block content %}
       </select>
     </form>
   </div>
+</div>
 
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="label">My Subjects</div>
-      <div class="value">{{ total_offerings|default:"0" }}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">My Students</div>
-      <div class="value">{{ total_joined_students|default:"0" }}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Overall SET Rating</div>
-      {% if can_view_ratings %}
-      <div class="value">{{ overall_set_rating|floatformat:2 }}</div>
-      {% else %}
-      <div class="value">N/A</div>
-      <div class="hint">{{ rating_status_message }}</div>
-      {% endif %}
-    </div>
-    <div class="kpi">
-      <div class="label">Overall SEF Rating</div>
-      {% if can_view_ratings %}
-      <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
-      {% else %}
-      <div class="value">N/A</div>
-      <div class="hint">{{ rating_status_message }}</div>
-      {% endif %}
-    </div>
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="label">My Subjects</div>
+    <div class="value">{{ total_offerings|default:"0" }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">My Students</div>
+    <div class="value">{{ total_joined_students|default:"0" }}</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Overall SET Rating</div>
+    {% if can_view_ratings %}
+    <div class="value">{{ overall_set_rating|floatformat:2 }}</div>
+    {% else %}
+    <div class="value">N/A</div>
+    <div class="hint">{{ rating_status_message }}</div>
+    {% endif %}
+  </div>
+  <div class="kpi">
+    <div class="label">Overall SEF Rating</div>
+    {% if can_view_ratings %}
+    <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
+    {% else %}
+    <div class="value">N/A</div>
+    <div class="hint">{{ rating_status_message }}</div>
+    {% endif %}
   </div>
 </div>
 
@@ -367,6 +429,7 @@ BISU TES{% endblock %} {% block content %}
     </div>
     {% endif %}
   </div>
+</div>
 </div>
 
 {{ class_rating_chart_labels|json_script:"teacher-class-rating-labels" }}

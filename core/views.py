@@ -105,6 +105,41 @@ def _base_template_for_role(role):
     return mapping.get(role, "student/base_student.html")
 
 
+def _profile_role_display(user, preferred_role=None):
+    assigned_roles = role_names_for_user(user)
+    ordered_roles = []
+
+    preferred = (preferred_role or "").strip().lower()
+    if preferred and preferred in assigned_roles:
+        ordered_roles.append(preferred)
+
+    for role_name in ("superadmin", "admin", "supervisor", "teacher", "student"):
+        if role_name in assigned_roles and role_name not in ordered_roles:
+            ordered_roles.append(role_name)
+
+    if not ordered_roles:
+        ordered_roles.append(primary_role_for_user(user))
+
+    supervisor_assignment = (
+        user.role_assignments.filter(role__role_name="supervisor")
+        .select_related("role")
+        .first()
+    )
+    supervisor_type = (getattr(supervisor_assignment, "supervisor_type", "") or "").strip().lower()
+    supervisor_type_label = dict(UserProfile.SUPERVISOR_TYPE_CHOICES).get(
+        supervisor_type,
+        supervisor_type.title(),
+    )
+
+    labels = []
+    for role_name in ordered_roles:
+        label = role_label(role_name)
+        if role_name == "supervisor" and supervisor_type:
+            label = f"{label} ({supervisor_type_label})"
+        labels.append(label)
+    return " | ".join(labels)
+
+
 def _is_admin_role(user):
     return role_of(user) in {"admin", "superadmin"}
 
@@ -2914,34 +2949,28 @@ def home(request):
 
 @login_required
 def user_profile(request):
+    return _render_user_profile(request)
+
+
+def _render_user_profile(request, forced_role=None, redirect_name="user_profile"):
     role = role_of(request.user) or "student"
+    effective_role = forced_role or role
     profile, _ = UserProfile.objects.get_or_create(
         user=request.user,
     )
-    supervisor_assignment = (
-        request.user.role_assignments.filter(role__role_name="supervisor")
-        .select_related("role")
-        .first()
-    )
-    supervisor_type = (getattr(supervisor_assignment, "supervisor_type", "") or "").strip().lower()
-    supervisor_type_label = dict(UserProfile.SUPERVISOR_TYPE_CHOICES).get(
-        supervisor_type,
-        supervisor_type.title(),
-    )
-    role_display = role_label(role)
-    if role == "supervisor" and supervisor_type:
-        role_display = f"{role_display} ({supervisor_type_label})"
+    role_display = _profile_role_display(request.user, preferred_role=effective_role)
 
     form = UserProfileUpdateForm(
         request.POST or None,
         user=request.user,
         profile=profile,
+        role_display=role_display,
     )
 
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Profile updated successfully.")
-        return redirect("user_profile")
+        return redirect(redirect_name)
 
     first_name = (request.user.first_name or "").strip()
     last_name = (request.user.last_name or "").strip()
@@ -2956,7 +2985,7 @@ def user_profile(request):
         {
             "active": "profile",
             "form": form,
-            "base_template": _base_template_for_role(role),
+            "base_template": _base_template_for_role(effective_role),
             "role_label": role_display,
             "profile_full_name": full_name,
             "profile_initials": initials,
@@ -2966,6 +2995,13 @@ def user_profile(request):
             "profile_date_joined": request.user.date_joined,
         },
     )
+
+
+@login_required
+def teacher_profile(request):
+    if not _can_access_teacher_panel(request.user):
+        return redirect("home")
+    return _render_user_profile(request, forced_role="teacher", redirect_name="teacher_profile")
 
 
 def signup(request):
@@ -3194,7 +3230,9 @@ def supervisor_dashboard(request):
     if role_of(request.user) != "supervisor":
         return redirect("home")
 
-    period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
+    period_options = list(EvaluationPeriod.objects.order_by("-start_date", "-id"))
+    period, selected_year, selected_semester = _select_period_from_list(period_options, request)
+    year_options, semester_options = _period_filter_options(period_options)
     teachers_qs, assignment_scope, has_assignment_scope, supervisor_type = _supervisor_assigned_teachers(
         request.user,
         period=period,
@@ -3326,7 +3364,13 @@ def supervisor_dashboard(request):
         {
             "active": "dashboard",
             "period": period,
-            "rows": rows,
+            "period_options": period_options,
+            "selected_period_id": str(period.id) if period else "",
+            "selected_academic_year": selected_year,
+            "selected_semester": selected_semester,
+            "period_year_options": year_options,
+            "period_semester_options": semester_options,
+            "rows": pending_rows,
             "pending_rows": pending_rows,
             "assigned_count": len(rows),
             "pending_count": len(pending_rows),

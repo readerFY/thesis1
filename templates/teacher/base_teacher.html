@@ -168,6 +168,26 @@
         border-radius: 999px;
         background: currentColor;
       }
+      .sidebar-context-label {
+        position: absolute;
+        top: 10px;
+        left: 54px;
+        z-index: 4;
+        display: inline-flex;
+        align-items: center;
+        min-height: 34px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--p);
+        font-size: 11px;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow: none;
+      }
 
       .layout {
         display: grid;
@@ -348,6 +368,7 @@
       .layout.sidebar-collapsed .sidebar {
         padding: 52px 16px 14px;
       }
+      .layout.sidebar-collapsed .sidebar-context-label,
       .layout.sidebar-collapsed .side-title-text,
       .layout.sidebar-collapsed .sidebar-role,
       .layout.sidebar-collapsed .sidebar-description,
@@ -698,6 +719,12 @@
           border-radius: 10px;
           box-shadow: none;
         }
+        .sidebar-context-label {
+          left: 54px;
+          max-width: calc(100vw - 120px);
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
       }
 
       /* Unified shell theme across all role panels */
@@ -804,6 +831,7 @@
           <span class="burger-line"></span>
           <span class="burger-line"></span>
         </button>
+        <div class="sidebar-context-label">Teacher</div>
 
         <nav class="nav">
           <a
@@ -843,7 +871,7 @@
         <div class="nav-footer">
           <nav class="nav">
             <a
-              href="{% url 'user_profile' %}"
+              href="{% url 'teacher_profile' %}"
               class="{% if active == 'profile' %}active{% endif %}"
               title="My Profile"
             >

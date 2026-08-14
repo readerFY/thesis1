@@ -871,7 +871,7 @@ class UserProfileUpdateForm(forms.Form):
         widget=forms.EmailInput(attrs={"placeholder": "you@bisu.edu.ph"}),
     )
 
-    def __init__(self, *args, user=None, profile=None, **kwargs):
+    def __init__(self, *args, user=None, profile=None, role_display=None, **kwargs):
         self.user = user
         self.profile = profile
         initial = kwargs.get("initial", {})
@@ -880,7 +880,9 @@ class UserProfileUpdateForm(forms.Form):
             initial.setdefault("first_name", user.first_name)
             initial.setdefault("last_name", user.last_name)
             initial.setdefault("email", user.email)
-        if user:
+        if role_display:
+            initial["role"] = role_display
+        elif user:
             resolved_role = primary_role_for_user(user)
             resolved_role_label = role_label(resolved_role)
             if resolved_role == "supervisor":

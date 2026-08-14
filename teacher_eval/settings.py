@@ -17,6 +17,26 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def load_simple_env(env_path: Path) -> None:
+    if not env_path.exists():
+        return
+
+    for raw_line in env_path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+
+        key, value = line.split('=', 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+load_simple_env(BASE_DIR / '.env')
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -89,7 +109,7 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': os.getenv('MYSQL_ENGINE', 'teacher_eval.mysql_compat'),
-            'NAME': os.getenv('MYSQL_DATABASE', 'tes_db'),
+            'NAME': os.getenv('MYSQL_DATABASE', 'eval_system_db'),
             'USER': os.getenv('MYSQL_USER', 'root'),
             'PASSWORD': os.getenv('MYSQL_PASSWORD', ''),
             'HOST': os.getenv('MYSQL_HOST', '127.0.0.1'),

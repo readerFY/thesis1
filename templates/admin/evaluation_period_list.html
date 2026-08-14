@@ -2,6 +2,50 @@
 {% block title %}Evaluation Periods | BISU TES{% endblock %}
 {% block content %}
 <style>
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: #475569;
+  }
+
+  .status-badge i,
+  .status-badge svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .status-badge.open {
+    color: #15803d;
+    border-color: rgba(21, 128, 61, 0.24);
+    background: rgba(21, 128, 61, 0.08);
+  }
+
+  .status-badge.closed {
+    color: #b45309;
+    border-color: rgba(180, 83, 9, 0.24);
+    background: rgba(180, 83, 9, 0.08);
+  }
+
+  .action-cell {
+    text-align: left;
+  }
+
+  .action-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .edit-modal {
     position: fixed;
     inset: 0;
@@ -135,20 +179,19 @@
           </td>
           <td>
             {% if r.is_open %}
-            <span class="pill">Open</span>
+            <span class="status-badge open">
+              <i data-lucide="badge-check"></i>
+              <span>Open</span>
+            </span>
             {% else %}
-            <span class="pill">Closed</span>
+            <span class="status-badge closed">
+              <i data-lucide="circle-off"></i>
+              <span>Closed</span>
+            </span>
             {% endif %}
           </td>
-          <td>
-            <div style="display: flex; gap: 6px; align-items: center">
-              <form method="post" action="{% url 'evaluation_period_toggle_open' r.pk %}" style="margin: 0">
-                {% csrf_token %}
-                <button class="btn secondary" type="submit" style="padding: 6px 10px; font-size: 11px">
-                  {% if r.is_open %}Close{% else %}Open{% endif %}
-                </button>
-              </form>
-
+          <td class="action-cell">
+            <div class="action-buttons">
               <button
                 type="button"
                 class="icon-btn edit js-open-modal"

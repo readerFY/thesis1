@@ -2,15 +2,58 @@
 {% block title %}Supervisor Dashboard | BISU TES{% endblock %}
 {% block content %}
 <style>
+  .supervisor-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .supervisor-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+  .supervisor-hero::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -80px;
+    bottom: -95px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(129, 0, 123, 0.17) 0%, rgba(129, 0, 123, 0) 72%);
+  }
+  .supervisor-hero-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .supervisor-hero-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(22px, 3.2vw, 28px);
+    line-height: 1.14;
+    letter-spacing: 0.01em;
+  }
   .teacher-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 12px;
-    margin-top: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
   }
   .period-mini {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     padding: 6px 10px;
     border-radius: 999px;
     border: 1px solid rgba(129, 0, 123, 0.22);
@@ -20,32 +63,71 @@
     font-weight: 800;
     white-space: nowrap;
   }
+  .period-mini select {
+    width: auto;
+    border: 0;
+    background: transparent;
+    color: #5a0056;
+    font-weight: 800;
+    outline: none;
+    min-width: 210px;
+    min-height: auto;
+    padding: 0 20px 0 0;
+    line-height: 1.2;
+  }
+  .period-mini select option {
+    color: #0f172a;
+    background: #ffffff;
+  }
+  .period-mini select option:checked {
+    color: #ffffff;
+    background: #81007b;
+  }
   .teacher-meta {
     margin-top: 8px;
     color: var(--muted);
     font-size: 12px;
     line-height: 1.45;
   }
-  .dashboard-kpi-row {
-    margin-top: 14px;
-  }
-  .dashboard-kpi-card {
-    flex: 1;
-    min-width: 220px;
-    border: 1px solid rgba(129, 0, 123, 0.14);
-    box-shadow: 0 10px 22px rgba(26, 35, 68, 0.08);
-  }
-  .dashboard-kpi-row .dashboard-kpi-card:nth-child(1) {
+  .kpi:nth-child(1) {
     background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
   }
-  .dashboard-kpi-row .dashboard-kpi-card:nth-child(2) {
+  .kpi:nth-child(2) {
     background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
   }
-  .dashboard-kpi-row .dashboard-kpi-card:nth-child(3) {
+  .kpi:nth-child(3) {
     background: linear-gradient(135deg, #fff2f3 0%, #ffe7ea 100%);
   }
-  .dashboard-kpi-row .dashboard-kpi-card:nth-child(4) {
+  .kpi:nth-child(4) {
     background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
+  }
+  .faculty-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+  }
+  .faculty-panel {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(250, 251, 255, 0.78) 100%);
+    border: 1px solid rgba(129, 0, 123, 0.1);
+    box-shadow:
+      0 8px 18px rgba(15, 23, 42, 0.03),
+      0 1px 0 rgba(255, 255, 255, 0.7) inset;
+    backdrop-filter: blur(4px);
+  }
+  .subject-body {
+    padding: 14px;
+  }
+  .faculty-card h4 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: #111827;
+  }
+  .teacher-action-row {
+    margin-top: 12px;
   }
   .report-preview-modal {
     position: fixed;
@@ -191,137 +273,129 @@
     display: none !important;
   }
   @media (max-width: 860px) {
+    .kpi-grid {
+      grid-template-columns: 1fr;
+    }
     .preview-kpi-grid {
       grid-template-columns: 1fr;
     }
   }
 </style>
 
-<div{% if request.GET.view != 'history' %} class="card"{% endif %}>
-  {% if request.GET.view != 'history' %}
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
-    <div>
-      <h2 style="margin: 0; color: var(--p); font-size: 24px">Welcome, {{ request.user.username }}!</h2>
-      <div class="muted">
-        {% if supervisor_type == "dean" %}
-        Review assigned evaluations and approve reports before secretary release.
-        {% else %}
-        Evaluate your assigned faculty members using Annex B (SEF). No code entry required.
-        {% endif %}
+{% if request.GET.view != 'history' %}
+<div class="supervisor-shell">
+  <section class="supervisor-hero">
+    <div class="supervisor-hero-head">
+      <div>
+        <h2 class="supervisor-hero-title">Welcome, {{ request.user.username }}!</h2>
       </div>
+      <form method="get" class="period-mini" style="margin: 0">
+        <span>Period:</span>
+        <select name="period" onchange="this.form.submit()">
+          {% if period_options %}
+          {% for p in period_options %}
+          <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
+            {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
+          </option>
+          {% endfor %}
+          {% else %}
+          <option value="">No Period Selected</option>
+          {% endif %}
+        </select>
+      </form>
     </div>
-    <div class="period-mini">
-      {% if period %}
-      A.Y. {{ period.academic_year|default:"N/A" }} | {{ period.get_semester_display }}
-      {% else %}
-      No Open Period
-      {% endif %}
-    </div>
-  </div>
+  </section>
 
-  <div class="row dashboard-kpi-row">
-    <div class="card dashboard-kpi-card">
-      <div class="muted">Assigned Faculty</div>
-      <div style="font-size: 28px; font-weight: 900">{{ assigned_count }}</div>
-      <div class="muted">Faculty members available in your panel.</div>
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="label">Assigned Faculty</div>
+      <div class="value">{{ assigned_count }}</div>
     </div>
 
-    <div class="card dashboard-kpi-card">
-      <div class="muted">Pending Evaluations</div>
-      <div style="font-size: 28px; font-weight: 900">{{ pending_count }}</div>
-      <div class="muted">Faculty not yet evaluated this period.</div>
+    <div class="kpi">
+      <div class="label">Pending Evaluations</div>
+      <div class="value">{{ pending_count }}</div>
     </div>
 
     {% if supervisor_type == "dean" %}
-    <div class="card dashboard-kpi-card">
-      <div class="muted">Report Approvals</div>
-      <div style="font-size: 28px; font-weight: 900">{{ approval_count }}</div>
-      <div class="muted">Teachers awaiting dean approval this period.</div>
+    <div class="kpi">
+      <div class="label">Report Approvals</div>
+      <div class="value">{{ approval_count }}</div>
+      <div class="hint">Teachers awaiting dean approval this period.</div>
       {% if latest_approval %}
-      <div class="muted" style="margin-top: 6px">
+      <div class="hint">
         Last approved: {{ latest_approval.approved_at|date:"M d, Y h:i A" }}
       </div>
       {% endif %}
     </div>
     {% endif %}
 
-    <div class="card dashboard-kpi-card">
-      <div class="muted">Submitted Evaluations</div>
-      <div style="font-size: 28px; font-weight: 900">{{ submission_count }}</div>
-      <div class="muted">Faculty already evaluated this period.</div>
+    <div class="kpi">
+      <div class="label">Submitted Evaluations</div>
+      <div class="value">{{ submission_count }}</div>
       {% if latest_submission %}
-      <div class="muted" style="margin-top: 6px">
+      <div class="hint">
         Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}
       </div>
       {% endif %}
     </div>
-  </div>
+  </section>
 
-  <div class="card" style="margin-top: 16px">
+  <section class="card faculty-panel">
     <div class="row" style="justify-content: space-between; align-items: center">
-      <h3 style="margin: 0; color: var(--p)">Faculty for Evaluation</h3>
+      <h3 class="section-title" style="font-size: 18px">Faculty for Evaluation</h3>
       <span class="pill">{{ pending_count }} pending</span>
     </div>
 
     {% if rows %}
     <div class="teacher-grid">
       {% for row in rows %}
-      <div class="card">
-        <h4 style="margin: 0">{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+      <div class="faculty-card">
+        <div class="subject-body">
+        <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
         <div class="teacher-meta">
           <div>College: <b>{{ row.college|default:"-" }}</b></div>
           <div>Department: <b>{{ row.department|default:"-" }}</b></div>
           <div>Course: <b>{{ row.course|default:"-" }}</b></div>
         </div>
 
-        <div style="margin-top: 10px">
-          {% if row.is_submitted %}
-          <span class="pill">Submitted</span>
-          {% else %}
-          <span class="pill">Pending</span>
-          {% endif %}
-        </div>
-
-        <div class="teacher-meta">
-          <div>Score: <b>{% if row.score != None %}{{ row.score }}{% else %}-{% endif %}</b></div>
-          <div>Rating: <b>{% if row.rating != None %}{{ row.rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
-        </div>
-
-        <div style="margin-top: 12px">
-          {% if period and not row.is_submitted %}
+        <div class="teacher-action-row">
+          {% if period and period.is_open %}
           <a class="btn" href="{% url 'supervisor_evaluate_teacher' row.teacher.id %}">Evaluate</a>
-          {% elif row.is_submitted %}
-          <span class="muted">Already submitted</span>
           {% else %}
           <span class="muted">Evaluation period is closed</span>
           {% endif %}
+        </div>
         </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
     <div class="muted" style="margin-top: 12px">
-      No faculty members are currently assigned to your panel.
+      No faculty members are currently pending in your panel for this period.
       {% if not has_assignment_scope %}
       Ask admin/superadmin to set your college/department/course assignment.
       {% endif %}
     </div>
     {% endif %}
-  </div>
-  {% endif %}
+  </section>
 
-  {% if supervisor_type == "dean" and request.GET.view != 'history' %}
-  <div class="card" style="margin-top: 16px">
+  {% if supervisor_type == "dean" %}
+  <section class="card">
     <div class="row" style="justify-content: space-between; align-items: center">
-      <h3 style="margin: 0; color: var(--p)">Report Approval Queue</h3>
+      <h3 class="section-title" style="font-size: 18px">Report Approval Queue</h3>
       <span class="pill">{{ approval_pending_count }} pending</span>
+    </div>
+    <div class="muted section-subtitle">
+      Review faculty report previews and approve them before secretary release.
     </div>
 
     {% if approval_rows %}
     <div class="teacher-grid">
       {% for row in approval_rows %}
-      <div class="card">
-        <h4 style="margin: 0">{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+      <div class="faculty-card">
+        <div class="subject-body">
+        <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
         <div class="teacher-meta">
           <div>College: <b>{{ row.college|default:"-" }}</b></div>
           <div>Department: <b>{{ row.department|default:"-" }}</b></div>
@@ -352,8 +426,8 @@
         </div>
         {% endif %}
 
-        <div style="margin-top: 12px">
-          {% if period and not row.is_approved %}
+        <div class="teacher-action-row">
+          {% if period and period.is_open and not row.is_approved %}
           <div class="row" style="gap: 8px; flex-wrap: wrap; margin: 0">
             <button
               type="button"
@@ -399,53 +473,55 @@
           <span class="muted">Evaluation period is closed</span>
           {% endif %}
         </div>
+        </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
     <div class="muted" style="margin-top: 12px">No report approvals pending in your scope.</div>
     {% endif %}
-  </div>
-  {% endif %}
-
-  {% if request.GET.view == 'history' %}
-  <div class="card" id="submission-history" style="margin-top: 0">
-    <div class="row" style="justify-content: space-between; align-items: center">
-      <h3 style="margin: 0; color: var(--p)">My Previous Submissions</h3>
-      <span class="pill">{{ submission_history|length }} total</span>
-    </div>
-
-    {% if submission_history %}
-    <div style="overflow-x: auto; margin-top: 12px">
-      <table style="width: 100%; border-collapse: collapse; font-size: 13px">
-        <thead>
-          <tr style="text-align: left; border-bottom: 1px solid var(--border)">
-            <th style="padding: 8px">Faculty</th>
-            <th style="padding: 8px">Period</th>
-            <th style="padding: 8px">Score</th>
-            <th style="padding: 8px">Rating</th>
-            <th style="padding: 8px">Submitted At</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in submission_history %}
-          <tr style="border-bottom: 1px solid var(--border)">
-            <td style="padding: 8px">{{ item.teacher.get_full_name|default:item.teacher.username }}</td>
-            <td style="padding: 8px">{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
-            <td style="padding: 8px">{{ item.total_questionnaire_score|default:"-" }}</td>
-            <td style="padding: 8px">{% if item.computed_rating %}{{ item.computed_rating|floatformat:2 }}{% else %}-{% endif %}</td>
-            <td style="padding: 8px">{{ item.created_at|date:"M d, Y h:i A" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="muted" style="margin-top: 12px">No submissions yet.</div>
-    {% endif %}
-  </div>
+  </section>
   {% endif %}
 </div>
+{% endif %}
+
+{% if request.GET.view == 'history' %}
+<div class="card" id="submission-history" style="margin-top: 0">
+  <div class="row" style="justify-content: space-between; align-items: center">
+    <h3 style="margin: 0; color: var(--p)">My Previous Submissions</h3>
+    <span class="pill">{{ submission_history|length }} total</span>
+  </div>
+
+  {% if submission_history %}
+  <div style="overflow-x: auto; margin-top: 12px">
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px">
+      <thead>
+        <tr style="text-align: left; border-bottom: 1px solid var(--border)">
+          <th style="padding: 8px">Faculty</th>
+          <th style="padding: 8px">Period</th>
+          <th style="padding: 8px">Score</th>
+          <th style="padding: 8px">Rating</th>
+          <th style="padding: 8px">Submitted At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in submission_history %}
+        <tr style="border-bottom: 1px solid var(--border)">
+          <td style="padding: 8px">{{ item.teacher.get_full_name|default:item.teacher.username }}</td>
+          <td style="padding: 8px">{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
+          <td style="padding: 8px">{{ item.total_questionnaire_score|default:"-" }}</td>
+          <td style="padding: 8px">{% if item.computed_rating %}{{ item.computed_rating|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td style="padding: 8px">{{ item.created_at|date:"M d, Y h:i A" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="muted" style="margin-top: 12px">No submissions yet.</div>
+  {% endif %}
+</div>
+{% endif %}
 <div class="report-preview-modal" id="report-preview-modal" aria-hidden="true">
   <div class="report-preview-card" role="dialog" aria-modal="true" aria-labelledby="report-preview-title">
     <div class="row" style="justify-content: space-between; align-items: center">

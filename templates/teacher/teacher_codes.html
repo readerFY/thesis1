@@ -206,6 +206,10 @@
       <div class="subject-body">
         <div class="subject-meta">
           <span>Semester: <b>{{ r.offering.get_semester_display }}</b></span>
+          <span>
+            Class:
+            <b>{% if r.offering.year_level or r.offering.section %}{{ r.offering.year_level|default:"" }}{{ r.offering.section|default:"" }}{% else %}-{% endif %}</b>
+          </span>
         </div>
 
         <div class="subject-stats">

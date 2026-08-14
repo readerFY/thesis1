@@ -177,6 +177,26 @@
         border-radius: 999px;
         background: currentColor;
       }
+      .sidebar-context-label {
+        position: absolute;
+        top: 10px;
+        left: 54px;
+        z-index: 4;
+        display: inline-flex;
+        align-items: center;
+        min-height: 34px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--p);
+        font-size: 11px;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow: none;
+      }
 
       .nav {
         display: flex;
@@ -374,6 +394,7 @@
       }
       input[type="text"],
       input[type="email"],
+      input[type="date"],
       input[type="number"],
       input[type="password"],
       input[type="file"],
@@ -384,6 +405,10 @@
         border: 1px solid var(--border);
         border-radius: 12px;
         outline: none;
+        font-family: inherit;
+        font-size: 16px;
+        color: #111827;
+        background-color: #fff;
       }
       input[type="search"]:not([type="hidden"]),
       input[name="q"]:not([type="hidden"]),
@@ -487,6 +512,9 @@
       .layout.sidebar-collapsed .sidebar-role,
       .layout.sidebar-collapsed .sidebar-description,
       .layout.sidebar-collapsed .nav-label {
+        display: none;
+      }
+      .layout.sidebar-collapsed .sidebar-context-label {
         display: none;
       }
       .layout.sidebar-collapsed .nav a,
@@ -665,6 +693,7 @@
           <span class="burger-line"></span>
           <span class="burger-line"></span>
         </button>
+        <div class="sidebar-context-label">Secretary</div>
 
         <nav class="nav">
           <a

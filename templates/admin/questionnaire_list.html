@@ -1,5 +1,34 @@
 {% extends "admin/base_admin.html" %} {% block title %}Questionnaire | BISU TES{% endblock %} {% block content %}
 <style>
+  .questionnaire-heading {
+    margin: 0 0 10px;
+    color: var(--p);
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .status-badge i,
+  .status-badge svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.25;
+  }
+
+  .status-badge.active {
+    color: #15803d;
+  }
+
+  .status-badge.inactive {
+    color: #b91c1c;
+  }
+
   .edit-modal {
     position: fixed;
     inset: 0;
@@ -94,10 +123,7 @@
 <div class="card">
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Questionnaire</h2>
-      <div class="muted">
-        Manage Annex A (Student SET) and Annex B (Supervisor SEF) question sets.
-      </div>
+      <h2 class="questionnaire-heading">Questionnaire</h2>
     </div>
     <div class="row">
       <button type="button" class="btn js-open-edit" data-modal-target="add-question-modal">+ Add Question</button>
@@ -141,9 +167,13 @@
           <td style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
           <td>
             {% if r.is_active %}
-            <span class="pill">Active</span>
+            <span class="status-badge active" title="Active" aria-label="Active">
+              <i data-lucide="badge-check"></i>
+            </span>
             {% else %}
-            <span class="pill">Inactive</span>
+            <span class="status-badge inactive" title="Inactive" aria-label="Inactive">
+              <i data-lucide="circle-off"></i>
+            </span>
             {% endif %}
           </td>
           <td>{{ r.updated_at }}</td>
