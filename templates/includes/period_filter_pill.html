@@ -1,0 +1,14 @@
+<form method="get" class="period-chip badge rounded-pill m-0">
+  <span>{{ period_filter_label|default:"Period:" }}</span>
+  <select class="form-select form-select-sm" name="{{ period_filter_name|default:'period' }}" onchange="this.form.submit()">
+    {% if period_filter_options %}
+    {% for p in period_filter_options %}
+    <option value="{{ p.id }}" {% if period_filter_selected_id == p.id|stringformat:'s' %}selected{% endif %}>
+      {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
+    </option>
+    {% endfor %}
+    {% else %}
+    <option value="">No Period Selected</option>
+    {% endif %}
+  </select>
+</form>

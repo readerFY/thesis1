@@ -1,13 +1,13 @@
 {% extends "superadmin/base_superadmin.html" %}
 {% block title %}Delete Course Offering | BISU TES{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 560px">
-  <h2 style="margin: 0; color: #b91c1c">Delete Course Offering</h2>
-  <p class="muted" style="margin-top: 8px">
+<div class="card mx-auto" style="max-width: 560px">
+  <h2 class="h4 fw-bold text-danger mb-0">Delete Course Offering</h2>
+  <p class="muted mt-2">
     Are you sure you want to delete this course offering?
   </p>
 
-  <div style="margin: 12px 0">
+  <div class="border rounded-3 bg-light p-3 my-3">
     <div><b>{{ offering.course_code }}</b> - {{ offering.course_name }}</div>
     <div class="muted">Year/Section: {{ offering.year_level|default:"-" }} {{ offering.section|default:"-" }}</div>
     <div class="muted">Semester: {{ offering.get_semester_display }}</div>
@@ -15,7 +15,7 @@
   </div>
 
   {% if not can_delete %}
-  <div class="muted" style="color: #b91c1c; margin-bottom: 12px">
+  <div class="alert alert-danger mb-3">
     This offering cannot be deleted because it has {{ enrollment_count }} enrollment record(s)
     and {{ feedback_count }} evaluation response(s).
   </div>
@@ -23,11 +23,11 @@
 
   <form method="post">
     {% csrf_token %}
-    <div class="row">
-      <button class="btn" style="background: #dc2626" type="submit" {% if not can_delete %}disabled{% endif %}>
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn btn-danger" type="submit" {% if not can_delete %}disabled{% endif %}>
         Yes, Delete
       </button>
-      <a class="btn secondary" href="{{ cancel_url }}">Cancel</a>
+      <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
     </div>
   </form>
 </div>

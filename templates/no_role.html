@@ -1,3 +1,115 @@
-<h2>No role set</h2>
-<p>Your account has no role. Please ask the admin to set your role.</p>
-<p><a href="/accounts/logout/">Logout</a></p>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>No Role | BISU TES</title>
+    {% include "includes/bootstrap5_assets.html" %}
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+      :root {
+        --bisu-purple: #81007b;
+        --bisu-purple-dark: #5a0056;
+        --bs-primary: #81007b;
+        --bs-primary-rgb: 129, 0, 123;
+      }
+
+      .btn-primary {
+        --bs-btn-bg: var(--bisu-purple);
+        --bs-btn-border-color: var(--bisu-purple);
+        --bs-btn-hover-bg: var(--bisu-purple-dark);
+        --bs-btn-hover-border-color: var(--bisu-purple-dark);
+        --bs-btn-active-bg: var(--bisu-purple-dark);
+        --bs-btn-active-border-color: var(--bisu-purple-dark);
+      }
+
+      .logout-modal .modal-content {
+        overflow: hidden;
+        border: 0;
+        border-radius: 1rem;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.26);
+      }
+
+      .logout-modal .modal-header {
+        border-bottom: 0;
+        padding: 1.25rem 1.25rem 0.5rem;
+      }
+
+      .logout-modal .modal-body {
+        padding: 0.5rem 1.25rem 1rem;
+      }
+
+      .logout-modal .modal-footer {
+        gap: 0.65rem;
+        border-top: 1px solid rgba(148, 163, 184, 0.16);
+        background: #f8fafc;
+        padding: 1rem 1.25rem 1.25rem;
+      }
+
+      .logout-modal-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        background: rgba(225, 29, 72, 0.1);
+        color: #be123c;
+      }
+
+      .logout-modal-icon svg,
+      .logout-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+    </style>
+  </head>
+  <body class="bg-light">
+    <main class="container py-5">
+      <section class="card shadow-sm mx-auto" style="max-width: 520px">
+        <div class="card-body">
+          <h2 class="h4">No role set</h2>
+          <p class="text-muted">Your account has no role. Please ask the admin to set your role.</p>
+          <form method="post" action="{% url 'logout' %}" class="logout-form mb-0">
+            {% csrf_token %}
+            <button type="submit" class="logout-btn btn btn-primary fw-bold d-inline-flex align-items-center gap-2">
+              <i data-lucide="log-out"></i>
+              <span>Logout</span>
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    {% include "includes/logout_confirm_modal.html" %}
+
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+
+        const modalEl = document.getElementById("logoutConfirmModal");
+        const confirmBtn = document.getElementById("logoutConfirmBtn");
+        const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
+        if (!modalEl || !confirmBtn || !logoutForms.length || !window.bootstrap) return;
+
+        const modal = new bootstrap.Modal(modalEl);
+        let pendingForm = null;
+
+        logoutForms.forEach((form) => {
+          form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            pendingForm = form;
+            modal.show();
+          });
+        });
+
+        confirmBtn.addEventListener("click", function () {
+          if (!pendingForm) return;
+          const formToSubmit = pendingForm;
+          pendingForm = null;
+          modal.hide();
+          formToSubmit.submit();
+        });
+      });
+    </script>
+  </body>
+</html>

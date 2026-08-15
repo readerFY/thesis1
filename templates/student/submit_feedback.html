@@ -3,100 +3,84 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Submit Feedback</title>
+    <title>Submit Feedback | BISU TES</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    {% include "includes/bootstrap5_assets.html" %}
     <style>
       :root {
-        --p: #81007B;
-        --y: #f6c343;
-        --bg: #f5f6fa;
-        --card: #fff;
-        --muted: #6b7280;
+        --bisu-purple: #81007b;
+        --bisu-purple-dark: #5a0056;
+        --bs-primary: #81007b;
+        --bs-primary-rgb: 129, 0, 123;
+        --bs-body-font-family: "Poppins", Arial, sans-serif;
       }
+
       body {
-        font-family: Arial;
-        background: var(--bg);
-        margin: 0;
-        padding: 24px;
+        min-height: 100vh;
+        background:
+          radial-gradient(820px 360px at 0% -10%, rgba(129, 0, 123, 0.14), transparent 62%),
+          radial-gradient(760px 360px at 100% 100%, rgba(56, 130, 246, 0.12), transparent 60%),
+          #f5f6fb;
       }
-      .card {
+
+      .btn-primary {
+        --bs-btn-bg: var(--bisu-purple);
+        --bs-btn-border-color: var(--bisu-purple);
+        --bs-btn-hover-bg: var(--bisu-purple-dark);
+        --bs-btn-hover-border-color: var(--bisu-purple-dark);
+      }
+
+      .feedback-card {
         max-width: 720px;
-        margin: 0 auto;
-        background: var(--card);
-        border-radius: 14px;
-        padding: 22px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        border-color: rgba(129, 0, 123, 0.14);
+        border-radius: 1rem;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
       }
-      h2 {
-        margin: 0 0 10px;
-        color: var(--p);
+
+      .form-control,
+      .form-select {
+        border-radius: 0.75rem;
       }
-      label {
-        display: block;
-        margin: 12px 0 6px;
-        font-size: 12px;
-        text-transform: uppercase;
-        color: var(--muted);
-        letter-spacing: 0.06em;
-      }
-      select,
-      textarea {
-        width: 100%;
-        padding: 10px;
-        border: 1px solid #ddd;
-        border-radius: 10px;
-      }
-      button {
-        margin-top: 14px;
-        border: none;
-        border-radius: 10px;
-        padding: 12px 14px;
-        background: linear-gradient(135deg, var(--p), #5a0056);
-        color: #fff;
-        font-weight: 800;
-        cursor: pointer;
-        transition:
-          transform 0.16s ease,
-          filter 0.16s ease,
-          box-shadow 0.16s ease;
-      }
-      button:hover {
-        transform: translateY(-1px);
-        filter: brightness(1.04);
-        box-shadow: 0 10px 20px rgba(90, 0, 86, 0.2);
-      }
-      button:active {
-        transform: translateY(0);
-      }
-      .success {
-        margin-top: 14px;
-        padding: 12px 14px;
-        border-radius: 12px;
-        border: 1px solid rgba(34, 197, 94, 0.35);
-        background: rgba(34, 197, 94, 0.08);
-        color: #166534;
-        font-weight: 700;
+
+      .form-control:focus,
+      .form-select:focus {
+        border-color: rgba(129, 0, 123, 0.42);
+        box-shadow: 0 0 0 0.22rem rgba(129, 0, 123, 0.12);
       }
     </style>
   </head>
   <body>
-    <div class="card">
-      <h2>Submit Teacher Feedback</h2>
+    <main class="container py-4 py-md-5">
+      <section class="card feedback-card mx-auto">
+        <div class="card-body p-4">
+          <h1 class="h4 fw-bold text-primary mb-2">Submit Teacher Feedback</h1>
 
-      {% if success %}
-      <div class="success">✅ Feedback submitted successfully.</div>
-      {% endif %}
+          {% if success %}
+          <div class="alert alert-success mb-3">Feedback submitted successfully.</div>
+          {% endif %}
 
-      <form method="post">
-        {% csrf_token %}
+          <form method="post" class="vstack gap-3">
+            {% csrf_token %}
 
-        <label>Teacher</label>
-        {{ form.teacher }}
+            <div>
+              <label class="form-label text-uppercase small fw-bold text-secondary">Teacher</label>
+              {{ form.teacher }}
+            </div>
 
-        <label>Comment</label>
-        {{ form.text }}
+            <div>
+              <label class="form-label text-uppercase small fw-bold text-secondary">Comment</label>
+              {{ form.text }}
+            </div>
 
-        <button type="submit">Submit</button>
-      </form>
-    </div>
+            <div>
+              <button class="btn btn-primary fw-bold" type="submit">Submit</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
   </body>
 </html>

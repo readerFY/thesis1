@@ -112,6 +112,7 @@
     border: 1px solid rgba(129, 0, 123, 0.14);
     background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
     box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+    padding: 16px;
   }
 
   .set-head {
@@ -198,23 +199,19 @@
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
-  .rating-choice {
+  .rating-options .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
     border-radius: 999px;
-    border: 1px solid rgba(148, 163, 184, 0.5);
-    background: #fff;
-    color: #64748b;
     font-size: 12px;
     font-weight: 900;
-    position: relative;
-    cursor: pointer;
     transition:
       border-color 0.16s ease,
       background-color 0.16s ease,
@@ -222,24 +219,14 @@
       transform 0.16s ease;
   }
 
-  .rating-choice input[type="radio"] {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .rating-choice:hover {
+  .rating-options .btn:hover {
     transform: translateY(-1px);
-    border-color: rgba(129, 0, 123, 0.48);
-    color: #5a0056;
   }
 
-  .rating-choice:has(input[type="radio"]:checked) {
+  .rating-options .btn-check:checked + .btn {
     border-color: rgba(129, 0, 123, 0.5);
-    background: linear-gradient(135deg, rgba(129, 0, 123, 0.14), rgba(90, 0, 86, 0.18));
-    color: #4a0048;
+    background: var(--bisu-purple);
+    color: #fff;
     box-shadow: 0 6px 12px rgba(90, 0, 86, 0.16);
   }
 
@@ -298,14 +285,14 @@
   }
 </style>
 
-<div class="eval-shell">
-  <div class="eval-top-actions">
-    <a class="eval-back-btn" href="{% url 'supervisor_dashboard' %}" aria-label="Back" title="Back">
+<div class="eval-shell container-fluid px-0">
+  <div class="eval-top-actions d-flex align-items-center">
+    <a class="eval-back-btn btn btn-light" href="{% url 'supervisor_dashboard' %}" aria-label="Back" title="Back">
       <i data-lucide="arrow-left"></i>
     </a>
   </div>
 
-  <section class="eval-header">
+  <section class="eval-header shadow-sm">
     <div class="eval-header-main">
       <div>
         <h2 class="eval-title">Evaluation Form</h2>
@@ -317,29 +304,29 @@
     </div>
   </section>
 
-  <form method="post" class="set-panel card">
+  <form method="post" class="set-panel card shadow-sm">
     {% csrf_token %}
 
     <div class="set-head">
       <h3 class="set-title">Questionnaire</h3>
-      <div class="set-guide">
+      <div class="set-guide alert alert-light py-2 px-3 mb-0">
         Rating scale: 5 = Always manifested, 4 = Often manifested, 3 = Sometimes manifested, 2 = Seldom
         manifested, 1 = Never/Rarely manifested.
       </div>
     </div>
 
-    <div class="formula-card">Formula: Rating = (Total Score / {{ max_score }}) x 100</div>
+    <div class="formula-card alert alert-primary mb-0">Formula: Rating = (Total Score / {{ max_score }}) x 100</div>
 
     {% if grouped_questions %}
     {% for group in grouped_questions %}
-    <section class="section-card">
+    <section class="section-card card">
       <h4 class="section-title">{{ group.section }}</h4>
       {% if group.section_description %}
       <div class="section-description">{{ group.section_description }}</div>
       {% endif %}
 
       {% for q in group.items %}
-      <div class="rating-question">
+      <div class="rating-question border rounded-3">
         <div class="rating-question-text">
           <div><b>{{ q.order }}. {{ q.text }}</b></div>
           {% if q.verification_guide %}
@@ -347,47 +334,42 @@
           {% endif %}
         </div>
         <div class="rating-options" role="radiogroup" aria-label="Question {{ q.order }} rating">
-          <label class="rating-choice" title="5 - Always manifested">
-            <input type="radio" name="q_{{ q.id }}" value="5" required />
-            <span>5</span>
-          </label>
-          <label class="rating-choice" title="4 - Often manifested">
-            <input type="radio" name="q_{{ q.id }}" value="4" />
-            <span>4</span>
-          </label>
-          <label class="rating-choice" title="3 - Sometimes manifested">
-            <input type="radio" name="q_{{ q.id }}" value="3" />
-            <span>3</span>
-          </label>
-          <label class="rating-choice" title="2 - Seldom manifested">
-            <input type="radio" name="q_{{ q.id }}" value="2" />
-            <span>2</span>
-          </label>
-          <label class="rating-choice" title="1 - Never/Rarely manifested">
-            <input type="radio" name="q_{{ q.id }}" value="1" />
-            <span>1</span>
-          </label>
+          <input class="btn-check" type="radio" name="q_{{ q.id }}" id="sq{{ q.id }}_5" value="5" required autocomplete="off" />
+          <label class="btn btn-outline-primary" for="sq{{ q.id }}_5" title="5 - Always manifested">5</label>
+
+          <input class="btn-check" type="radio" name="q_{{ q.id }}" id="sq{{ q.id }}_4" value="4" autocomplete="off" />
+          <label class="btn btn-outline-primary" for="sq{{ q.id }}_4" title="4 - Often manifested">4</label>
+
+          <input class="btn-check" type="radio" name="q_{{ q.id }}" id="sq{{ q.id }}_3" value="3" autocomplete="off" />
+          <label class="btn btn-outline-primary" for="sq{{ q.id }}_3" title="3 - Sometimes manifested">3</label>
+
+          <input class="btn-check" type="radio" name="q_{{ q.id }}" id="sq{{ q.id }}_2" value="2" autocomplete="off" />
+          <label class="btn btn-outline-primary" for="sq{{ q.id }}_2" title="2 - Seldom manifested">2</label>
+
+          <input class="btn-check" type="radio" name="q_{{ q.id }}" id="sq{{ q.id }}_1" value="1" autocomplete="off" />
+          <label class="btn btn-outline-primary" for="sq{{ q.id }}_1" title="1 - Never/Rarely manifested">1</label>
         </div>
       </div>
       {% endfor %}
     </section>
     {% endfor %}
     {% else %}
-    <div class="muted" style="margin-top: 12px">No active supervisor questionnaire items are available.</div>
+    <div class="muted alert alert-light mb-0 mt-3">No active supervisor questionnaire items are available.</div>
     {% endif %}
 
     <div class="comment-wrap">
       <label class="comment-label" for="supervisorCommentInput">Other Comments and Suggestions (Optional)</label>
       <textarea
         id="supervisorCommentInput"
+        class="form-control"
         name="text"
         placeholder="Write your comments and suggestions..."
       ></textarea>
     </div>
 
     <div class="eval-actions">
-      <button class="btn" type="submit">Submit Evaluation</button>
-      <a class="btn secondary" href="{% url 'supervisor_dashboard' %}">Cancel</a>
+      <button class="btn btn-primary" type="submit">Submit Evaluation</button>
+      <a class="btn btn-outline-secondary" href="{% url 'supervisor_dashboard' %}">Cancel</a>
     </div>
   </form>
 </div>

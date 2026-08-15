@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Teacher Invite Signup</title>
+    {% include "includes/bootstrap5_assets.html" %}
     <style>
       :root {
         --p: #81007b;
@@ -86,12 +87,12 @@
     </style>
   </head>
   <body>
-    <div class="card">
+    <div class="card shadow-sm">
       <h2>Teacher Sign Up (Invite)</h2>
       <p class="muted">Invite token: {{ invite.token }}</p>
       <form method="post">
         {% csrf_token %} {{ form.as_p }}
-        <button type="submit">Create Teacher Account</button>
+        <button class="btn btn-primary" type="submit">Create Teacher Account</button>
       </form>
     </div>
   </body>

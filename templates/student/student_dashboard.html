@@ -120,6 +120,7 @@
     border: 1px solid rgba(129, 0, 123, 0.14);
     background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
     box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+    padding: 16px;
   }
 
   .section-head {
@@ -221,6 +222,7 @@
 
   .history-table {
     width: 100%;
+    margin-bottom: 0;
     border-collapse: separate;
     border-spacing: 0;
     min-width: 720px;
@@ -277,24 +279,7 @@
     color: #64748b;
   }
 
-  .enroll-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 14px;
-    background: rgba(15, 23, 42, 0.48);
-    backdrop-filter: blur(2px);
-  }
-
-  .enroll-modal[hidden] {
-    display: none;
-  }
-
   .enroll-modal-card {
-    width: min(520px, 100%);
     border-radius: 18px;
     border: 1px solid rgba(129, 0, 123, 0.16);
     background:
@@ -368,13 +353,13 @@
 </style>
 
 {% if request.GET.view != 'history' %}
-<div class="student-shell page-enter">
-  <section class="student-hero">
+<div class="student-shell page-enter container-fluid px-0">
+  <section class="student-hero shadow-sm">
     <div class="student-hero-head">
       <div>
         <h2 class="student-hero-title">Welcome, {{ request.user.username }}!</h2>
       </div>
-      <span class="period-chip">
+      <span class="period-chip badge rounded-pill">
         {% if period %}
         AY {{ period.academic_year|default:"N/A" }} | {{ period.get_semester_display }}
         {% else %}
@@ -385,12 +370,12 @@
   </section>
 
   <section class="kpi-grid">
-    <article class="kpi-card pending">
+    <article class="kpi-card pending card h-100">
       <div class="kpi-label">Pending Subjects</div>
       <div class="kpi-value">{{ pending_count }}</div>
     </article>
 
-    <article class="kpi-card submitted">
+    <article class="kpi-card submitted card h-100">
       <div class="kpi-label">Submitted Evaluations</div>
       <div class="kpi-value">{{ submission_count }}</div>
       {% if latest_submission %}
@@ -399,30 +384,30 @@
     </article>
   </section>
 
-  <section class="card student-section">
+  <section class="card student-section shadow-sm">
     <div class="section-head">
       <h3 class="section-title">My Evaluation Subjects</h3>
-      <span class="status-pill">{{ pending_count }} Pending</span>
+      <span class="status-pill badge rounded-pill">{{ pending_count }} Pending</span>
     </div>
 
     {% if enrollments %}
     <div class="subject-grid">
       {% for e in enrollments %}
-      <article class="subject-card">
+      <article class="subject-card card h-100">
         <div class="subject-head">
           <h4 class="subject-code">{{ e.offering.course_code }}</h4>
         </div>
         <p class="subject-name">{{ e.offering.course_name }}</p>
-        <div class="subject-meta">
+        <div class="subject-meta small">
           <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
           <div>Period: <b>{{ e.period.display_label }}</b></div>
         </div>
-        <a class="btn" href="{% url 'student_evaluate_offering' e.offering.id %}">Start Evaluation</a>
+        <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}">Start Evaluation</a>
       </article>
       {% endfor %}
     </div>
     {% else %}
-    <div class="empty-state">
+    <div class="empty-state alert alert-light mb-0">
       No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter a valid class code from your instructor.
     </div>
     {% endif %}
@@ -431,16 +416,16 @@
 {% endif %}
 
 {% if request.GET.view == 'history' %}
-<div class="page-enter">
-  <section class="card student-section">
+<div class="page-enter container-fluid px-0">
+  <section class="card student-section shadow-sm">
     <div class="section-head">
       <h3 class="section-title">My Previous Submissions</h3>
-      <span class="status-pill">{{ submission_count }} Total</span>
+      <span class="status-pill badge rounded-pill">{{ submission_count }} Total</span>
     </div>
 
     {% if submission_history %}
-    <div class="history-table-wrap">
-      <table class="history-table">
+    <div class="history-table-wrap table-responsive">
+      <table class="history-table table table-hover align-middle">
         <thead>
           <tr>
             <th>Subject</th>
@@ -476,47 +461,51 @@
       </table>
     </div>
     {% else %}
-    <div class="empty-state">No submissions yet. Start by adding a subject with an evaluation code.</div>
+    <div class="empty-state alert alert-light mb-0">No submissions yet. Start by adding a subject with an evaluation code.</div>
     {% endif %}
   </section>
 </div>
 {% endif %}
 
-<div class="enroll-modal" id="enrollModal" hidden>
-  <div class="card enroll-modal-card">
-    <h3 class="enroll-title">Add Subject</h3>
-    <div class="muted">Enter the evaluation code provided by your instructor.</div>
-
-    <form method="post" class="enroll-form">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="enroll_code" />
-      <label class="enroll-label" for="enrollCodeInput">Evaluation Code</label>
-      <input id="enrollCodeInput" name="code" placeholder="BISU-XXXXXX" required />
-      <div class="enroll-actions">
-        <button class="btn" type="submit">Add Subject</button>
-        <button class="btn secondary" type="button" data-close-enroll>Cancel</button>
+<div class="modal fade" id="enrollModal" tabindex="-1" aria-labelledby="enrollModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content enroll-modal-card">
+      <div class="modal-header border-0 pb-0">
+        <div>
+          <h3 class="enroll-title" id="enrollModalTitle">Add Subject</h3>
+          <div class="muted">Enter the evaluation code provided by your instructor.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-    </form>
+
+      <form method="post" class="enroll-form modal-body pt-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="enroll_code" />
+        <label class="enroll-label" for="enrollCodeInput">Evaluation Code</label>
+        <input id="enrollCodeInput" class="form-control text-uppercase" name="code" placeholder="BISU-XXXXXX" required />
+        <div class="enroll-actions">
+          <button class="btn btn-primary" type="submit">Add Subject</button>
+          <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 
 <script>
-  (function () {
-    const modal = document.getElementById("enrollModal");
+  document.addEventListener("DOMContentLoaded", function () {
+    const modalEl = document.getElementById("enrollModal");
     const topbarOpenBtn = document.getElementById("openEnrollTopbarBtn");
     const codeInput = document.getElementById("enrollCodeInput");
-    if (!modal) return;
+    if (!modalEl || !window.bootstrap) return;
+
+    const modal = new bootstrap.Modal(modalEl);
 
     const openModal = () => {
-      modal.hidden = false;
-      document.body.style.overflow = "hidden";
+      modal.show();
       if (codeInput) {
         window.setTimeout(() => codeInput.focus(), 40);
       }
-    };
-    const closeModal = () => {
-      modal.hidden = true;
-      document.body.style.overflow = "";
     };
 
     if (topbarOpenBtn) {
@@ -525,18 +514,6 @@
         openModal();
       });
     }
-
-    modal.querySelectorAll("[data-close-enroll]").forEach((btn) => {
-      btn.addEventListener("click", closeModal);
-    });
-
-    modal.addEventListener("click", function (event) {
-      if (event.target === modal) closeModal();
-    });
-
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !modal.hidden) closeModal();
-    });
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("open_enroll") === "1") {
@@ -548,6 +525,6 @@
         window.location.hash;
       window.history.replaceState({}, "", cleanUrl);
     }
-  })();
+  });
 </script>
 {% endblock %}

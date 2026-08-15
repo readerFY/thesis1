@@ -169,6 +169,22 @@
     opacity: 0.55;
     font-weight: 700;
   }
+  @media (max-width: 575.98px) {
+    .period-mini {
+      width: 100%;
+      align-items: stretch;
+      border-radius: 14px;
+      flex-direction: column;
+      white-space: normal;
+    }
+    .period-mini select {
+      width: 100%;
+      min-width: 0;
+    }
+    .period-mini .period-divider {
+      display: none;
+    }
+  }
   @media (max-width: 980px) {
     .faculty-name {
       font-size: 16px;
@@ -176,9 +192,9 @@
   }
 </style>
 <div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Faculty Subject Reports</h2>
+      <h2 class="section-title">Faculty Subject Reports</h2>
       {% if period %}
       <div class="muted">Period: <b>{{ period.display_label }}</b></div>
       {% else %}
@@ -188,40 +204,15 @@
         Select a faculty member and send the evaluation report.
       </div>
     </div>
-    <form method="get" class="period-mini" style="margin: 0">
-      {% if q %}
-      <input type="hidden" name="q" value="{{ q }}" />
-      {% endif %}
-      {% if selected_teacher %}
-      <input type="hidden" name="teacher" value="{{ selected_teacher.id }}" />
-      {% endif %}
-      <span>Period:</span>
-      <select id="year-filter" name="academic_year" onchange="this.form.submit()">
-        <option value="">All AY</option>
-        {% for year in period_year_options %}
-        <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
-          {{ year }}
-        </option>
-        {% endfor %}
-      </select>
-      <span class="period-divider">|</span>
-      <select id="semester-filter" name="semester" onchange="this.form.submit()">
-        <option value="">All Terms</option>
-        {% for value, label in period_semester_options %}
-        <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>
-          {{ label }}
-        </option>
-        {% endfor %}
-      </select>
-    </form>
+    {% include "includes/term_filter_pill.html" with term_filter_label="Period:" %}
   </div>
 
   <div class="reports-stack">
     <div class="card faculty-list-card">
-      <div class="muted" style="font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em">
+      <div class="text-secondary small fw-bold text-uppercase">
         Faculty List
       </div>
-      <form method="get" style="display: flex; gap: 8px; margin-top: 10px">
+      <form method="get" class="d-flex gap-2 mt-2 flex-wrap">
         {% if selected_academic_year %}
         <input type="hidden" name="academic_year" value="{{ selected_academic_year }}" />
         {% endif %}
@@ -229,18 +220,18 @@
         <input type="hidden" name="semester" value="{{ selected_semester }}" />
         {% endif %}
         <input
+          class="form-control flex-grow-1"
           type="text"
           name="q"
           value="{{ q }}"
           placeholder="Search faculty name..."
-          style="flex: 1; min-width: 0"
         />
-        <button class="btn secondary" type="submit">Search</button>
+        <button class="btn btn-outline-primary" type="submit">Search</button>
       </form>
       {% if q %}
-      <div style="margin-top: 8px">
+      <div class="mt-2">
         <a
-          class="btn secondary"
+          class="btn btn-outline-secondary"
           href="{% url 'admin_faculty_reports' %}{% if period_query %}?{{ period_query }}{% endif %}"
         >
           Clear
@@ -363,7 +354,7 @@
           </div>
         </div>
         {% empty %}
-        <div class="muted">
+        <div class="text-secondary">
           {% if q %}
           No faculty matches "<b>{{ q }}</b>".
           {% else %}

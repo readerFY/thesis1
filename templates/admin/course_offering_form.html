@@ -1,70 +1,70 @@
 {% extends "admin/base_admin.html" %}
 {% block title %}{{ form_title }} | BISU TES{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 760px">
-  <h2 style="margin: 0; color: var(--p)">{{ form_title }}</h2>
-  <div class="muted" style="margin-top: 6px">{{ form_subtitle }}</div>
+<div class="card mx-auto" style="max-width: 760px">
+  <h2 class="section-title">{{ form_title }}</h2>
+  <div class="muted section-subtitle">{{ form_subtitle }}</div>
 
   {% if form.non_field_errors %}
-  <div class="muted" style="margin-top: 10px; color: #b91c1c">{{ form.non_field_errors }}</div>
+  <div class="alert alert-danger mt-3 mb-0">{{ form.non_field_errors }}</div>
   {% endif %}
 
-  <form method="post" style="margin-top: 12px">
+  <form method="post" class="mt-3">
     {% csrf_token %}
 
-    <div style="margin-bottom: 10px">
-      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Teacher</label>
+    <div class="mb-3">
+      <label class="form-label text-uppercase small fw-bold text-secondary">Teacher</label>
       <input
         id="id_teacher_search"
         type="text"
         placeholder="Search teacher..."
         autocomplete="off"
-        style="margin-bottom: 8px"
+        class="form-control mb-2"
       />
-      <div id="id_teacher_results" style="display: none; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); max-height: 210px; overflow: auto; padding: 4px"></div>
+      <div id="id_teacher_results" class="list-group shadow-sm" style="display: none; max-height: 210px; overflow: auto"></div>
       <div style="display: none">
         {{ form.teacher }}
       </div>
       {% if form.teacher.errors %}
-      <div class="muted" style="color: #b91c1c">{{ form.teacher.errors }}</div>
+      <div class="text-danger small mt-1">{{ form.teacher.errors }}</div>
       {% endif %}
     </div>
 
     <div class="row">
-      <div style="flex: 1 1 220px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">College</label>
+      <div class="flex-fill" style="min-width: 220px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">College</label>
         {{ form.college }}
         {% if form.college.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.college.errors }}</div>
+        <div class="text-danger small mt-1">{{ form.college.errors }}</div>
         {% endif %}
       </div>
-      <div style="flex: 1 1 220px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Department</label>
+      <div class="flex-fill" style="min-width: 220px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Department</label>
         {{ form.department }}
         {% if form.department.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.department.errors }}</div>
+        <div class="text-danger small mt-1">{{ form.department.errors }}</div>
         {% endif %}
       </div>
     </div>
 
-    <div style="margin-top: 10px">
-      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Course</label>
+    <div class="mt-3">
+      <label class="form-label text-uppercase small fw-bold text-secondary">Course</label>
       {{ form.course }}
       {% if form.course.errors %}
-      <div class="muted" style="color: #b91c1c">{{ form.course.errors }}</div>
+      <div class="text-danger small mt-1">{{ form.course.errors }}</div>
       {% endif %}
     </div>
 
-    <div style="margin-top: 10px">
-      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Curriculum</label>
+    <div class="mt-3">
+      <label class="form-label text-uppercase small fw-bold text-secondary">Curriculum</label>
       {{ form.curriculum }}
       {% if form.curriculum.errors %}
-      <div class="muted" style="color: #b91c1c">{{ form.curriculum.errors }}</div>
+      <div class="text-danger small mt-1">{{ form.curriculum.errors }}</div>
       {% endif %}
     </div>
 
-    <div style="margin-top: 10px">
-      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">
+    <div class="mt-3">
+      <label class="form-label text-uppercase small fw-bold text-secondary">
         Curriculum Subject
       </label>
       <input
@@ -72,70 +72,71 @@
         type="text"
         placeholder="Search subject code or title..."
         autocomplete="off"
-        style="margin-bottom: 8px"
+        class="form-control mb-2"
       />
       <div
         id="id_subject_results"
-        style="display: none; border: 1px solid var(--border); border-radius: 10px; background: #fff; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); max-height: 210px; overflow: auto; padding: 4px"
+        class="list-group shadow-sm"
+        style="display: none; max-height: 210px; overflow: auto"
       ></div>
       <div style="display: none">
         {{ form.subject }}
       </div>
       {% if form.subject.errors %}
-      <div class="muted" style="color: #b91c1c">{{ form.subject.errors }}</div>
+      <div class="text-danger small mt-1">{{ form.subject.errors }}</div>
       {% endif %}
       {% if subject_catalog_enabled %}
-      <div class="muted" style="margin-top: 6px">Only curriculum subjects under the selected course are shown. Code and title are auto-filled.</div>
+      <div class="muted mt-2">Only curriculum subjects under the selected course are shown. Code and title are auto-filled.</div>
       {% else %}
-      <div class="muted" style="margin-top: 6px">No curriculum subjects are currently available for your scope.</div>
+      <div class="muted mt-2">No curriculum subjects are currently available for your scope.</div>
       {% endif %}
     </div>
 
-    <div class="row" style="margin-top: 10px">
-      <div style="flex: 1 1 220px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Subject Code</label>
+    <div class="row mt-3">
+      <div class="flex-fill" style="min-width: 220px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Subject Code</label>
         <input id="id_course_code" type="text" value="{{ offering.course_code|default:'' }}" readonly />
       </div>
-      <div style="flex: 1 1 220px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Subject Title</label>
+      <div class="flex-fill" style="min-width: 220px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Subject Title</label>
         <input id="id_course_name" type="text" value="{{ offering.course_name|default:'' }}" readonly />
       </div>
     </div>
 
-    <div class="row" style="margin-top: 10px">
-      <div style="flex: 1 1 180px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Year Level</label>
+    <div class="row mt-3">
+      <div class="flex-fill" style="min-width: 180px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Year Level</label>
         {{ form.year_level }}
         {% if form.year_level.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.year_level.errors }}</div>
+        <div class="text-danger small mt-1">{{ form.year_level.errors }}</div>
         {% endif %}
       </div>
-      <div style="flex: 1 1 180px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Section</label>
+      <div class="flex-fill" style="min-width: 180px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Section</label>
         {{ form.section }}
         {% if form.section.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.section.errors }}</div>
+        <div class="text-danger small mt-1">{{ form.section.errors }}</div>
         {% endif %}
       </div>
-      <div style="flex: 1 1 180px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Academic Year</label>
+      <div class="flex-fill" style="min-width: 180px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Academic Year</label>
         {{ form.academic_year }}
         {% if form.academic_year.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.academic_year.errors }}</div>
+        <div class="text-danger small mt-1">{{ form.academic_year.errors }}</div>
         {% endif %}
       </div>
-      <div style="flex: 1 1 180px">
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Semester</label>
+      <div class="flex-fill" style="min-width: 180px">
+        <label class="form-label text-uppercase small fw-bold text-secondary">Semester</label>
         {{ form.semester }}
         {% if form.semester.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.semester.errors }}</div>
+        <div class="text-danger small mt-1">{{ form.semester.errors }}</div>
         {% endif %}
       </div>
     </div>
 
-    <div class="row" style="margin-top: 14px">
-      <button class="btn" type="submit">Save</button>
-      <a class="btn secondary" href="{% url 'course_offering_list' %}">Back</a>
+    <div class="d-flex gap-2 flex-wrap mt-4">
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn btn-outline-secondary" href="{% url 'course_offering_list' %}">Back</a>
     </div>
   </form>
 </div>
@@ -192,14 +193,7 @@
           button.type = "button";
           button.textContent = option.textContent;
           button.style.width = "100%";
-          button.style.border = "none";
-          button.style.background = "transparent";
-          button.style.textAlign = "left";
-          button.style.padding = "8px 10px";
-          button.style.borderRadius = "8px";
-          button.style.cursor = "pointer";
-          button.style.fontFamily = "inherit";
-          button.style.fontSize = "13px";
+          button.className = "list-group-item list-group-item-action";
           button.addEventListener("mouseenter", function () {
             button.style.background = hoverColor || "rgba(129, 0, 123, 0.08)";
           });

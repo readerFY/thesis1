@@ -2,34 +2,6 @@
 {% block title %}Evaluation Report | BISU TES{% endblock %}
 {% block content %}
 <style>
-  .period-mini {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(129, 0, 123, 0.22);
-    background: rgba(129, 0, 123, 0.07);
-    color: #5a0056;
-    font-size: 12px;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-  .period-mini select {
-    border: 0;
-    background: transparent;
-    color: #5a0056;
-    font-weight: 800;
-    outline: none;
-    min-width: 210px;
-  }
-  .period-mini select option {
-    color: #0f172a;
-    background: #ffffff;
-  }
-  .period-mini select option:checked {
-    color: #ffffff;
-    background: #81007b;
-  }
   .comment-filter-group {
     margin-top: 10px;
     display: flex;
@@ -37,78 +9,78 @@
     flex-wrap: wrap;
   }
   .comment-filter-btn {
-    border: 1px solid rgba(129, 0, 123, 0.2);
     border-radius: 999px;
-    background: #fff;
-    color: #5a0056;
     font-size: 12px;
     font-weight: 800;
     padding: 6px 10px;
-    cursor: pointer;
-  }
-  .comment-filter-btn.active {
-    border-color: rgba(129, 0, 123, 0.36);
-    background: rgba(129, 0, 123, 0.12);
   }
   .comment-bucket[hidden] {
     display: none;
   }
+  .teacher-report-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .teacher-report-page > .card {
+    margin: 0;
+  }
+  .teacher-report-page .table-wrap,
+  .teacher-report-page .kpi-grid {
+    margin-top: 0.9rem;
+  }
+  .teacher-report-page .kpi-grid {
+    gap: 0.9rem;
+  }
+  @media (max-width: 575.98px) {
+    .teacher-report-page {
+      gap: 0.85rem;
+    }
+  }
 </style>
 
-<div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-start">
-    <div>
-      <h2 class="section-title">Evaluation Report</h2>
-      {% if period and selected_release %}
-      <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
-      <div class="muted section-subtitle">
-        Released on {{ selected_release.sent_at|date:"M d, Y h:i A" }}
-        {% if selected_release.sent_by %}by {{ selected_release.sent_by.get_full_name|default:selected_release.sent_by.username }}{% endif %}
+<div class="teacher-report-page">
+  <div class="card shadow-sm">
+    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+      <div>
+        <h2 class="section-title">Evaluation Report</h2>
+        {% if period and selected_release %}
+        <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
+        <div class="muted section-subtitle">
+          Released on {{ selected_release.sent_at|date:"M d, Y h:i A" }}
+          {% if selected_release.sent_by %}by {{ selected_release.sent_by.get_full_name|default:selected_release.sent_by.username }}{% endif %}
+        </div>
+        {% elif released_reports %}
+        <div class="muted section-subtitle">Select a released period to view your report.</div>
+        {% else %}
+        <div class="muted section-subtitle"><b>No evaluation report has been released yet.</b></div>
+        {% endif %}
       </div>
-      {% elif released_reports %}
-      <div class="muted section-subtitle">Select a released period to view your report.</div>
+
+      {% if released_reports %}
+      {% include "includes/period_filter_pill.html" with period_filter_options=released_period_options period_filter_selected_id=selected_period_id %}
       {% else %}
-      <div class="muted section-subtitle"><b>No evaluation report has been released yet.</b></div>
+      <span class="badge rounded-pill text-bg-primary">Evaluation Report</span>
       {% endif %}
     </div>
 
-    {% if released_reports %}
-    <form method="get" class="period-mini" style="gap: 8px; margin: 0">
-      <span>Period:</span>
-      <select name="period" onchange="this.form.submit()">
-        {% if released_period_options %}
-        {% for p in released_period_options %}
-        <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
-          {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
-        </option>
-        {% endfor %}
-        {% else %}
-        <option value="">No Period Selected</option>
-        {% endif %}
-      </select>
-    </form>
-    {% else %}
-    <span class="pill">Evaluation Report</span>
+    {% if period and ifer %}
+    <div class="d-flex justify-content-end gap-2 flex-wrap mt-3">
+      <a class="btn btn-outline-secondary" href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}">
+        Export PDF
+      </a>
+      <a class="btn btn-outline-secondary" href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}">
+        Export Excel
+      </a>
+    </div>
     {% endif %}
   </div>
 
   {% if period and ifer %}
-  <div class="row" style="margin-top: 12px; justify-content: flex-end">
-    <a class="btn secondary" href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}">
-      Export PDF
-    </a>
-    <a class="btn secondary" href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}">
-      Export Excel
-    </a>
-  </div>
-  {% endif %}
-</div>
-
-{% if period and ifer %}
-<div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">A. Summary of Average SET Rating</h3>
-  <div class="table-wrap">
-    <table>
+  <div class="card shadow-sm">
+  <h3 class="section-title fs-5 mb-0">A. Summary of Average SET Rating</h3>
+  <div class="table-wrap table-responsive">
+    <table class="table table-hover align-middle">
       <thead>
         <tr>
           <th>Seq</th>
@@ -145,15 +117,15 @@
   </div>
 </div>
 
-<div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">B. SET and SEF Ratings</h3>
+<div class="card shadow-sm">
+  <h3 class="section-title fs-5 mb-0">B. SET and SEF Ratings</h3>
   <div class="kpi-grid">
-    <div class="kpi">
+    <div class="kpi card h-100">
       <div class="label">Overall SET Rating</div>
       <div class="value">{{ ifer.overall_set_rating|floatformat:2 }}</div>
       <div class="hint">Computed from weighted class SET values</div>
     </div>
-    <div class="kpi">
+    <div class="kpi card h-100">
       <div class="label">SEF Rating</div>
       <div class="value">{{ ifer.sef_rating|floatformat:2 }}</div>
       <div class="hint">Based on supervisor evaluations</div>
@@ -161,10 +133,10 @@
   </div>
 </div>
 
-<div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">C. Sentiment Summary</h3>
-  <div class="table-wrap">
-    <table>
+<div class="card shadow-sm">
+  <h3 class="section-title fs-5 mb-0">C. Sentiment Summary</h3>
+  <div class="table-wrap table-responsive">
+    <table class="table table-hover align-middle">
       <thead>
         <tr>
           <th>Source</th>
@@ -207,18 +179,18 @@
       </tbody>
     </table>
   </div>
-  <div class="muted" style="margin-top: 10px">
+  <div class="muted mt-2">
     Average sentiment confidence: <b>{{ ifer.sentiment_summary.overall.avg_confidence|floatformat:2 }}</b>
   </div>
 </div>
 
-<div class="card">
-  <h3 class="section-title" style="font-size: 18px; margin: 0">D. Anonymous Comments</h3>
+<div class="card shadow-sm">
+  <h3 class="section-title fs-5 mb-0">D. Anonymous Comments</h3>
   {% if ifer.anonymous_comment_groups %}
   <div class="comment-filter-group" data-comment-filters>
     <button
       type="button"
-      class="comment-filter-btn"
+      class="comment-filter-btn btn btn-outline-primary"
       data-bucket="positive"
       data-count="{{ ifer.anonymous_comment_groups.positive_count }}"
     >
@@ -226,7 +198,7 @@
     </button>
     <button
       type="button"
-      class="comment-filter-btn"
+      class="comment-filter-btn btn btn-outline-primary"
       data-bucket="negative"
       data-count="{{ ifer.anonymous_comment_groups.negative_count }}"
     >
@@ -234,7 +206,7 @@
     </button>
     <button
       type="button"
-      class="comment-filter-btn"
+      class="comment-filter-btn btn btn-outline-primary"
       data-bucket="other"
       data-count="{{ ifer.anonymous_comment_groups.other_count }}"
     >
@@ -242,49 +214,50 @@
     </button>
   </div>
 
-  <div class="comment-bucket" data-bucket-panel="positive" style="margin-top: 8px">
+  <div class="comment-bucket mt-2" data-bucket-panel="positive">
     {% if ifer.anonymous_comment_groups.positive_comments %}
-    <ul style="margin: 8px 0 0; padding-left: 20px">
+    <ul class="list-group list-group-flush mt-2">
       {% for comment in ifer.anonymous_comment_groups.positive_comments %}
-      <li style="margin-bottom: 8px">{{ comment }}</li>
+      <li class="list-group-item px-0">{{ comment }}</li>
       {% endfor %}
     </ul>
     {% else %}
-    <div class="muted" style="margin-top: 8px">No positive comments available.</div>
+    <div class="muted mt-2">No positive comments available.</div>
     {% endif %}
   </div>
 
-  <div class="comment-bucket" data-bucket-panel="negative" hidden style="margin-top: 8px">
+  <div class="comment-bucket mt-2" data-bucket-panel="negative" hidden>
     {% if ifer.anonymous_comment_groups.negative_comments %}
-    <ul style="margin: 8px 0 0; padding-left: 20px">
+    <ul class="list-group list-group-flush mt-2">
       {% for comment in ifer.anonymous_comment_groups.negative_comments %}
-      <li style="margin-bottom: 8px">{{ comment }}</li>
+      <li class="list-group-item px-0">{{ comment }}</li>
       {% endfor %}
     </ul>
     {% else %}
-    <div class="muted" style="margin-top: 8px">No negative comments available.</div>
+    <div class="muted mt-2">No negative comments available.</div>
     {% endif %}
   </div>
 
-  <div class="comment-bucket" data-bucket-panel="other" hidden style="margin-top: 8px">
+  <div class="comment-bucket mt-2" data-bucket-panel="other" hidden>
     {% if ifer.anonymous_comment_groups.other_comments %}
-    <ul style="margin: 8px 0 0; padding-left: 20px">
+    <ul class="list-group list-group-flush mt-2">
       {% for comment in ifer.anonymous_comment_groups.other_comments %}
-      <li style="margin-bottom: 8px">{{ comment }}</li>
+      <li class="list-group-item px-0">{{ comment }}</li>
       {% endfor %}
     </ul>
     {% else %}
-    <div class="muted" style="margin-top: 8px">No mixed/other comments available.</div>
+    <div class="muted mt-2">No mixed/other comments available.</div>
     {% endif %}
-    <div class="muted" style="margin-top: 8px">
+    <div class="muted mt-2">
       Mixed/Other includes low-confidence or unclear polarity comments.
     </div>
   </div>
   {% else %}
-  <div class="muted" style="margin-top: 10px">No comments available yet.</div>
+  <div class="muted mt-2">No comments available yet.</div>
   {% endif %}
 </div>
 {% endif %}
+</div>
 <script>
   (function () {
     const groups = document.querySelectorAll("[data-comment-filters]");
@@ -295,7 +268,12 @@
       if (!buttons.length || !panels.length) return;
 
       const activate = (bucket) => {
-        buttons.forEach((btn) => btn.classList.toggle("active", btn.dataset.bucket === bucket));
+        buttons.forEach((btn) => {
+          const isActive = btn.dataset.bucket === bucket;
+          btn.classList.toggle("active", isActive);
+          btn.classList.toggle("btn-primary", isActive);
+          btn.classList.toggle("btn-outline-primary", !isActive);
+        });
         panels.forEach((panel) => {
           panel.hidden = panel.dataset.bucketPanel !== bucket;
         });

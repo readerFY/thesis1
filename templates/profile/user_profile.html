@@ -298,8 +298,8 @@
   }
 </style>
 
-<div class="profile-shell">
-  <section class="account-hero">
+<div class="profile-shell container-fluid px-0">
+  <section class="account-hero shadow-sm">
     <div>
       <h2>Account</h2>
       <p class="account-sub">Update your profile information and keep your account secure.</p>
@@ -321,36 +321,36 @@
     </div>
 
     <div class="avatar-panel">
-      <span class="status-pill">Active</span>
+      <span class="status-pill badge rounded-pill">Active</span>
       <div class="avatar-box">{{ profile_initials }}</div>
-      <button type="button" class="avatar-btn" title="Profile photo upload coming soon">
+      <button type="button" class="avatar-btn btn" title="Profile photo upload coming soon">
         <i data-lucide="camera"></i>
       </button>
     </div>
   </section>
 
   <section class="panel-switch">
-    <article class="switch-card active">
+    <article class="switch-card active card">
       <i data-lucide="user-round"></i>
       <div>
         <strong>Profile Details</strong>
         <span>View personal and academic information</span>
       </div>
     </article>
-    <article class="switch-card security">
+    <article class="switch-card security card">
       <i data-lucide="shield"></i>
       <div>
         <strong>Security</strong>
         <span>Change your account password</span>
       </div>
-      <a href="{% url 'password_change' %}">
+      <a class="btn btn-light" href="{% url 'password_change' %}">
         <i data-lucide="key-round"></i>
         Password
       </a>
     </article>
   </section>
 
-  <section class="profile-panel">
+  <section class="profile-panel card shadow-sm">
     <div class="panel-head">
       <h3>Personal & Academic Information</h3>
       <i data-lucide="minus"></i>
@@ -361,7 +361,7 @@
         {% csrf_token %}
 
         {% if form.non_field_errors %}
-        <div class="field-error" style="margin-bottom: 10px">{{ form.non_field_errors }}</div>
+        <div class="field-error alert alert-danger py-2 px-3" style="margin-bottom: 10px">{{ form.non_field_errors }}</div>
         {% endif %}
 
         <div class="form-grid">
@@ -423,8 +423,8 @@
         <div class="profile-foot">Profile details use your registered BISU account information.</div>
 
         <div class="actions">
-          <button class="btn" type="submit">Save Changes</button>
-          <a class="btn secondary" href="{% url 'password_change' %}">Change Password</a>
+          <button class="btn btn-primary" type="submit">Save Changes</button>
+          <a class="btn secondary btn-outline-secondary" href="{% url 'password_change' %}">Change Password</a>
         </div>
       </form>
     </div>

@@ -5,294 +5,173 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Login | Teacher Evaluation System</title>
+    {% include "includes/bootstrap5_assets.html" %}
 
     <style>
       :root {
         --bisu-purple: #81007b;
         --bisu-purple-dark: #5a0056;
         --bisu-yellow: #f6c343;
-        --bg: #f5f6fa;
-        --text: #1f2430;
-        --muted: #6b7280;
-        --card: #ffffff;
-        --border: #e5e7eb;
+        --bs-primary: #81007b;
+        --bs-primary-rgb: 129, 0, 123;
+        --bs-body-font-family: "Poppins", Arial, sans-serif;
       }
 
-      * {
-        box-sizing: border-box;
-      }
       body {
-        margin: 0;
-        font-family: Arial, sans-serif;
-        background:
-          radial-gradient(
-            1200px 600px at 50% -10%,
-            rgba(129, 0, 123, 0.12),
-            transparent 60%
-          ),
-          radial-gradient(
-            900px 500px at 80% 110%,
-            rgba(246, 195, 67, 0.18),
-            transparent 55%
-          ),
-          var(--bg);
-        color: var(--text);
         min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
+        background:
+          radial-gradient(900px 460px at 0% -10%, rgba(129, 0, 123, 0.18), transparent 62%),
+          radial-gradient(760px 420px at 100% 110%, rgba(246, 195, 67, 0.2), transparent 60%),
+          linear-gradient(135deg, #f7f8fc 0%, #edf2fb 100%);
       }
 
-      .wrap {
-        width: 100%;
-        max-width: 420px;
+      .btn-primary {
+        --bs-btn-bg: var(--bisu-purple);
+        --bs-btn-border-color: var(--bisu-purple);
+        --bs-btn-hover-bg: var(--bisu-purple-dark);
+        --bs-btn-hover-border-color: var(--bisu-purple-dark);
+        --bs-btn-active-bg: var(--bisu-purple-dark);
+        --bs-btn-active-border-color: var(--bisu-purple-dark);
       }
 
-      .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-        padding: 28px 26px;
+      .auth-card {
+        border: 1px solid rgba(129, 0, 123, 0.14);
+        border-radius: 1rem;
+        box-shadow: 0 18px 46px rgba(15, 23, 42, 0.12);
       }
 
-      .brand {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 12px;
-      }
-
-      .logo {
+      .brand-logo {
         width: 72px;
         height: 72px;
         object-fit: contain;
-        background: transparent;
-        border: none;
-        padding: 0;
-        box-shadow: none;
       }
 
-      .brand h1 {
-        margin: 0;
-        font-size: 20px;
-        letter-spacing: 0.5px;
+      .brand-title {
         color: var(--bisu-purple);
-        font-weight: 800;
-        text-transform: uppercase;
-        text-align: center;
+        font-size: 1.05rem;
+        letter-spacing: 0.04em;
       }
 
-      .subtitle {
-        margin: 0 0 16px;
-        text-align: center;
-        color: var(--muted);
-        font-size: 13px;
-      }
-
-      .title {
-        text-align: center;
-        margin: 8px 0 18px;
-        font-size: 18px;
-        font-weight: 700;
-      }
-
-      .divider {
+      .brand-divider {
+        width: 130px;
         height: 4px;
-        width: 140px;
-        margin: 8px auto 0;
-        border-radius: 10px;
-        background: linear-gradient(
-          90deg,
-          var(--bisu-purple),
-          var(--bisu-yellow)
-        );
-      }
-
-      form p {
-        margin: 0 0 14px;
-      }
-
-      label {
-        display: block;
-        font-size: 12px;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--muted);
-        margin-bottom: 6px;
-      }
-
-      input {
-        width: 100%;
-        border: none;
-        border-bottom: 2px solid #d7dbe3;
-        padding: 10px 4px;
-        outline: none;
-        font-size: 14px;
-        background: transparent;
-      }
-      input:focus {
-        border-bottom-color: var(--bisu-purple);
-        box-shadow: 0 6px 0 -5px rgba(129, 0, 123, 0.35);
-      }
-
-      .error {
-        background: rgba(220, 38, 38, 0.08);
-        border: 1px solid rgba(220, 38, 38, 0.25);
-        color: #b91c1c;
-        padding: 10px 12px;
-        border-radius: 10px;
-        font-size: 13px;
-        margin-bottom: 14px;
-        text-align: center;
-      }
-
-      .row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-top: 6px;
-      }
-
-      .link {
-        font-size: 13px;
-        color: var(--bisu-purple);
-        text-decoration: none;
-        font-weight: 600;
-      }
-      .link:hover {
-        text-decoration: underline;
-      }
-
-      .btn {
-        width: 100%;
-        margin-top: 14px;
-        border: none;
-        border-radius: 10px;
-        padding: 12px 14px;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        background: linear-gradient(
-          135deg,
-          var(--bisu-purple),
-          var(--bisu-purple-dark)
-        );
-        color: white;
-        cursor: pointer;
-        box-shadow: 0 12px 22px rgba(129, 0, 123, 0.22);
-      }
-      .btn:hover {
-        filter: brightness(1.05);
-      }
-
-      .footer {
-        text-align: center;
-        color: var(--muted);
-        font-size: 12px;
-        margin-top: 14px;
-        line-height: 1.4;
-      }
-
-      .register {
-        margin-top: 10px;
-        text-align: center;
-        font-size: 13px;
-      }
-      .register a {
-        color: var(--bisu-yellow);
-        background: var(--bisu-purple);
-        padding: 6px 10px;
         border-radius: 999px;
-        text-decoration: none;
-        font-weight: 800;
-        margin-left: 6px;
-        display: inline-block;
-      }
-      .register a:hover {
-        filter: brightness(1.05);
+        background: linear-gradient(90deg, var(--bisu-purple), var(--bisu-yellow));
       }
 
-      .dashboard {
-        margin-top: 10px;
-        text-align: center;
-        font-size: 13px;
+      .form-control {
+        border-radius: 0.75rem;
+        min-height: 44px;
       }
-      .dashboard a {
+
+      .form-control:focus {
+        border-color: rgba(129, 0, 123, 0.45);
+        box-shadow: 0 0 0 0.22rem rgba(129, 0, 123, 0.12);
+      }
+
+      .auth-link {
         color: var(--bisu-purple);
-        text-decoration: none;
-        font-weight: 800;
       }
-      .dashboard a:hover {
-        text-decoration: underline;
+
+      .register-pill {
+        background: rgba(129, 0, 123, 0.1);
+        color: var(--bisu-purple-dark);
+        border: 1px solid rgba(129, 0, 123, 0.24);
       }
     </style>
   </head>
 
   <body>
-    <div class="wrap">
-      <div class="card">
-        <div class="brand">
-          <img
-            class="logo"
-            src="{% static 'core/bisu.png' %}"
-            alt="BISU logo"
-          />
-          <h1>BISU Teacher Evaluation System</h1>
-        </div>
+    <main class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
+      <div class="row justify-content-center w-100">
+        <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+          <div class="auth-card card bg-white">
+            <div class="card-body p-4 p-sm-5">
+              <div class="text-center mb-4">
+                <img class="brand-logo mb-3" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
+                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Teacher Evaluation System</h1>
+                <p class="text-secondary small mb-3">
+                  Bohol Island State University - Candijay Campus
+                </p>
+                <div class="brand-divider mx-auto"></div>
+              </div>
 
-        <p class="subtitle">
-          Teacher Evaluation System<br />
-          Bohol Island State University – Candijay Campus
-        </p>
+              <h2 class="h4 fw-bold text-center mb-3">Login</h2>
 
-        <div class="title">Login</div>
-        <div class="divider"></div>
+              {% if form.errors %}
+              <div class="alert alert-danger py-2 small" role="alert">
+                Invalid username or password.
+              </div>
+              {% endif %}
 
-        {% if form.errors %}
-        <div class="error">Invalid username or password.</div>
-        {% endif %}
+              <form method="post" class="vstack gap-3">
+                {% csrf_token %}
+                {% if next %}
+                <input type="hidden" name="next" value="{{ next }}" />
+                {% endif %}
 
-        <form method="post">
-          {% csrf_token %}
+                <div>
+                  <label class="form-label small fw-bold text-uppercase text-secondary" for="id_username">
+                    Username
+                  </label>
+                  {{ form.username }}
+                </div>
 
-          <p>
-            <label for="id_username">Username</label>
-            {{ form.username }}
-          </p>
+                <div>
+                  <label class="form-label small fw-bold text-uppercase text-secondary" for="id_password">
+                    Password
+                  </label>
+                  {{ form.password }}
+                </div>
 
-          <p>
-            <label for="id_password">Password</label>
-            {{ form.password }}
-          </p>
+                <div class="d-flex justify-content-end">
+                  <a class="auth-link small fw-semibold text-decoration-none" href="/accounts/password_reset/">
+                    Forgot your password?
+                  </a>
+                </div>
 
-          <div class="row">
-            <a class="link" href="/accounts/password_reset/"
-              >Forgot your password?</a
-            >
+                <button class="btn btn-primary w-100 fw-bold" type="submit">Login</button>
+              </form>
+
+              <div class="text-center small mt-4">
+                <span class="text-secondary">Don&apos;t have an account?</span>
+                <a class="register-pill badge rounded-pill text-decoration-none ms-1" href="/signup/student/">
+                  Register
+                </a>
+              </div>
+
+              <div class="text-center mt-3">
+                <a class="auth-link small fw-semibold text-decoration-none" href="{% url 'home' %}">
+                  Back to Landing Page
+                </a>
+              </div>
+
+              <p class="text-center text-secondary small mt-4 mb-0">
+                Integrated Feedback &amp; Sentiment Analysis for Teacher Performance Evaluation
+              </p>
+            </div>
           </div>
-
-          <button class="btn" type="submit">Login</button>
-        </form>
-
-        <div class="register">
-          Don’t have an account?
-          <!-- Change this link to your real signup route -->
-          <a href="/signup/student/">Register</a>
-        </div>
-
-        <div class="dashboard">
-          <a href="{% url 'home' %}">Back to Landing Page</a>
-        </div>
-
-        <div class="footer">
-          Integrated Feedback & Sentiment Analysis<br />
-          for Teacher Performance Evaluation
         </div>
       </div>
-    </div>
+    </main>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        const usernameInput = document.getElementById("id_username");
+        const passwordInput = document.getElementById("id_password");
+        [usernameInput, passwordInput].forEach((input) => {
+          if (!input) return;
+          input.classList.add("form-control");
+        });
+        if (usernameInput) {
+          usernameInput.setAttribute("placeholder", "Enter your username");
+          usernameInput.setAttribute("autocomplete", "username");
+        }
+        if (passwordInput) {
+          passwordInput.setAttribute("placeholder", "Enter your password");
+          passwordInput.setAttribute("autocomplete", "current-password");
+        }
+      });
+    </script>
   </body>
 </html>

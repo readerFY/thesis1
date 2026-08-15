@@ -7,391 +7,251 @@
     <title>{% block title %}Superadmin | BISU TES{% endblock %}</title>
 
     <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
     <script src="https://unpkg.com/lucide@latest"></script>
+    {% include "includes/bootstrap5_assets.html" %}
 
     <style>
       :root {
-        --p: #81007B;
+        --p: #81007b;
         --p2: #5a0056;
         --bg: #f3f5ff;
-        --card: #fff;
+        --card: #ffffff;
         --muted: #6b7280;
         --border: #e5e7eb;
+        --bisu-purple: #81007b;
+        --bisu-purple-dark: #5a0056;
+        --bisu-gold: #f6c343;
+        --bs-primary: #81007b;
+        --bs-primary-rgb: 129, 0, 123;
+        --bs-body-font-family: "Poppins", Arial, sans-serif;
       }
-      * {
-        box-sizing: border-box;
-      }
+
       body {
-        margin: 0;
-        font-family: "Poppins", Arial, sans-serif;
+        min-height: 100vh;
+        color: #111827;
         background:
           radial-gradient(900px 420px at 0% -10%, rgba(129, 0, 123, 0.18), transparent 62%),
           radial-gradient(840px 380px at 100% 100%, rgba(56, 130, 246, 0.14), transparent 60%),
           var(--bg);
-        color: #111827;
-        height: 100vh;
-        overflow: hidden;
-      }
-      .topbar {
-        position: relative;
-        overflow: hidden;
-        background: linear-gradient(
-          135deg,
-          #81007b 0%,
-          #690064 45%,
-          #4a0048 100%
-        );
-        color: #fff;
-        padding: 10px 16px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: 0 14px 30px rgba(48, 30, 98, 0.36);
-      }
-      .topbar:before {
-        content: "";
-        position: absolute;
-        width: 260px;
-        height: 260px;
-        right: -90px;
-        top: -120px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(246, 195, 67, 0.35) 0%, rgba(246, 195, 67, 0) 72%);
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-weight: 900;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        font-size: 14px;
-        position: relative;
-        z-index: 1;
-      }
-      .logo {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        object-fit: contain;
-      }
-      .logout-btn {
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.42);
-        color: #fff;
-        padding: 8px 14px;
-        border-radius: 999px;
-        font-weight: 800;
-        cursor: pointer;
-        position: relative;
-        z-index: 1;
-        transition: transform 0.16s ease, background 0.16s ease;
-      }
-      .logout-btn:hover {
-        background: rgba(255, 255, 255, 0.2);
-        transform: translateY(-1px);
       }
 
-      .layout {
-        display: grid;
-        grid-template-columns: 240px 1fr;
-        height: calc(100vh - 56px);
-        min-height: 0;
-        transition: grid-template-columns 0.22s ease;
-        overflow: hidden;
-        position: relative;
+      .btn-primary,
+      .btn:not(.btn-outline-primary):not(.btn-outline-secondary):not(.btn-outline-danger):not(.btn-danger):not(.btn-light):not(.btn-close):not(.icon-btn):not(.secondary) {
+        --bs-btn-bg: var(--bisu-purple);
+        --bs-btn-border-color: var(--bisu-purple);
+        --bs-btn-hover-bg: var(--bisu-purple-dark);
+        --bs-btn-hover-border-color: var(--bisu-purple-dark);
+        --bs-btn-active-bg: var(--bisu-purple-dark);
+        --bs-btn-active-border-color: var(--bisu-purple-dark);
       }
-      .layout.sidebar-collapsed {
-        grid-template-columns: 68px 1fr;
+
+      .btn-outline-primary {
+        --bs-btn-color: var(--bisu-purple);
+        --bs-btn-border-color: rgba(129, 0, 123, 0.35);
+        --bs-btn-hover-bg: var(--bisu-purple);
+        --bs-btn-hover-border-color: var(--bisu-purple);
       }
-      .sidebar {
-        background:
-          linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(242, 246, 255, 0.9));
-        border-right: 1px solid rgba(129, 0, 123, 0.16);
-        padding: 52px 16px 16px;
-        display: flex;
-        flex-direction: column;
-        transition: padding 0.22s ease;
-        box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.55);
-        backdrop-filter: blur(3px);
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        position: relative;
+
+      .btn.secondary {
+        --bs-btn-color: var(--bisu-purple);
+        --bs-btn-bg: #ffffff;
+        --bs-btn-border-color: rgba(129, 0, 123, 0.28);
+        --bs-btn-hover-color: var(--bisu-purple-dark);
+        --bs-btn-hover-bg: rgba(129, 0, 123, 0.06);
+        --bs-btn-hover-border-color: rgba(129, 0, 123, 0.38);
       }
-      .sidebar-head {
-        display: flex;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 10px;
+
+      .app-navbar {
+        min-height: 58px;
+        background: linear-gradient(135deg, var(--bisu-purple) 0%, #690064 45%, #4a0048 100%);
+        box-shadow: 0 14px 30px rgba(48, 30, 98, 0.32);
       }
-      .sidebar-role {
-        font-size: 12px;
-        font-weight: 800;
-        color: #5a0056;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-      .side-title {
-        font-weight: 900;
-        color: #5a0056;
-        margin: 0;
-      }
-      .sidebar-description {
-        margin-top: 8px;
-        color: #4f5f7a;
-      }
-      .sidebar-toggle {
+
+      .brand-logo {
         width: 34px;
         height: 34px;
         border-radius: 8px;
-        border: none;
-        background: transparent;
-        color: var(--p);
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: color 0.15s ease, transform 0.15s ease;
-        position: absolute;
-        top: 10px;
-        left: 10px;
-        z-index: 4;
-        box-shadow: none;
-      }
-      .sidebar-toggle:hover {
-        background: transparent;
-        color: var(--p2);
-        transform: translateY(-1px);
-      }
-      .sidebar-toggle .burger-line {
-        display: block;
-        width: 16px;
-        height: 2px;
-        border-radius: 999px;
-        background: currentColor;
-      }
-      .sidebar-context-label {
-        position: absolute;
-        top: 10px;
-        left: 54px;
-        z-index: 4;
-        display: inline-flex;
-        align-items: center;
-        min-height: 34px;
-        padding: 0;
-        border: none;
-        background: transparent;
-        color: var(--p);
-        font-size: 11px;
-        font-weight: 900;
-        line-height: 1;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        box-shadow: none;
+        object-fit: contain;
       }
 
-      .nav {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      .nav-footer {
-        margin-top: auto;
-        padding-top: 12px;
-        border-top: 1px solid rgba(129, 0, 123, 0.16);
-      }
-      .nav-footer .nav {
-        margin-top: 0;
-      }
-      .nav a,
-      .nav .nav-logout-btn {
-        text-decoration: none;
-        padding: 9px 3px;
-        border-radius: 0;
-        color: #334155;
-        border: 0;
-        background: transparent;
-        font-weight: 800;
-        font-size: 13px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        position: relative;
-        overflow: visible;
-        transition: color 0.16s ease, transform 0.16s ease;
-      }
-      .nav a::after,
-      .nav .nav-logout-btn::after {
-        content: "";
-        position: absolute;
-        left: 4px;
-        bottom: 4px;
-        width: 0;
-        height: 2px;
-        background: linear-gradient(90deg, var(--p), var(--p2));
-        border-radius: 999px;
-        transition: width 0.16s ease;
-      }
-      .nav a:hover,
-      .nav .nav-logout-btn:hover {
-        color: var(--p);
-        transform: translateX(4px);
-      }
-      .nav a:hover::after,
-      .nav .nav-logout-btn:hover::after {
-        width: 26px;
-      }
-      .nav a.active {
-        color: var(--p2);
+      .brand-text {
+        max-width: min(62vw, 520px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        letter-spacing: 0.06em;
+        font-size: 0.86rem;
         font-weight: 900;
+        text-transform: uppercase;
       }
-      .nav a.active::after {
-        width: 36px;
+
+      .topbar-logout-btn {
+        --bs-btn-bg: rgba(255, 255, 255, 0.12);
+        --bs-btn-border-color: rgba(255, 255, 255, 0.38);
+        --bs-btn-hover-bg: rgba(255, 255, 255, 0.22);
+        --bs-btn-hover-border-color: rgba(255, 255, 255, 0.72);
+        --bs-btn-active-bg: rgba(255, 255, 255, 0.22);
+        --bs-btn-active-border-color: rgba(255, 255, 255, 0.72);
+        min-height: 38px;
+        border-radius: 999px;
+        color: #fff;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
       }
-      .nav-logout-form {
-        margin: 0;
+
+      .topbar-logout-btn:hover,
+      .topbar-logout-btn:focus {
+        color: #fff;
       }
-      .nav .nav-logout-btn {
-        width: 100%;
-        font-family: inherit;
-        cursor: pointer;
-        text-align: left;
+
+      .topbar-logout-btn svg,
+      .sidebar-logout-btn svg {
+        width: 17px;
+        height: 17px;
       }
-      .nav-main {
-        display: inline-flex;
+
+      .app-shell {
+        display: grid;
+        grid-template-columns: 244px minmax(0, 1fr);
+        min-height: calc(100vh - 58px);
+        transition: grid-template-columns 0.2s ease;
+      }
+
+      .app-shell.sidebar-collapsed {
+        grid-template-columns: 76px minmax(0, 1fr);
+      }
+
+      .app-sidebar {
+        position: sticky;
+        top: 58px;
+        height: calc(100vh - 58px);
+        overflow-y: auto;
+        border-right: 1px solid rgba(129, 0, 123, 0.16);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(243, 247, 255, 0.94));
+      }
+
+      .sidebar-toggle {
+        width: 38px;
+        height: 38px;
+      }
+
+      .sidebar-title {
+        color: var(--bisu-purple-dark);
+        font-size: 0.76rem;
+        letter-spacing: 0.08em;
+      }
+
+      .app-sidebar .nav-link,
+      .offcanvas .nav-link {
+        display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 0.65rem;
+        min-height: 42px;
+        border-radius: 0.75rem;
+        color: #334155;
+        font-weight: 800;
       }
+
+      .app-sidebar .nav-link:hover,
+      .offcanvas .nav-link:hover {
+        color: var(--bisu-purple);
+        background: rgba(129, 0, 123, 0.08);
+      }
+
+      .app-sidebar .nav-link.active,
+      .offcanvas .nav-link.active {
+        color: var(--bisu-purple-dark);
+        background: rgba(129, 0, 123, 0.12);
+      }
+
+      .app-sidebar .sidebar-logout-btn {
+        color: #9f1239;
+      }
+
+      .app-sidebar .sidebar-logout-btn:hover {
+        color: #881337;
+        background: rgba(225, 29, 72, 0.08);
+      }
+
       .nav-icon,
       .nav-icon svg {
-        width: 16px;
-        height: 16px;
-        flex-shrink: 0;
-      }
-      .nav-label {
-        white-space: nowrap;
+        width: 18px;
+        height: 18px;
+        flex: 0 0 auto;
       }
 
-      .main {
-        padding: 18px;
+      .app-shell.sidebar-collapsed .sidebar-title,
+      .app-shell.sidebar-collapsed .nav-label {
+        display: none;
+      }
+
+      .app-shell.sidebar-collapsed .app-sidebar {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+      }
+
+      .app-shell.sidebar-collapsed .app-sidebar .nav-link {
+        justify-content: center;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+      }
+
+      .app-shell.sidebar-collapsed .sidebar-toggle {
+        margin-left: auto;
+        margin-right: auto;
+      }
+
+      .app-main {
         min-width: 0;
-        min-height: 0;
-        overflow-x: hidden;
-        overflow-y: auto;
-        overscroll-behavior: contain;
+        padding: 1.25rem;
       }
+
       .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 16px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+        border-color: rgba(129, 0, 123, 0.14);
+        border-radius: 0.9rem;
+        padding: 1rem;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
       }
-      .row {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-      .btn {
-        display: inline-block;
-        text-decoration: none;
-        padding: 10px 12px;
-        border-radius: 12px;
-        font-weight: 900;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        font-size: 12px;
-        background: linear-gradient(135deg, var(--p), var(--p2));
-        color: #fff;
-        border: none;
-        cursor: pointer;
-      }
-      .btn.secondary {
-        background: #fff;
-        color: var(--p);
-        border: 1px solid rgba(129, 0, 123, 0.25);
-      }
-      .btn:hover {
-        filter: brightness(1.03);
-        transform: translateY(-1px);
-        box-shadow: 0 10px 20px rgba(90, 0, 86, 0.2);
-      }
-      .btn.secondary:hover {
-        background: rgba(129, 0, 123, 0.06);
-        border-color: rgba(129, 0, 123, 0.34);
-        color: var(--p2);
+
+      .card .card {
         box-shadow: none;
-        filter: none;
       }
-      button,
-      input[type="submit"],
-      input[type="button"],
-      input[type="reset"],
-      .btn,
-      .icon-btn {
-        transition:
-          transform 0.16s ease,
-          box-shadow 0.16s ease,
-          filter 0.16s ease,
-          background-color 0.16s ease,
-          border-color 0.16s ease;
+
+      .section-title {
+        margin: 0;
+        color: var(--bisu-purple);
+        font-size: 1.25rem;
+        font-weight: 800;
       }
-      button:hover,
-      input[type="submit"]:hover,
-      input[type="button"]:hover,
-      input[type="reset"]:hover,
-      .icon-btn:hover {
-        transform: translateY(-1px);
+
+      .section-subtitle {
+        margin-top: 0.35rem;
       }
-      button:active,
-      input[type="submit"]:active,
-      input[type="button"]:active,
-      input[type="reset"]:active,
-      .btn:active,
-      .icon-btn:active {
-        transform: translateY(0);
-      }
-      button:disabled,
-      input[type="submit"]:disabled,
-      input[type="button"]:disabled,
-      input[type="reset"]:disabled,
-      .btn:disabled {
-        transform: none;
-        box-shadow: none;
-        filter: none;
-        cursor: not-allowed;
-      }
+
       .muted {
         color: var(--muted);
-        font-size: 13px;
+        font-size: 0.82rem;
+        line-height: 1.45;
       }
-      table {
-        width: 100%;
-        border-collapse: collapse;
+
+      .pill {
+        background: rgba(129, 0, 123, 0.1);
+        border: 1px solid rgba(129, 0, 123, 0.22);
+        color: var(--bisu-purple-dark);
       }
-      th,
-      td {
-        padding: 10px;
-        border-bottom: 1px solid var(--border);
-        text-align: left;
-        font-size: 14px;
+
+      .row {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-left: 0;
+        margin-right: 0;
       }
-      th {
-        font-size: 12px;
-        text-transform: uppercase;
-        color: var(--muted);
-        letter-spacing: 0.06em;
-      }
+
+      .form-control,
+      .form-select,
       input[type="text"],
       input[type="email"],
       input[type="date"],
@@ -400,237 +260,20 @@
       input[type="file"],
       select,
       textarea {
-        width: 100%;
-        padding: 10px 12px;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        outline: none;
-        font-family: inherit;
-        font-size: 16px;
-        color: #111827;
-        background-color: #fff;
-      }
-      input[type="search"]:not([type="hidden"]),
-      input[name="q"]:not([type="hidden"]),
-      input[id*="search"]:not([type="hidden"]),
-      input[placeholder*="Search"]:not([type="hidden"]),
-      input[placeholder*="search"]:not([type="hidden"]) {
-        border: 1px solid #d1d5db;
-        border-radius: 14px;
-        background-color: #fff;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: 14px center;
-        background-size: 18px 18px;
-        min-height: 48px;
-        padding: 0 14px 0 46px;
-        color: #334155;
-        font-size: 16px;
-        box-shadow: none;
-      }
-      input[type="search"]:not([type="hidden"])::placeholder,
-      input[name="q"]:not([type="hidden"])::placeholder,
-      input[id*="search"]:not([type="hidden"])::placeholder,
-      input[placeholder*="Search"]:not([type="hidden"])::placeholder,
-      input[placeholder*="search"]:not([type="hidden"])::placeholder {
-        color: #6b7280;
-      }
-      input[type="search"]:not([type="hidden"]):focus,
-      input[name="q"]:not([type="hidden"]):focus,
-      input[id*="search"]:not([type="hidden"]):focus,
-      input[placeholder*="Search"]:not([type="hidden"]):focus,
-      input[placeholder*="search"]:not([type="hidden"]):focus {
-        border-color: #cbd5e1;
-        box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
-      }
-      .messages {
-        position: fixed;
-        top: 70px;
-        right: 16px;
-        width: min(360px, calc(100vw - 24px));
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        z-index: 1600;
-        pointer-events: none;
-      }
-      .msg {
-        padding: 10px 12px;
-        border-radius: 12px;
-        border: 1px solid rgba(22, 163, 74, 0.34);
-        background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(22, 163, 74, 0.15));
-        color: #14532d;
-        font-size: 13px;
-        font-weight: 700;
-        box-shadow: 0 12px 24px rgba(22, 101, 52, 0.18);
-        opacity: 0;
-        transform: translateY(-8px);
-        animation: toastIn 0.2s ease forwards, toastOut 0.28s ease forwards;
-        animation-delay: 0s, 4.6s;
-      }
-      .messages .msg:nth-child(2) {
-        animation-delay: 0.06s, 4.66s;
-      }
-      .messages .msg:nth-child(3) {
-        animation-delay: 0.12s, 4.72s;
-      }
-      .messages .msg:nth-child(4) {
-        animation-delay: 0.18s, 4.78s;
-      }
-      @keyframes toastIn {
-        from {
-          opacity: 0;
-          transform: translateY(-8px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-      @keyframes toastOut {
-        from {
-          opacity: 1;
-          transform: translateY(0);
-        }
-        to {
-          opacity: 0;
-          transform: translateY(-6px);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .msg {
-          animation: none;
-          opacity: 1;
-          transform: none;
-        }
+        border-radius: 0.75rem;
       }
 
-      .layout.sidebar-collapsed .sidebar {
-        padding: 52px 16px 14px;
-      }
-      .layout.sidebar-collapsed .side-title,
-      .layout.sidebar-collapsed .sidebar-role,
-      .layout.sidebar-collapsed .sidebar-description,
-      .layout.sidebar-collapsed .sidebar-context-label,
-      .layout.sidebar-collapsed .nav-label {
-        display: none;
-      }
-      .layout.sidebar-collapsed .nav a,
-      .layout.sidebar-collapsed .nav .nav-logout-btn {
-        justify-content: space-between;
-        padding: 9px 3px;
+      .form-control:focus,
+      .form-select:focus,
+      input:focus,
+      select:focus,
+      textarea:focus {
+        border-color: rgba(129, 0, 123, 0.42);
+        box-shadow: 0 0 0 0.22rem rgba(129, 0, 123, 0.12);
       }
 
-      .confirm-modal {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        background: rgba(15, 23, 42, 0.48);
-        backdrop-filter: blur(2px);
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-        transition: opacity 0.18s ease, visibility 0.18s ease;
-        z-index: 1400;
-      }
-      .confirm-modal.show {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-      }
-      .confirm-modal-card {
-        width: min(420px, 100%);
-        background: #fff;
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24);
-        padding: 20px;
-      }
-      .confirm-modal-card h3 {
-        margin: 0 0 8px;
-        font-size: 20px;
-        color: #0f172a;
-      }
-      .confirm-modal-card p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 14px;
-        line-height: 1.45;
-      }
-      .confirm-modal-actions {
-        margin-top: 18px;
-        display: flex;
-        justify-content: flex-end;
-        gap: 10px;
-      }
-      .confirm-modal-actions button {
-        border: 1px solid transparent;
-        border-radius: 10px;
-        padding: 10px 14px;
-        font-weight: 800;
-        font-size: 13px;
-        cursor: pointer;
-        font-family: inherit;
-        transition: all 0.16s ease;
-      }
-      .confirm-cancel-btn {
-        background: #f8fafc;
-        border-color: var(--border);
-        color: #334155;
-      }
-      .confirm-cancel-btn:hover {
-        background: #eef2f7;
-      }
-      .confirm-logout-btn {
-        background: linear-gradient(135deg, var(--p), var(--p2));
-        color: #fff;
-      }
-      .confirm-logout-btn:hover {
-        filter: brightness(0.96);
-        transform: translateY(-1px);
-      }
-
-      @media (max-width: 980px) {
-        body {
-          height: auto;
-          overflow: auto;
-        }
-        .layout {
-          grid-template-columns: 84px minmax(0, 1fr);
-          height: auto;
-          min-height: calc(100vh - 56px);
-          overflow: visible;
-        }
-        .layout.sidebar-collapsed {
-          grid-template-columns: 84px minmax(0, 1fr);
-        }
-        .layout:not(.sidebar-collapsed) {
-          grid-template-columns: 220px minmax(0, 1fr);
-        }
-        .sidebar {
-          padding: 12px 8px;
-          border-right: 1px solid rgba(129, 0, 123, 0.16);
-          border-bottom: none;
-          overflow: visible;
-        }
-        .sidebar-toggle {
-          display: flex;
-          position: absolute;
-          top: 10px;
-          left: 10px;
-          right: auto;
-          width: 34px;
-          height: 34px;
-          border-radius: 10px;
-          box-shadow: none;
-        }
-        .main {
-          padding: 12px;
-          overflow: visible;
-        }
+      .table {
+        --bs-table-hover-bg: rgba(129, 0, 123, 0.035);
       }
 
       .icon-btn {
@@ -644,253 +287,331 @@
         background: #fff;
         transition: all 0.2s ease;
       }
+
       .icon-btn i,
       .icon-btn svg {
         width: 18px;
         height: 18px;
       }
+
       .icon-btn.edit {
-        color: var(--p);
+        color: var(--bisu-purple);
       }
-      .icon-btn.edit:hover {
-        background: rgba(129, 0, 123, 0.08);
-        border-color: rgba(129, 0, 123, 0.4);
-      }
+
       .icon-btn.delete {
         color: #dc2626;
       }
-      .icon-btn.delete:hover {
-        background: rgba(220, 38, 38, 0.08);
-        border-color: rgba(220, 38, 38, 0.4);
+
+      .toast-container {
+        z-index: 1080;
+      }
+
+      .period-mini,
+      .period-chip,
+      .period-filter-form {
+        transition:
+          border-color 0.16s ease,
+          background-color 0.16s ease,
+          box-shadow 0.16s ease,
+          transform 0.16s ease;
+      }
+
+      .period-mini:hover,
+      .period-chip:hover,
+      .period-filter-form:hover {
+        border-color: rgba(129, 0, 123, 0.42) !important;
+        background-color: rgba(255, 255, 255, 0.92) !important;
+        box-shadow: 0 10px 22px rgba(90, 0, 86, 0.12);
+        transform: translateY(-1px);
+      }
+
+      .period-mini select,
+      .period-chip select,
+      .period-filter-select {
+        cursor: pointer !important;
+        appearance: none;
+        border-radius: 999px !important;
+        padding-right: 2rem !important;
+        background-color: rgba(255, 255, 255, 0.72) !important;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235a0056' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+        background-repeat: no-repeat !important;
+        background-position: right 0.65rem center !important;
+        background-size: 12px 12px !important;
+        transition:
+          background-color 0.16s ease,
+          box-shadow 0.16s ease;
+      }
+
+      .period-mini select:hover,
+      .period-chip select:hover,
+      .period-filter-select:hover {
+        background-color: #fff !important;
+      }
+
+      .period-mini select:focus,
+      .period-chip select:focus,
+      .period-filter-select:focus {
+        background-color: #fff !important;
+        box-shadow: 0 0 0 0.18rem rgba(129, 0, 123, 0.14) !important;
+      }
+
+      .logout-modal .modal-content {
+        overflow: hidden;
+        border: 0;
+        border-radius: 1rem;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.26);
+      }
+
+      .logout-modal .modal-header {
+        border-bottom: 0;
+        padding: 1.25rem 1.25rem 0.5rem;
+      }
+
+      .logout-modal .modal-body {
+        padding: 0.5rem 1.25rem 1rem;
+      }
+
+      .logout-modal .modal-footer {
+        gap: 0.65rem;
+        border-top: 1px solid rgba(148, 163, 184, 0.16);
+        background: #f8fafc;
+        padding: 1rem 1.25rem 1.25rem;
+      }
+
+      .logout-modal-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        background: rgba(225, 29, 72, 0.1);
+        color: #be123c;
+      }
+
+      .logout-modal-icon svg {
+        width: 21px;
+        height: 21px;
+      }
+
+      @media (max-width: 991.98px) {
+        .app-shell {
+          display: block;
+          min-height: calc(100vh - 58px);
+        }
+
+        .app-sidebar {
+          display: none;
+        }
+
+        .app-main {
+          padding: 1rem;
+        }
       }
     </style>
   </head>
 
   <body>
-    <div class="topbar">
-      <div class="brand">
-        <img class="logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-        BISU Teacher Evaluation System
-      </div>
-      <form method="post" action="{% url 'logout' %}" class="logout-form">
-        {% csrf_token %}
-        <button type="submit" class="logout-btn">Logout</button>
-      </form>
-    </div>
-
-    <div class="layout">
-      <aside class="sidebar">
+    <nav class="navbar navbar-dark app-navbar sticky-top">
+      <div class="container-fluid">
         <button
+          class="btn btn-outline-light d-inline-flex d-lg-none align-items-center justify-content-center"
           type="button"
-          class="sidebar-toggle"
-          id="sidebarToggle"
-          aria-label="Toggle sidebar"
-          title="Toggle sidebar"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#superadminNav"
+          aria-controls="superadminNav"
+          aria-label="Open navigation"
         >
-          <span class="burger-line"></span>
-          <span class="burger-line"></span>
-          <span class="burger-line"></span>
+          <i data-lucide="menu"></i>
         </button>
-        <div class="sidebar-context-label">Admin</div>
 
-        <nav class="nav">
-          <a
-            href="{% url 'superadmin_dashboard' %}"
-            class="{% if active == 'dashboard' %}active{% endif %}"
-            title="Dashboard"
+        <a class="navbar-brand d-flex align-items-center gap-2 me-auto ms-2 ms-lg-0" href="{% url 'superadmin_dashboard' %}">
+          <img class="brand-logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
+          <span class="brand-text">BISU Teacher Evaluation System</span>
+        </a>
+
+        <form method="post" action="{% url 'logout' %}" class="logout-form d-none d-sm-inline-flex m-0">
+          {% csrf_token %}
+          <button
+            type="submit"
+            class="topbar-logout-btn btn btn-sm fw-bold d-inline-flex align-items-center gap-2 px-3"
           >
-            <span class="nav-main">
-              <i data-lucide="layout-dashboard" class="nav-icon"></i>
-              <span class="nav-label">Dashboard</span>
-            </span>
+            <i data-lucide="log-out"></i>
+            <span>Logout</span>
+          </button>
+        </form>
+      </div>
+    </nav>
+
+    <div class="app-shell" id="superadminAppShell">
+      <aside class="app-sidebar p-3">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+          <div class="sidebar-title fw-bold text-uppercase">Superadmin</div>
+          <button
+            class="sidebar-toggle btn btn-outline-primary d-none d-lg-inline-flex align-items-center justify-content-center"
+            type="button"
+            id="superadminSidebarToggle"
+            aria-label="Toggle sidebar"
+            title="Toggle sidebar"
+          >
+            <i data-lucide="panel-left-close"></i>
+          </button>
+        </div>
+
+        <nav class="nav nav-pills flex-column gap-1">
+          <a href="{% url 'superadmin_dashboard' %}" class="nav-link {% if active == 'dashboard' %}active{% endif %}">
+            <i data-lucide="layout-dashboard" class="nav-icon"></i>
+            <span class="nav-label">Dashboard</span>
           </a>
-          <a
-            href="{% url 'evaluation_period_list' %}"
-            class="{% if active == 'period' %}active{% endif %}"
-            title="Evaluation Period"
-          >
-            <span class="nav-main">
-              <i data-lucide="calendar-days" class="nav-icon"></i>
-              <span class="nav-label">Evaluation Period</span>
-            </span>
+          <a href="{% url 'evaluation_period_list' %}" class="nav-link {% if active == 'period' %}active{% endif %}">
+            <i data-lucide="calendar-days" class="nav-icon"></i>
+            <span class="nav-label">Evaluation Period</span>
           </a>
-          <a
-            href="{% url 'academic_structure_list' %}"
-            class="{% if active == 'academic' %}active{% endif %}"
-            title="College/Department/Course"
-          >
-            <span class="nav-main">
-              <i data-lucide="graduation-cap" class="nav-icon"></i>
-              <span class="nav-label">College/Department/Course</span>
-            </span>
+          <a href="{% url 'academic_structure_list' %}" class="nav-link {% if active == 'academic' %}active{% endif %}">
+            <i data-lucide="graduation-cap" class="nav-icon"></i>
+            <span class="nav-label">College/Department/Course</span>
           </a>
-          <a
-            href="{% url 'subject_catalog_list' %}"
-            class="{% if active == 'subjects' %}active{% endif %}"
-            title="Curriculum"
-          >
-            <span class="nav-main">
-              <i data-lucide="book-marked" class="nav-icon"></i>
-              <span class="nav-label">Curriculum</span>
-            </span>
+          <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
+            <i data-lucide="book-marked" class="nav-icon"></i>
+            <span class="nav-label">Curriculum</span>
           </a>
-          <a
-            href="{% url 'allowed_email_list' %}"
-            class="{% if active == 'allowed' %}active{% endif %}"
-            title="User Management"
-          >
-            <span class="nav-main">
-              <i data-lucide="users" class="nav-icon"></i>
-              <span class="nav-label">User Management</span>
-            </span>
+          <a href="{% url 'allowed_email_list' %}" class="nav-link {% if active == 'allowed' %}active{% endif %}">
+            <i data-lucide="users" class="nav-icon"></i>
+            <span class="nav-label">User Management</span>
           </a>
         </nav>
 
-        <div class="nav-footer">
-          <nav class="nav">
-            <a
-              href="{% url 'user_profile' %}"
-              class="{% if active == 'profile' %}active{% endif %}"
-              title="My Profile"
-            >
-              <span class="nav-main">
-                <i data-lucide="user" class="nav-icon"></i>
-                <span class="nav-label">My Profile</span>
-              </span>
+        <div class="border-top mt-3 pt-3">
+          <nav class="nav nav-pills flex-column gap-1">
+            <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
+              <i data-lucide="user" class="nav-icon"></i>
+              <span class="nav-label">My Profile</span>
             </a>
-            <form method="post" action="{% url 'logout' %}" class="nav-logout-form logout-form">
+            <form method="post" action="{% url 'logout' %}" class="logout-form m-0">
               {% csrf_token %}
-              <button type="submit" class="nav-logout-btn" title="Logout">
-                <span class="nav-main">
-                  <i data-lucide="log-out" class="nav-icon"></i>
-                  <span class="nav-label">Logout</span>
-                </span>
+              <button type="submit" class="sidebar-logout-btn nav-link border-0 bg-transparent w-100 text-start">
+                <i data-lucide="log-out" class="nav-icon"></i>
+                <span class="nav-label">Logout</span>
               </button>
             </form>
           </nav>
         </div>
       </aside>
 
-      <main class="main">
+      <main class="app-main">
         {% if messages %}
-        <div class="messages" role="status" aria-live="polite">
+        <div class="toast-container position-fixed top-0 end-0 p-3 mt-5" role="status" aria-live="polite">
           {% for message in messages %}
-          <div class="msg">{{ message }}</div>
+          <div class="toast show align-items-center border-0 shadow-sm mb-2" role="alert">
+            <div class="d-flex">
+              <div class="toast-body fw-semibold">{{ message }}</div>
+              <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+          </div>
           {% endfor %}
         </div>
-        {% endif %} {% block content %}{% endblock %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
       </main>
     </div>
 
-    <div class="confirm-modal" id="logoutConfirmModal" aria-hidden="true">
-      <div class="confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle">
-        <h3 id="logoutConfirmTitle">Confirm Logout</h3>
-        <p>Are you sure you want to log out?</p>
-        <div class="confirm-modal-actions">
-          <button type="button" class="confirm-cancel-btn" id="logoutCancelBtn">Cancel</button>
-          <button type="button" class="confirm-logout-btn" id="logoutConfirmBtn">Log out</button>
-        </div>
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="superadminNav" aria-labelledby="superadminNavLabel">
+      <div class="offcanvas-header">
+        <h5 class="offcanvas-title text-primary fw-bold" id="superadminNavLabel">Superadmin Panel</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body">
+        <nav class="nav nav-pills flex-column gap-1">
+          <a href="{% url 'superadmin_dashboard' %}" class="nav-link {% if active == 'dashboard' %}active{% endif %}">
+            <i data-lucide="layout-dashboard" class="nav-icon"></i>
+            <span>Dashboard</span>
+          </a>
+          <a href="{% url 'evaluation_period_list' %}" class="nav-link {% if active == 'period' %}active{% endif %}">
+            <i data-lucide="calendar-days" class="nav-icon"></i>
+            <span>Evaluation Period</span>
+          </a>
+          <a href="{% url 'academic_structure_list' %}" class="nav-link {% if active == 'academic' %}active{% endif %}">
+            <i data-lucide="graduation-cap" class="nav-icon"></i>
+            <span>College/Department/Course</span>
+          </a>
+          <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
+            <i data-lucide="book-marked" class="nav-icon"></i>
+            <span>Curriculum</span>
+          </a>
+          <a href="{% url 'allowed_email_list' %}" class="nav-link {% if active == 'allowed' %}active{% endif %}">
+            <i data-lucide="users" class="nav-icon"></i>
+            <span>User Management</span>
+          </a>
+          <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
+            <i data-lucide="user" class="nav-icon"></i>
+            <span>My Profile</span>
+          </a>
+        </nav>
+        <form method="post" action="{% url 'logout' %}" class="logout-form mt-3">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-primary w-100 fw-bold d-inline-flex align-items-center justify-content-center gap-2">
+            <i data-lucide="log-out"></i>
+            <span>Logout</span>
+          </button>
+        </form>
       </div>
     </div>
 
-    <script>
-      (function () {
-        const layout = document.querySelector(".layout");
-        const toggle = document.getElementById("sidebarToggle");
-        const storageKey = "bisu.admin.sidebar.collapsed";
+    {% include "includes/logout_confirm_modal.html" %}
 
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
         if (window.lucide) {
           lucide.createIcons();
         }
-        if (!layout || !toggle) return;
 
-        const applyState = (collapsed) => {
-          layout.classList.toggle("sidebar-collapsed", collapsed);
-          toggle.setAttribute("aria-pressed", collapsed ? "true" : "false");
-        };
+        const shell = document.getElementById("superadminAppShell");
+        const sidebarToggle = document.getElementById("superadminSidebarToggle");
+        const sidebarStorageKey = "bisu.superadmin.sidebar.collapsed";
 
-        const isMobile = window.matchMedia("(max-width: 980px)").matches;
-        const savedRaw = localStorage.getItem(storageKey);
-        if (isMobile) {
-          applyState(true);
-        } else {
-          const saved = savedRaw === null ? false : savedRaw === "1";
-          applyState(saved);
+        if (shell && sidebarToggle) {
+          const applySidebarState = (collapsed) => {
+            shell.classList.toggle("sidebar-collapsed", collapsed);
+            sidebarToggle.setAttribute("aria-pressed", collapsed ? "true" : "false");
+            sidebarToggle.innerHTML = collapsed
+              ? '<i data-lucide="panel-left-open"></i>'
+              : '<i data-lucide="panel-left-close"></i>';
+            if (window.lucide) {
+              lucide.createIcons();
+            }
+          };
+
+          applySidebarState(localStorage.getItem(sidebarStorageKey) === "1");
+
+          sidebarToggle.addEventListener("click", function () {
+            const collapsed = !shell.classList.contains("sidebar-collapsed");
+            applySidebarState(collapsed);
+            localStorage.setItem(sidebarStorageKey, collapsed ? "1" : "0");
+          });
         }
 
-        toggle.addEventListener("click", function () {
-          const collapsed = !layout.classList.contains("sidebar-collapsed");
-          applyState(collapsed);
-          localStorage.setItem(storageKey, collapsed ? "1" : "0");
-        });
-      })();
-    </script>
-    <script>
-      (function () {
-        const modal = document.getElementById("logoutConfirmModal");
-        const cancelBtn = document.getElementById("logoutCancelBtn");
+        const modalEl = document.getElementById("logoutConfirmModal");
         const confirmBtn = document.getElementById("logoutConfirmBtn");
         const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
-        if (!modal || !cancelBtn || !confirmBtn || !logoutForms.length) return;
+        if (!modalEl || !confirmBtn || !logoutForms.length || !window.bootstrap) return;
 
+        const modal = new bootstrap.Modal(modalEl);
         let pendingForm = null;
-
-        const openModal = (form) => {
-          pendingForm = form;
-          modal.classList.add("show");
-          modal.setAttribute("aria-hidden", "false");
-          confirmBtn.focus();
-        };
-
-        const closeModal = () => {
-          modal.classList.remove("show");
-          modal.setAttribute("aria-hidden", "true");
-          pendingForm = null;
-        };
 
         logoutForms.forEach((form) => {
           form.addEventListener("submit", function (event) {
             event.preventDefault();
-            openModal(form);
+            pendingForm = form;
+            modal.show();
           });
         });
 
-        cancelBtn.addEventListener("click", closeModal);
         confirmBtn.addEventListener("click", function () {
           if (!pendingForm) return;
           const formToSubmit = pendingForm;
-          closeModal();
+          pendingForm = null;
+          modal.hide();
           formToSubmit.submit();
         });
-
-        modal.addEventListener("click", function (event) {
-          if (event.target === modal) {
-            closeModal();
-          }
-        });
-
-        document.addEventListener("keydown", function (event) {
-          if (event.key === "Escape" && modal.classList.contains("show")) {
-            closeModal();
-          }
-        });
-      })();
-    </script>
-    <script>
-      (function () {
-        if (!window.location.pathname.includes("/course-offerings/")) return;
-
-        const groups = Array.from(document.querySelectorAll(".offering-pill-group"));
-        groups.forEach((group) => {
-          const text = (group.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-          if (/^\d+\s+offerings?$/.test(text)) {
-            group.remove();
-          }
-        });
-      })();
+      });
     </script>
   </body>
 </html>
-
-
-

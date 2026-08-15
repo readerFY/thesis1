@@ -142,20 +142,20 @@
 </style>
 
 <div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Evaluation Periods</h2>
+      <h2 class="section-title">Evaluation Periods</h2>
       <div class="muted">Define semester, academic year, and schedule for evaluations.</div>
     </div>
-    <button type="button" class="btn js-open-modal" data-modal-target="add-period-modal">+ Add Period</button>
+    <button type="button" class="btn btn-primary js-open-modal" data-modal-target="add-period-modal">+ Add Period</button>
   </div>
 
-  <form method="get" style="margin-top: 12px">
-    <input name="q" value="{{ q }}" placeholder="Search by semester or academic year..." />
+  <form method="get" class="mt-3">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search by semester or academic year..." />
   </form>
 
-  <div style="margin-top: 12px">
-    <table>
+  <div class="table-responsive mt-3">
+    <table class="table table-hover align-middle">
       <thead>
         <tr>
           <th>Semester</th>
@@ -213,7 +213,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5" class="muted">No evaluation periods yet.</td>
+          <td colspan="5" class="text-secondary">No evaluation periods yet.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -231,34 +231,35 @@
 
     <form method="post" action="{% url 'evaluation_period_add' %}">
       {% csrf_token %}
-      <div class="row">
-        <div style="flex: 1; min-width: 220px">
+      <div class="row g-3">
+        <div class="col-md-6">
           <label class="edit-label" for="period-add-semester">Semester</label>
-          <select id="period-add-semester" name="semester" required>
+          <select class="form-select" id="period-add-semester" name="semester" required>
             <option value="1st">1st Semester</option>
             <option value="2nd">2nd Semester</option>
           </select>
         </div>
-        <div style="flex: 1; min-width: 220px">
+        <div class="col-md-6">
           <label class="edit-label" for="period-add-ay">Academic Year</label>
-          <input id="period-add-ay" type="text" name="academic_year" placeholder="e.g. 2025-2026" required />
+          <input class="form-control" id="period-add-ay" type="text" name="academic_year" placeholder="e.g. 2025-2026" required />
         </div>
       </div>
 
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 220px">
+      <div class="row g-3 mt-1">
+        <div class="col-md-6">
           <label class="edit-label" for="period-add-start">Start Date</label>
-          <input id="period-add-start" type="date" name="start_date" />
+          <input class="form-control" id="period-add-start" type="date" name="start_date" />
         </div>
-        <div style="flex: 1; min-width: 220px">
+        <div class="col-md-6">
           <label class="edit-label" for="period-add-end">End Date</label>
-          <input id="period-add-end" type="date" name="end_date" />
+          <input class="form-control" id="period-add-end" type="date" name="end_date" />
         </div>
       </div>
 
       <div class="edit-field" style="margin-top: 10px">
         <label class="edit-label" for="period-add-description">Description</label>
         <textarea
+          class="form-control"
           id="period-add-description"
           name="description"
           rows="4"
@@ -268,14 +269,14 @@
 
       <div class="edit-field">
         <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input type="checkbox" name="is_open" />
+          <input class="form-check-input" type="checkbox" name="is_open" />
           Mark this period as open now
         </label>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -292,17 +293,18 @@
 
     <form method="post" action="{% url 'evaluation_period_edit' r.pk %}">
       {% csrf_token %}
-      <div class="row">
-        <div style="flex: 1; min-width: 220px">
+      <div class="row g-3">
+        <div class="col-md-6">
           <label class="edit-label" for="period-semester-{{ r.pk }}">Semester</label>
-          <select id="period-semester-{{ r.pk }}" name="semester" required>
+          <select class="form-select" id="period-semester-{{ r.pk }}" name="semester" required>
             <option value="1st" {% if r.semester == "1st" %}selected{% endif %}>1st Semester</option>
             <option value="2nd" {% if r.semester == "2nd" %}selected{% endif %}>2nd Semester</option>
           </select>
         </div>
-        <div style="flex: 1; min-width: 220px">
+        <div class="col-md-6">
           <label class="edit-label" for="period-ay-{{ r.pk }}">Academic Year</label>
           <input
+            class="form-control"
             id="period-ay-{{ r.pk }}"
             type="text"
             name="academic_year"
@@ -312,20 +314,21 @@
         </div>
       </div>
 
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 220px">
+      <div class="row g-3 mt-1">
+        <div class="col-md-6">
           <label class="edit-label" for="period-start-{{ r.pk }}">Start Date</label>
-          <input id="period-start-{{ r.pk }}" type="date" name="start_date" value="{{ r.start_date|date:'Y-m-d' }}" />
+          <input class="form-control" id="period-start-{{ r.pk }}" type="date" name="start_date" value="{{ r.start_date|date:'Y-m-d' }}" />
         </div>
-        <div style="flex: 1; min-width: 220px">
+        <div class="col-md-6">
           <label class="edit-label" for="period-end-{{ r.pk }}">End Date</label>
-          <input id="period-end-{{ r.pk }}" type="date" name="end_date" value="{{ r.end_date|date:'Y-m-d' }}" />
+          <input class="form-control" id="period-end-{{ r.pk }}" type="date" name="end_date" value="{{ r.end_date|date:'Y-m-d' }}" />
         </div>
       </div>
 
       <div class="edit-field" style="margin-top: 10px">
         <label class="edit-label" for="period-description-{{ r.pk }}">Description</label>
         <textarea
+          class="form-control"
           id="period-description-{{ r.pk }}"
           name="description"
           rows="4"
@@ -335,14 +338,14 @@
 
       <div class="edit-field">
         <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input type="checkbox" name="is_open" {% if r.is_open %}checked{% endif %} />
+          <input class="form-check-input" type="checkbox" name="is_open" {% if r.is_open %}checked{% endif %} />
           Mark this period as open
         </label>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -361,8 +364,8 @@
     <form method="post" action="{% url 'evaluation_period_delete' r.pk %}">
       {% csrf_token %}
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Delete</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-danger" type="submit">Delete</button>
       </div>
     </form>
   </div>

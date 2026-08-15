@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Sentiment Test</title>
+    {% include "includes/bootstrap5_assets.html" %}
     <style>
       body {
         font-family: Arial, sans-serif;
@@ -45,22 +46,24 @@
     </style>
   </head>
   <body>
+    <main class="container px-0">
     <h2>Teacher Feedback Sentiment Test</h2>
 
-    <form method="post">
+    <form method="post" class="card shadow-sm p-3">
       {% csrf_token %}
       <label>Enter a comment:</label><br />
-      <textarea name="text" placeholder="Type a feedback comment here...">
+      <textarea class="form-control" name="text" placeholder="Type a feedback comment here...">
 {{ text }}</textarea
       ><br />
-      <button type="submit">Predict Sentiment</button>
+      <button class="btn btn-primary" type="submit">Predict Sentiment</button>
     </form>
 
     {% if result %}
-    <div class="box">
+    <div class="box alert alert-light">
       <h3>Prediction: {{ result|title }}</h3>
       <p>Confidence: {{ probability|floatformat:2 }}</p>
     </div>
     {% endif %}
+    </main>
   </body>
 </html>

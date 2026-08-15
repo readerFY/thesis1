@@ -105,100 +105,28 @@
     outline: 2px solid #16a34a;
     outline-offset: 2px;
   }
-  .copy-toast {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    display: inline-flex;
-    align-items: center;
-    min-width: 150px;
-    max-width: 240px;
-    background: linear-gradient(135deg, rgba(240, 253, 244, 0.95) 0%, rgba(220, 252, 231, 0.88) 100%);
-    color: #166534;
-    border: 1px solid rgba(22, 163, 74, 0.32);
-    border-radius: 14px;
-    padding: 10px 14px;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 0.01em;
-    box-shadow: 0 12px 30px rgba(22, 101, 52, 0.18);
-    backdrop-filter: blur(8px);
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-    pointer-events: none;
-    transition: opacity 0.22s ease, transform 0.22s ease;
-    z-index: 999;
-  }
-  .copy-toast-text {
-    line-height: 1.2;
-  }
-  .copy-toast.show {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
   .subject-actions {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
   }
-  .period-mini {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(129, 0, 123, 0.22);
-    background: rgba(129, 0, 123, 0.07);
-    color: #5a0056;
-    font-size: 12px;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-  .period-mini select {
-    border: 0;
-    background: transparent;
-    color: #5a0056;
-    font-weight: 800;
-    outline: none;
-    min-width: 210px;
-  }
-  .period-mini select option {
-    color: #0f172a;
-    background: #ffffff;
-  }
-  .period-mini select option:checked {
-    color: #ffffff;
-    background: #81007b;
-  }
 </style>
-<div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap">
+<div class="card shadow-sm">
+  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
     <div>
       <h2 class="section-title">My Subjects</h2>
       {% if not period %}
       <div class="muted section-subtitle"><b>No evaluation period is available.</b> Wait for the secretary to set one up.</div>
       {% endif %}
     </div>
-    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end">
-      <form method="get" class="period-mini" style="gap: 8px; margin: 0">
-        <span>Period:</span>
-        <select name="period" onchange="this.form.submit()">
-          {% if period_options %}
-          {% for p in period_options %}
-          <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
-            {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
-          </option>
-          {% endfor %}
-          {% else %}
-          <option value="">No Period Selected</option>
-          {% endif %}
-        </select>
-      </form>
+    <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
+      {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
     </div>
   </div>
 
   <div class="subject-grid">
     {% for r in rows %}
-    <article class="subject-card">
+    <article class="subject-card card h-100">
       <div class="subject-head">
         <div class="subject-code">{{ r.offering.course_code }}</div>
         <div class="subject-name">{{ r.offering.course_name }}</div>
@@ -213,7 +141,7 @@
         </div>
 
         <div class="subject-stats">
-          <div class="stat-box">
+          <div class="stat-box card">
             <div class="stat-label">Joined</div>
             <div class="stat-value">{{ r.joined_students }}</div>
           </div>
@@ -223,7 +151,7 @@
         <div class="code-row">
           <button
             type="button"
-            class="code-chip code-chip-copy mono js-copy-code"
+            class="code-chip code-chip-copy mono js-copy-code btn btn-light"
             data-code="{{ r.code.code_value }}"
             title="Click to copy code"
             aria-label="Copy class code {{ r.code.code_value }}"
@@ -232,42 +160,45 @@
           </button>
         </div>
         {% else %}
-        <div class="muted" style="margin-bottom: 10px">No code yet. Ask admin/secretary to generate it.</div>
+        <div class="muted alert alert-light py-2 px-3 mb-2">No code yet. Ask admin/secretary to generate it.</div>
         {% endif %}
 
       </div>
     </article>
     {% empty %}
-    <div class="muted">No subjects assigned yet.</div>
+    <div class="muted alert alert-light mb-0">No subjects assigned yet.</div>
     {% endfor %}
   </div>
 
-  <p class="muted" style="margin-top: 10px">
+  <p class="muted mt-2 mb-0">
     Copy the assigned class code and share it with your students so they can evaluate the correct class.
   </p>
 </div>
-<div id="copy-toast" class="copy-toast" role="status" aria-live="polite" aria-atomic="true">
-  <span class="copy-toast-text">Code copied!</span>
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="copy-toast" class="toast align-items-center border-0 shadow-sm" role="status" aria-live="polite" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body fw-semibold text-success">Code copied!</div>
+      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
 </div>
 <script>
   (function () {
     const copyButtons = document.querySelectorAll(".js-copy-code");
     const toast = document.getElementById("copy-toast");
-    const toastText = toast ? toast.querySelector(".copy-toast-text") : null;
-    let toastTimer = null;
+    const toastText = toast ? toast.querySelector(".toast-body") : null;
+    const bootstrapToast = toast && window.bootstrap ? new bootstrap.Toast(toast, { delay: 1500 }) : null;
 
     const showToast = (message) => {
       if (!toast) return;
       if (toastText) {
         toastText.textContent = message;
       }
-      toast.classList.add("show");
-      if (toastTimer) {
-        clearTimeout(toastTimer);
+      if (bootstrapToast) {
+        bootstrapToast.show();
+      } else {
+        toast.classList.add("show");
       }
-      toastTimer = setTimeout(() => {
-        toast.classList.remove("show");
-      }, 1500);
     };
 
     const fallbackCopy = (value) => {

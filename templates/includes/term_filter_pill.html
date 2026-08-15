@@ -1,0 +1,25 @@
+<form method="get" class="period-mini period-filter-form badge rounded-pill m-0">
+  {% if q %}
+  <input type="hidden" name="q" value="{{ q }}" />
+  {% endif %}
+  {% if selected_teacher %}
+  <input type="hidden" name="teacher" value="{{ selected_teacher.id }}" />
+  {% endif %}
+  <span>{{ term_filter_label|default:"Filter:" }}</span>
+  <select name="academic_year" class="period-filter-select form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">All AY</option>
+    {% for year in period_year_options %}
+    <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
+      AY {{ year }}
+    </option>
+    {% endfor %}
+  </select>
+  <select name="semester" class="period-filter-select form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">All Terms</option>
+    {% for value, label in period_semester_options %}
+    <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>
+      {{ label }}
+    </option>
+    {% endfor %}
+  </select>
+</form>

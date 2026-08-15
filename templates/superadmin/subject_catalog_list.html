@@ -363,13 +363,13 @@
 
 {% if not selected_curriculum %}
 <div class="card">
-  <div class="row catalog-top-row">
+  <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Curriculum</h2>
+      <h2 class="section-title">Curriculum</h2>
       <div class="muted">Manage curriculum records and open complete details by clicking a curriculum name.</div>
     </div>
     <div class="catalog-actions">
-      <button type="button" class="btn secondary js-open-modal" data-modal-target="curriculum-import-modal">
+      <button type="button" class="btn btn-outline-primary js-open-modal" data-modal-target="curriculum-import-modal">
         Import CSV
       </button>
       <button
@@ -388,6 +388,7 @@
   {% if not selected_curriculum %}
   <form method="get" class="catalog-search-form">
     <input
+      class="form-control"
       id="curriculum-search"
       name="q"
       value="{{ q }}"
@@ -395,8 +396,8 @@
     />
   </form>
 
-  <div style="margin-top: 12px">
-    <table class="curriculum-table">
+  <div class="table-responsive mt-3">
+    <table class="curriculum-table table table-hover align-middle">
       <thead>
         <tr>
           <th>Curriculum Name</th>
@@ -436,7 +437,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="2" class="muted">No curriculum records found.</td>
+          <td colspan="2" class="text-secondary">No curriculum records found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -445,12 +446,12 @@
 </div>
 {% else %}
 <div class="card curriculum-detail-header-card">
-  <div class="row" style="align-items: center; gap: 8px; margin-top: 0; flex-wrap: nowrap">
+  <div class="d-flex align-items-center gap-2">
     <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
       <i data-lucide="arrow-left"></i>
     </a>
     <div class="detail-title-wrap">
-      <h3 style="margin: 0; color: var(--p)">{{ selected_curriculum.curriculum_name }}</h3>
+      <h3 class="section-title">{{ selected_curriculum.curriculum_name }}</h3>
       <div class="detail-icon-actions">
         <button
           type="button"
@@ -485,8 +486,8 @@
     </button>
   </div>
 
-  <div style="overflow-x: auto; margin-top: 8px">
-    <table class="term-subject-table">
+  <div class="table-responsive mt-2">
+    <table class="term-subject-table table table-hover align-middle">
       <thead>
         <tr>
           <th>Subject Code</th>
@@ -529,7 +530,7 @@
 </section>
 {% empty %}
 <div class="card">
-  <div class="muted">No subjects yet in this curriculum.</div>
+  <div class="text-secondary">No subjects yet in this curriculum.</div>
 </div>
 {% endfor %}
 {% endif %}
@@ -550,11 +551,11 @@
       </div>
       <div class="edit-field">
         <label class="edit-label">Curriculum Name</label>
-        <input type="text" name="curriculum_name" required placeholder="e.g. BS Computer Science 2023 Curriculum" />
+        <input class="form-control" type="text" name="curriculum_name" required placeholder="e.g. BS Computer Science 2023 Curriculum" />
       </div>
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -572,7 +573,7 @@
       {% csrf_token %}
       <div class="edit-field">
         <label class="edit-label">Curriculum</label>
-        <select name="curriculum" required>
+        <select class="form-select" name="curriculum" required>
           <option value="">Select Curriculum</option>
           {% for curriculum in all_curricula %}
           <option value="{{ curriculum.id }}" {% if selected_curriculum and selected_curriculum.id == curriculum.id %}selected{% endif %}>
@@ -582,10 +583,10 @@
         </select>
       </div>
 
-      <div class="row">
-        <div style="flex: 1; min-width: 160px">
+      <div class="row g-3">
+        <div class="col-md-6">
           <label class="edit-label">Year Level</label>
-          <select name="year_level" required>
+          <select class="form-select" name="year_level" required>
             <option value="">Select Year</option>
             <option value="1">1</option>
             <option value="2">2</option>
@@ -593,9 +594,9 @@
             <option value="4">4</option>
           </select>
         </div>
-        <div style="flex: 1; min-width: 160px">
+        <div class="col-md-6">
           <label class="edit-label">Semester</label>
-          <select name="semester" required>
+          <select class="form-select" name="semester" required>
             <option value="">Select Semester</option>
             <option value="1">1</option>
             <option value="2">2</option>
@@ -604,20 +605,20 @@
         </div>
       </div>
 
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 160px">
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
           <label class="edit-label">Subject Code</label>
-          <input type="text" name="subject_code" required />
+          <input class="form-control" type="text" name="subject_code" required />
         </div>
-        <div style="flex: 2; min-width: 200px">
+        <div class="col-md-8">
           <label class="edit-label">Description</label>
-          <input type="text" name="subject_title" required />
+          <input class="form-control" type="text" name="subject_title" required />
         </div>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -637,11 +638,11 @@
       {% csrf_token %}
       <div class="edit-field">
         <label class="edit-label">CSV File</label>
-        <input type="file" name="file" accept=".csv" required />
+        <input class="form-control" type="file" name="file" accept=".csv" required />
       </div>
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Upload & Import</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Upload & Import</button>
       </div>
     </form>
   </div>
@@ -659,7 +660,7 @@
       {% csrf_token %}
       <div class="edit-field">
         <label class="edit-label">Course</label>
-        <select name="course" required>
+        <select class="form-select" name="course" required>
           {% for item in curriculum_form.course.field.queryset %}
           <option value="{{ item.id }}" {% if curriculum.course_id == item.id %}selected{% endif %}>
             {% if item.code %}{{ item.code }} - {% endif %}{{ item.name }}
@@ -669,11 +670,11 @@
       </div>
       <div class="edit-field">
         <label class="edit-label">Curriculum Name</label>
-        <input type="text" name="curriculum_name" value="{{ curriculum.curriculum_name }}" required />
+        <input class="form-control" type="text" name="curriculum_name" value="{{ curriculum.curriculum_name }}" required />
       </div>
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -688,8 +689,8 @@
     <p class="edit-modal-hint delete-warning-intro">Are you sure you want to delete?</p>
     <p class="edit-modal-hint delete-target-name"><b>{{ curriculum.curriculum_name }}</b></p>
     {% if curriculum.subjects_count > 0 %}
-    <div class="card" style="background: #fff7ed; border-color: #fdba74">
-      <div style="color: #9a3412; font-weight: 700">
+    <div class="alert alert-warning mb-0">
+      <div class="fw-bold">
         Cannot delete because it still has {{ curriculum.subjects_count }} subject{{ curriculum.subjects_count|pluralize }}.
       </div>
     </div>
@@ -697,9 +698,9 @@
     <form method="post" action="{% url 'curriculum_delete' curriculum.id %}">
       {% csrf_token %}
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">No</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">No</button>
         {% if curriculum.subjects_count == 0 %}
-        <button class="btn" type="submit">Yes</button>
+        <button class="btn btn-danger" type="submit">Yes</button>
         {% endif %}
       </div>
     </form>
@@ -719,7 +720,7 @@
       {% csrf_token %}
       <div class="edit-field">
         <label class="edit-label">Curriculum</label>
-        <select name="curriculum" required>
+        <select class="form-select" name="curriculum" required>
           {% for curriculum in all_curricula %}
           <option value="{{ curriculum.id }}" {% if row.curriculum_id == curriculum.id %}selected{% endif %}>
             {{ curriculum.curriculum_name }} ({{ curriculum.course.name }})
@@ -728,10 +729,10 @@
         </select>
       </div>
 
-      <div class="row">
-        <div style="flex: 1; min-width: 160px">
+      <div class="row g-3">
+        <div class="col-md-6">
           <label class="edit-label">Year Level</label>
-          <select name="year_level" required>
+          <select class="form-select" name="year_level" required>
             {% if row.year_level and row.year_level != '1' and row.year_level != '2' and row.year_level != '3' and row.year_level != '4' %}
             <option value="{{ row.year_level }}" selected>{{ row.year_level }}</option>
             {% endif %}
@@ -741,9 +742,9 @@
             <option value="4" {% if row.year_level == '4' %}selected{% endif %}>4</option>
           </select>
         </div>
-        <div style="flex: 1; min-width: 160px">
+        <div class="col-md-6">
           <label class="edit-label">Semester</label>
-          <select name="semester" required>
+          <select class="form-select" name="semester" required>
             {% if row.semester and row.semester != '1' and row.semester != '2' and row.semester != 'summer' %}
             <option value="{{ row.semester }}" selected>{{ row.semester }}</option>
             {% endif %}
@@ -754,20 +755,20 @@
         </div>
       </div>
 
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 160px">
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
           <label class="edit-label">Subject Code</label>
-          <input type="text" name="subject_code" value="{{ row.subject_code }}" required />
+          <input class="form-control" type="text" name="subject_code" value="{{ row.subject_code }}" required />
         </div>
-        <div style="flex: 2; min-width: 200px">
+        <div class="col-md-8">
           <label class="edit-label">Description</label>
-          <input type="text" name="subject_title" value="{{ row.subject_title }}" required />
+          <input class="form-control" type="text" name="subject_title" value="{{ row.subject_title }}" required />
         </div>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -782,8 +783,8 @@
     <p class="edit-modal-hint delete-warning-intro">Are you sure you want to delete?</p>
     <p class="edit-modal-hint delete-target-name"><b>{{ row.subject_code }}</b> - {{ row.subject_title }}</p>
     {% if row.offerings_count > 0 %}
-    <div class="card" style="background: #fff7ed; border-color: #fdba74">
-      <div style="color: #9a3412; font-weight: 700">
+    <div class="alert alert-warning mb-0">
+      <div class="fw-bold">
         Cannot delete because it is used by {{ row.offerings_count }} offering{{ row.offerings_count|pluralize }}.
       </div>
     </div>
@@ -791,9 +792,9 @@
     <form method="post" action="{% url 'subject_catalog_delete' row.pk %}">
       {% csrf_token %}
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">No</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">No</button>
         {% if row.offerings_count == 0 %}
-        <button class="btn" type="submit">Yes</button>
+        <button class="btn btn-danger" type="submit">Yes</button>
         {% endif %}
       </div>
     </form>

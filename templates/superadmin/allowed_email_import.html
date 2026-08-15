@@ -1,14 +1,14 @@
 ﻿{% extends "superadmin/base_superadmin.html" %} 
 {% block title %}Import Authorized Emails | BISU TES{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 650px">
-  <h2 style="margin: 0; color: var(--p)">Bulk Import Authorized Emails</h2>
+<div class="card mx-auto" style="max-width: 650px">
+  <h2 class="section-title">Bulk Import Authorized Emails</h2>
   <p class="muted" style="margin-top: 6px">
     Upload a CSV file with columns: <b>email</b>, <b>allowed_type</b>.
   </p>
 
-  <div class="card" style="margin-top: 12px; background: #fafafa">
-    <div class="muted" style="font-weight: 800">Example CSV:</div>
+  <div class="card bg-light mt-3">
+    <div class="text-secondary fw-bold small">Example CSV:</div>
     <pre style="margin: 8px 0 0; white-space: pre-wrap">
 email,allowed_type
 student1@bisu.edu.ph,student
@@ -20,8 +20,8 @@ secretary@bisu.edu.ph,admin
   <form method="post" enctype="multipart/form-data" style="margin-top: 12px">
     {% csrf_token %} {{ form.as_p }}
     <div class="row" style="margin-top: 10px">
-      <button class="btn" type="submit">Upload & Import</button>
-      <a class="btn secondary" href="{% url 'allowed_email_list' %}">Back</a>
+      <button class="btn btn-primary" type="submit">Upload & Import</button>
+      <a class="btn btn-outline-secondary" href="{% url 'allowed_email_list' %}">Back</a>
     </div>
   </form>
 </div>

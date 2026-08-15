@@ -2,6 +2,21 @@
 {% block title %}Course Offerings | BISU TES{% endblock %}
 {% block content %}
 <style>
+  .course-offering-page {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .course-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .course-table-scroll table {
+    margin-bottom: 0;
+  }
+
   .edit-modal {
     position: fixed;
     inset: 0;
@@ -142,6 +157,8 @@
   }
 
   .term-block {
+    max-width: 100%;
+    overflow: hidden;
     margin-top: 12px;
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -154,6 +171,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    flex-wrap: wrap;
   }
 
   .term-heading {
@@ -238,6 +256,7 @@
     justify-content: space-between;
     gap: 10px;
     width: 100%;
+    min-width: 0;
   }
 
   .curriculum-detail-title {
@@ -304,7 +323,8 @@
 
   .term-table {
     width: 100%;
-    table-layout: fixed;
+    min-width: 760px;
+    table-layout: auto;
   }
 
   .term-table th,
@@ -349,6 +369,26 @@
     .offering-assignment-grid {
       grid-template-columns: 1fr;
     }
+
+    .academic-year-pill {
+      width: 100%;
+      min-width: 0;
+      border-radius: 14px;
+    }
+
+    .academic-year-pill select {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .academic-year-filter-wrap {
+      width: 100%;
+      margin-left: 0;
+    }
+
+    .academic-year-filter-wrap .edit-label {
+      width: 100%;
+    }
   }
 
   .curriculum-header-row {
@@ -357,6 +397,7 @@
     align-items: flex-end;
     gap: 18px;
     margin-top: 0;
+    min-width: 0;
   }
 
   .curriculum-year-filter {
@@ -390,6 +431,7 @@
 
   .curriculum-search-box {
     width: min(320px, 100%);
+    min-width: 0;
   }
 
   .curriculum-search-box input {
@@ -411,7 +453,13 @@
       max-width: none;
       flex: 1 1 auto;
       width: 100%;
-      align-items: flex-end;
+      align-items: stretch;
+      margin-left: 0;
+    }
+
+    .curriculum-year-filter .edit-label {
+      width: 100%;
+      align-self: stretch;
     }
 
     .curriculum-search-row {
@@ -423,10 +471,14 @@
       width: 100%;
       flex: 1 1 100%;
     }
+
+    .term-table {
+      min-width: 720px;
+    }
   }
 </style>
 
-<div class="card">
+<div class="card course-offering-page">
   {% if not selected_curriculum %}
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
@@ -437,10 +489,10 @@
     </div>
   </div>
   {% else %}
-  <form method="get" style="margin-top: 0">
+  <form method="get" class="mt-0">
     <input type="hidden" name="curriculum" value="{{ selected_curriculum.id }}" />
     <div class="curriculum-header-row">
-      <div class="row" style="align-items: center; gap: 8px; margin-top: 0">
+      <div class="d-flex align-items-center gap-2 min-w-0">
         <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
           <i data-lucide="arrow-left"></i>
         </a>
@@ -462,7 +514,7 @@
         </div>
       </div>
     </div>
-    <div style="margin-top: 8px; border-top: 1px solid var(--border)"></div>
+    <div class="border-top mt-2"></div>
     <div class="curriculum-search-row">
       <label class="edit-label curriculum-search-label" for="curriculum-search-input">Search</label>
       <div class="curriculum-search-box">
@@ -478,11 +530,12 @@
   {% endif %}
 
   {% if not selected_curriculum %}
-  <form method="get" style="margin-top: 12px">
-    <div class="row">
-      <div style="flex: 2; min-width: 240px">
+  <form method="get" class="mt-3">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-lg">
         <label class="edit-label">Search</label>
         <input
+          class="form-control"
           name="q"
           value="{{ q }}"
           placeholder="Search curriculum, code, title, or year/semester..."
@@ -504,8 +557,8 @@
   {% endif %}
 
   {% if not selected_curriculum %}
-  <div style="margin-top: 12px">
-    <table>
+  <div class="course-table-scroll table-responsive mt-3">
+    <table class="table table-hover align-middle">
       <thead>
         <tr>
           <th>Curriculum Name</th>
@@ -542,7 +595,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="4" class="muted">No curriculum records found for your assigned college.</td>
+          <td colspan="5" class="text-secondary">No curriculum records found for your assigned college.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -556,8 +609,8 @@
       <p class="term-meta muted">{{ group.rows|length }} subject{{ group.rows|length|pluralize }} | {{ group.assignments_count }} assigned class{{ group.assignments_count|pluralize:",es" }}</p>
     </div>
 
-    <div style="overflow-x: auto; margin-top: 8px">
-      <table class="term-table">
+    <div class="course-table-scroll table-responsive mt-2">
+      <table class="term-table table table-hover align-middle">
         <thead>
           <tr>
             <th>Subject Code</th>
@@ -656,7 +709,7 @@
     </div>
   </section>
   {% empty %}
-  <div class="muted" style="margin-top: 10px">No curriculum subjects found for this selection.</div>
+  <div class="text-secondary mt-3">No curriculum subjects found for this selection.</div>
   {% endfor %}
   {% endif %}
 </div>

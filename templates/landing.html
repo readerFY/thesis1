@@ -5,6 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Teacher Evaluation System</title>
+    {% include "includes/bootstrap5_assets.html" %}
     <style>
       :root {
         --ink: #18253a;
@@ -322,8 +323,8 @@
     </style>
   </head>
   <body>
-    <div class="shell">
-      <header class="topbar">
+    <div class="shell container-fluid">
+      <header class="topbar navbar">
         <div class="brand">
           <img src="{% static 'core/bisu.png' %}" alt="BISU logo" />
           <div>
@@ -332,7 +333,7 @@
           </div>
         </div>
         <div class="actions">
-          <a class="btn btn-outline" href="{% url 'login' %}">Login</a>
+          <a class="btn btn-outline btn-outline-secondary" href="{% url 'login' %}">Login</a>
           <a class="btn btn-primary" href="{% url 'signup_student' %}"
             >Create Account</a
           >
@@ -341,8 +342,8 @@
 
       <main>
         <section class="hero">
-          <article class="panel hero-copy">
-            <span class="eyebrow">Evaluation Portal</span>
+          <article class="panel hero-copy card shadow-sm">
+            <span class="eyebrow badge rounded-pill">Evaluation Portal</span>
             <h2>
               Collect, score, and review faculty performance in one workflow.
             </h2>
@@ -353,27 +354,27 @@
             </p>
             <div class="cta">
               <a class="btn btn-primary" href="{% url 'login' %}">Login</a>
-              <a class="btn btn-outline" href="{% url 'signup_student' %}"
+              <a class="btn btn-outline btn-outline-secondary" href="{% url 'signup_student' %}"
                 >Register as Student</a
               >
             </div>
             <div class="meta">
-              <div class="meta-item">
+              <div class="meta-item card">
                 <strong>Role-Based Access</strong>
                 <span>Student, teacher, supervisor, and admin views.</span>
               </div>
-              <div class="meta-item">
+              <div class="meta-item card">
                 <strong>Structured Forms</strong>
                 <span>Sectioned questionnaires with rating validation.</span>
               </div>
-              <div class="meta-item">
+              <div class="meta-item card">
                 <strong>Export Ready</strong>
                 <span>Faculty reports in PDF and Excel formats.</span>
               </div>
             </div>
           </article>
 
-          <aside class="panel hero-card">
+          <aside class="panel hero-card card shadow-sm">
             <h3>How it works</h3>
             <ol class="steps">
               <li>
@@ -399,19 +400,19 @@
               </li>
             </ol>
             <div class="roles">
-              <div class="role">
+              <div class="role card">
                 <strong>Students</strong>
                 <span>Enter code and evaluate subjects.</span>
               </div>
-              <div class="role">
+              <div class="role card">
                 <strong>Teachers</strong>
                 <span>Generate codes and view evaluation reports.</span>
               </div>
-              <div class="role">
+              <div class="role card">
                 <strong>Supervisors</strong>
                 <span>Submit SEF evaluations.</span>
               </div>
-              <div class="role">
+              <div class="role card">
                 <strong>Admins</strong>
                 <span>Manage periods, items, and analytics.</span>
               </div>
@@ -420,20 +421,20 @@
         </section>
 
         <section class="features">
-          <article class="feature">
+          <article class="feature card h-100">
             <h4>Period Control</h4>
             <p>
               Open and close evaluation windows with centralized admin control.
             </p>
           </article>
-          <article class="feature">
+          <article class="feature card h-100">
             <h4>Questionnaire Management</h4>
             <p>
               Maintain student and supervisor question sets and section
               guidance.
             </p>
           </article>
-          <article class="feature">
+          <article class="feature card h-100">
             <h4>Traceable Reporting</h4>
             <p>
               Track respondents, averages, and submission trends by faculty and

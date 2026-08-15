@@ -12,6 +12,7 @@
     position: relative;
     overflow: hidden;
     border-radius: 18px;
+    padding: 18px 20px;
     border: 1px solid rgba(129, 0, 123, 0.16);
     background:
       radial-gradient(240px 140px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
@@ -82,6 +83,7 @@
     border: 1px solid rgba(129, 0, 123, 0.14);
     background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
     box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+    padding: 16px;
   }
 
   .subject-head {
@@ -169,8 +171,8 @@
   }
 </style>
 
-<div class="join-shell">
-  <section class="card join-card">
+<div class="join-shell container-fluid px-0">
+  <section class="card join-card shadow-sm">
     <div class="join-head">
       <h2 class="join-title">Join an Evaluation Class</h2>
       <div class="join-subtitle">Enter the code given by your instructor so the subject will appear in your evaluation list.</div>
@@ -178,29 +180,29 @@
       <form method="post" class="join-form">
         {% csrf_token %}
         <label class="join-label" for="joinCodeInput">Evaluation Code</label>
-        <input id="joinCodeInput" name="code" placeholder="BISU-XXXXXX" required />
-        <button class="btn" type="submit">Add Subject</button>
+        <input id="joinCodeInput" class="form-control text-uppercase" name="code" placeholder="BISU-XXXXXX" required />
+        <button class="btn btn-primary" type="submit">Add Subject</button>
       </form>
     </div>
   </section>
 
   {% if enrollments %}
-  <section class="card subject-section">
+  <section class="card subject-section shadow-sm">
     <div class="subject-head">
       <h3 class="subject-title">Your Evaluation Subjects</h3>
-      <span class="subject-pill">{{ enrollments|length }} Active</span>
+      <span class="subject-pill badge rounded-pill">{{ enrollments|length }} Active</span>
     </div>
 
     <div class="subject-grid">
       {% for e in enrollments %}
-      <article class="subject-card">
+      <article class="subject-card card h-100">
         <h4 class="subject-code">{{ e.offering.course_code }}</h4>
         <p class="subject-name">{{ e.offering.course_name }}</p>
-        <div class="subject-meta">
+        <div class="subject-meta small">
           <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
           <div>Period: <b>{{ e.period.display_label }}</b></div>
         </div>
-        <a class="btn" href="{% url 'student_evaluate_offering' e.offering.id %}">Evaluate</a>
+        <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}">Evaluate</a>
       </article>
       {% endfor %}
     </div>

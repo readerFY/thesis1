@@ -207,6 +207,53 @@ def _semester_sort_value(semester_label):
     return (1, 999, normalized)
 
 
+def _academic_year_sort_value(year_label):
+    normalized = (year_label or "").strip()
+    year_numbers = [int(value) for value in re.findall(r"\d{4}", normalized)]
+    if year_numbers:
+        start_year = year_numbers[0]
+        end_year = year_numbers[1] if len(year_numbers) > 1 else start_year
+        return (1, start_year, end_year, normalized.lower())
+    return (0, 0, 0, normalized.lower())
+
+
+def _semester_filter_sort_value(semester_label):
+    normalized = (semester_label or "").strip().lower()
+    if normalized in {"2", "2nd", "second", "second semester"}:
+        return (0, 0, normalized)
+    if normalized in {"1", "1st", "first", "first semester"}:
+        return (0, 1, normalized)
+    if normalized in {"summer"}:
+        return (0, 2, normalized)
+    if not normalized:
+        return (2, 0, "")
+    return (1, 0, normalized)
+
+
+def _period_semester_rank(semester_label):
+    normalized = (semester_label or "").strip().lower()
+    if normalized in {"2", "2nd", "second", "second semester"}:
+        return 3
+    if normalized in {"1", "1st", "first", "first semester"}:
+        return 2
+    if normalized in {"summer"}:
+        return 1
+    return 0
+
+
+def _period_sort_value(period):
+    return (
+        _academic_year_sort_value(getattr(period, "academic_year", "")),
+        _period_semester_rank(getattr(period, "semester", "")),
+        getattr(period, "start_date", None) or datetime.min.date(),
+        getattr(period, "id", 0) or 0,
+    )
+
+
+def _sort_periods(periods):
+    return sorted(list(periods), key=_period_sort_value, reverse=True)
+
+
 def _admin_template_for_request(request, template_name):
     role = role_of(request.user)
     if role == "superadmin":
@@ -757,7 +804,7 @@ def _build_ifer_data(teacher, period, actor_college=None):
 
 
 def _selected_period_from_request(request):
-    periods = list(EvaluationPeriod.objects.order_by("-start_date", "-id"))
+    periods = _sort_periods(EvaluationPeriod.objects.all())
     selected_period, _, _ = _select_period_from_list(periods, request)
     return selected_period
 
@@ -793,11 +840,7 @@ def _teacher_available_periods(teacher):
     elif teacher_semesters:
         period_filters |= Q(semester_ref__semester_name__in=teacher_semesters)
 
-    periods = list(
-        EvaluationPeriod.objects.filter(period_filters)
-        .distinct()
-        .order_by("-start_date", "-id")
-    )
+    periods = _sort_periods(EvaluationPeriod.objects.filter(period_filters).distinct())
 
     open_period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
     open_semester = (getattr(open_period, "semester", "") or "").strip() if open_period else ""
@@ -811,7 +854,7 @@ def _teacher_available_periods(teacher):
     if open_period and can_include_open and all(period.id != open_period.id for period in periods):
         periods.insert(0, open_period)
 
-    return periods
+    return _sort_periods(periods)
 
 
 def _period_filter_options(periods):
@@ -826,6 +869,8 @@ def _period_filter_options(periods):
         if semester and semester not in semester_values:
             semester_values.append(semester)
 
+    year_options = sorted(year_options, key=_academic_year_sort_value, reverse=True)
+    semester_values = sorted(semester_values, key=_semester_filter_sort_value)
     semester_labels = dict(EvaluationPeriod.SEMESTER_CHOICES)
     semester_options = [(value, semester_labels.get(value, value)) for value in semester_values]
     return year_options, semester_options
@@ -898,7 +943,7 @@ def _selected_released_report(request, teacher):
         seen_period_ids.add(release.period_id)
         periods.append(release.period)
 
-    periods.sort(key=lambda p: ((p.start_date or datetime.min.date()), p.id), reverse=True)
+    periods = _sort_periods(periods)
     selected_period = None
     period_id = (request.GET.get("period") or "").strip()
     if period_id.isdigit():
@@ -3230,7 +3275,7 @@ def supervisor_dashboard(request):
     if role_of(request.user) != "supervisor":
         return redirect("home")
 
-    period_options = list(EvaluationPeriod.objects.order_by("-start_date", "-id"))
+    period_options = _sort_periods(EvaluationPeriod.objects.all())
     period, selected_year, selected_semester = _select_period_from_list(period_options, request)
     year_options, semester_options = _period_filter_options(period_options)
     teachers_qs, assignment_scope, has_assignment_scope, supervisor_type = _supervisor_assigned_teachers(
@@ -3395,7 +3440,7 @@ def admin_dashboard(request):
         return redirect("home")
 
     periods_qs = EvaluationPeriod.objects.all()
-    period_options = list(periods_qs.order_by("-start_date", "-id"))
+    period_options = _sort_periods(periods_qs)
     open_period = periods_qs.filter(is_open=True).order_by("-id").first()
     completion_period, selected_year, selected_semester = _select_period_from_list(period_options, request)
     year_options, semester_options = _period_filter_options(period_options)
@@ -3565,34 +3610,15 @@ def submit_feedback(request):
     if role_of(request.user) != "student":
         return redirect("home")
 
-    form = FeedbackForm(request.POST or None)
-    success = False
-
-    if request.method == "POST" and form.is_valid():
-        teacher = form.cleaned_data["teacher"]
-        text = form.cleaned_data["text"].strip()
-
-        X = tfidf.transform([text.lower()])
-        pred = model.predict(X)[0]
-        probs = model.predict_proba(X)[0]
-        classes = list(model.classes_)
-        confidence = float(probs[classes.index(pred)])
-
-        Feedback.objects.create(
-            student=request.user,
-            teacher=teacher,
-            text=text,
-            predicted_label=pred,
-            confidence=confidence,
-        )
-
-        success = True
-        form = FeedbackForm()
-
-    return render(request, "student/submit_feedback.html", {"form": form, "success": success})
+    messages.info(request, "Please submit evaluations from your enrolled subject list.")
+    return redirect("student_dashboard")
 
 
+@login_required
 def test_sentiment(request):
+    if not _is_admin_role(request.user):
+        return redirect("home")
+
     result = None
     probability = None
     text = ""
@@ -4802,6 +4828,7 @@ def course_offering_list(request):
         academic_year_options.append(f"{current_year}-{current_year + 1}")
     if academic_year_filter and academic_year_filter not in academic_year_options:
         academic_year_options.insert(0, academic_year_filter)
+    academic_year_options = sorted(academic_year_options, key=_academic_year_sort_value, reverse=True)
     if not academic_year_filter:
         academic_year_filter = academic_year_options[0] if academic_year_options else ""
 
@@ -5721,7 +5748,7 @@ def admin_faculty_reports(request):
     if not _is_secretary_role(request.user):
         return redirect("home")
 
-    period_options = list(EvaluationPeriod.objects.order_by("-start_date", "-id"))
+    period_options = _sort_periods(EvaluationPeriod.objects.all())
     period, selected_year, selected_semester = _select_period_from_list(period_options, request)
     year_options, semester_options = _period_filter_options(period_options)
     q = (request.GET.get("q") or "").strip()
@@ -6529,6 +6556,15 @@ def student_evaluate_offering(request, offering_id):
         messages.error(request, "This subject is not open for evaluation or code is inactive.")
         return redirect("student_enter_code")
 
+    enrollment = StudentEnrollment.objects.filter(
+        student=request.user,
+        offering=offering,
+        period=period,
+    ).first()
+    if not enrollment:
+        messages.error(request, "Please enter the class code before evaluating this subject.")
+        return redirect("student_dashboard")
+
     already = Feedback.objects.filter(
         student=request.user,
         teacher=offering.teacher,
@@ -6603,14 +6639,8 @@ def student_evaluate_offering(request, offering_id):
                 ]
             )
 
-        enrollment = StudentEnrollment.objects.filter(
-            student=request.user,
-            offering=offering,
-            period=period,
-        ).first()
-        if enrollment:
-            enrollment.is_submitted = True
-            enrollment.save()
+        enrollment.is_submitted = True
+        enrollment.save(update_fields=["is_submitted"])
 
         success = True
         submitted_total_score = total_score

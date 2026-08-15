@@ -516,15 +516,15 @@
 </style>
 
 <div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Course Offerings</h2>
+      <h2 class="section-title">Course Offerings</h2>
       <div class="muted">Assign courses and curriculum subjects to teachers.</div>
       {% if not open_period %}
       <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
       {% endif %}
     </div>
-    <button type="button" class="btn js-open-modal" data-modal-target="add-course-offering-modal">
+    <button type="button" class="btn btn-primary js-open-modal" data-modal-target="add-course-offering-modal">
       + Add Course Offering
     </button>
   </div>
@@ -583,8 +583,8 @@
       </div>
     </div>
     <div class="offering-actions">
-      <button class="btn" type="submit">Apply Filters</button>
-      <a class="btn secondary" href="{% url 'course_offering_list' %}">Clear</a>
+      <button class="btn btn-primary" type="submit">Apply Filters</button>
+      <a class="btn btn-outline-secondary" href="{% url 'course_offering_list' %}">Clear</a>
     </div>
   </form>
 
@@ -672,7 +672,7 @@
           </span>
           {% else %}
           <a
-            class="btn secondary js-generate-code"
+            class="btn btn-outline-primary js-generate-code"
             href="{% url 'course_offering_generate_code' row.pk %}?next={{ request.get_full_path|urlencode }}"
             data-offering-id="{{ row.pk }}"
           >
@@ -853,7 +853,7 @@
       </div>
       <div class="edit-actions js-detail-actions-edit">
         <button type="button" class="btn secondary js-cancel-inline-edit">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -948,7 +948,7 @@
 
       <div class="edit-actions">
         <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>

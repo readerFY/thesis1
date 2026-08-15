@@ -1,6 +1,6 @@
 ﻿{% extends "superadmin/base_superadmin.html" %} {% block title %}Delete Authorized
 Email{%endblock %} {% block content %}
-<div class="card" style="max-width: 500px">
+<div class="card mx-auto" style="max-width: 500px">
   <h2>Delete Confirmation</h2>
   <p class="muted">Are you sure you want to delete:</p>
 
@@ -9,10 +9,10 @@ Email{%endblock %} {% block content %}
   <form method="post">
     {% csrf_token %}
     <div class="row">
-      <button class="btn" style="background: #dc2626" type="submit">
+      <button class="btn btn-danger" type="submit">
         Yes, Delete
       </button>
-      <a class="btn secondary" href="{% url 'allowed_email_list' %}">
+      <a class="btn btn-outline-secondary" href="{% url 'allowed_email_list' %}">
         Cancel
       </a>
     </div>

@@ -92,35 +92,35 @@
 </style>
 
 <div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Questionnaire</h2>
+      <h2 class="section-title">Questionnaire</h2>
       <div class="muted">
         Manage Annex A (Student SET) and Annex B (Supervisor SEF) question sets.
       </div>
     </div>
-    <div class="row">
-      <button type="button" class="btn js-open-edit" data-modal-target="add-question-modal">+ Add Question</button>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-primary js-open-edit" data-modal-target="add-question-modal">+ Add Question</button>
     </div>
   </div>
 
-  <div class="row" style="margin-top: 12px">
+  <div class="d-flex gap-2 flex-wrap mt-3">
     <a
-      class="btn {% if current_type != 'student' %}secondary{% endif %}"
+      class="btn {% if current_type == 'student' %}btn-primary{% else %}btn-outline-primary{% endif %}"
       href="{% url 'questionnaire_list' %}?type=student"
     >
       Student (SET)
     </a>
     <a
-      class="btn {% if current_type != 'supervisor' %}secondary{% endif %}"
+      class="btn {% if current_type == 'supervisor' %}btn-primary{% else %}btn-outline-primary{% endif %}"
       href="{% url 'questionnaire_list' %}?type=supervisor"
     >
       Supervisor (SEF)
     </a>
   </div>
 
-  <div style="margin-top: 12px">
-    <table>
+  <div class="table-responsive mt-3">
+    <table class="table table-hover align-middle">
       <thead>
         <tr>
           <th>#</th>
@@ -138,7 +138,7 @@
           <td>{{ r.order }}</td>
           <td>{{ r.section|default:"General" }}</td>
           <td>{{ r.text }}</td>
-          <td style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
+          <td class="text-wrap" style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
           <td>
             {% if r.is_active %}
             <span class="pill">Active</span>
@@ -148,7 +148,7 @@
           </td>
           <td>{{ r.updated_at }}</td>
           <td>
-            <div style="display: flex; gap: 6px; justify-content: flex-end">
+            <div class="d-flex gap-2 justify-content-end">
               <a class="icon-btn delete" href="{% url 'questionnaire_delete' r.pk %}" title="Delete">
                 <i data-lucide="trash-2"></i>
               </a>
@@ -165,7 +165,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="7" class="muted">No questionnaire items yet.</td>
+          <td colspan="7" class="text-secondary">No questionnaire items yet.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -187,7 +187,7 @@
 
       <div class="edit-field">
         <label class="edit-label" for="add-question-type">Instrument Type</label>
-        <select id="add-question-type" name="evaluator_type" required>
+        <select class="form-select" id="add-question-type" name="evaluator_type" required>
           <option value="student" {% if current_type == "student" %}selected{% endif %}>Student (SET)</option>
           <option value="supervisor" {% if current_type == "supervisor" %}selected{% endif %}>Supervisor (SEF)</option>
         </select>
@@ -195,12 +195,13 @@
 
       <div class="edit-field">
         <label class="edit-label" for="add-question-section">Section</label>
-        <input id="add-question-section" type="text" name="section" />
+        <input class="form-control" id="add-question-section" type="text" name="section" />
       </div>
 
       <div class="edit-field">
         <label class="edit-label" for="add-question-section-desc">Section Description</label>
         <textarea
+          class="form-control"
           id="add-question-section-desc"
           name="section_description"
           rows="4"
@@ -210,12 +211,13 @@
 
       <div class="edit-field">
         <label class="edit-label" for="add-question-text">Question</label>
-        <textarea id="add-question-text" name="text" rows="3" required></textarea>
+        <textarea class="form-control" id="add-question-text" name="text" rows="3" required></textarea>
       </div>
 
       <div class="edit-field">
         <label class="edit-label" for="add-question-guide">Suggested Means for Verification (SEF)</label>
         <textarea
+          class="form-control"
           id="add-question-guide"
           name="verification_guide"
           rows="4"
@@ -225,19 +227,19 @@
 
       <div class="edit-field">
         <label class="edit-label" for="add-question-order">Display Order</label>
-        <input id="add-question-order" type="number" name="order" min="1" value="{{ rows|length|add:1 }}" required />
+        <input class="form-control" id="add-question-order" type="number" name="order" min="1" value="{{ rows|length|add:1 }}" required />
       </div>
 
       <div class="edit-field">
         <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input type="checkbox" name="is_active" checked />
+          <input class="form-check-input" type="checkbox" name="is_active" checked />
           Active
         </label>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -257,7 +259,7 @@
 
       <div class="edit-field">
         <label class="edit-label" for="question-type-{{ r.pk }}">Instrument Type</label>
-        <select id="question-type-{{ r.pk }}" name="evaluator_type" required>
+        <select class="form-select" id="question-type-{{ r.pk }}" name="evaluator_type" required>
           <option value="student" {% if r.evaluator_type == "student" %}selected{% endif %}>Student (SET)</option>
           <option value="supervisor" {% if r.evaluator_type == "supervisor" %}selected{% endif %}>
             Supervisor (SEF)
@@ -267,12 +269,13 @@
 
       <div class="edit-field">
         <label class="edit-label" for="question-section-{{ r.pk }}">Section</label>
-        <input id="question-section-{{ r.pk }}" type="text" name="section" value="{{ r.section }}" />
+        <input class="form-control" id="question-section-{{ r.pk }}" type="text" name="section" value="{{ r.section }}" />
       </div>
 
       <div class="edit-field">
         <label class="edit-label" for="question-section-desc-{{ r.pk }}">Section Description</label>
         <textarea
+          class="form-control"
           id="question-section-desc-{{ r.pk }}"
           name="section_description"
           rows="4"
@@ -282,12 +285,13 @@
 
       <div class="edit-field">
         <label class="edit-label" for="question-text-{{ r.pk }}">Question</label>
-        <textarea id="question-text-{{ r.pk }}" name="text" rows="3" required>{{ r.text }}</textarea>
+        <textarea class="form-control" id="question-text-{{ r.pk }}" name="text" rows="3" required>{{ r.text }}</textarea>
       </div>
 
       <div class="edit-field">
         <label class="edit-label" for="question-guide-{{ r.pk }}">Suggested Means for Verification (SEF)</label>
         <textarea
+          class="form-control"
           id="question-guide-{{ r.pk }}"
           name="verification_guide"
           rows="4"
@@ -297,19 +301,19 @@
 
       <div class="edit-field">
         <label class="edit-label" for="question-order-{{ r.pk }}">Display Order</label>
-        <input id="question-order-{{ r.pk }}" type="number" name="order" min="1" value="{{ r.order }}" required />
+        <input class="form-control" id="question-order-{{ r.pk }}" type="number" name="order" min="1" value="{{ r.order }}" required />
       </div>
 
       <div class="edit-field">
         <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input type="checkbox" name="is_active" {% if r.is_active %}checked{% endif %} />
+          <input class="form-check-input" type="checkbox" name="is_active" {% if r.is_active %}checked{% endif %} />
           Active
         </label>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>

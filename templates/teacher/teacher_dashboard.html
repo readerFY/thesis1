@@ -258,37 +258,6 @@ BISU TES{% endblock %} {% block content %}
       animation: none;
     }
   }
-  .period-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(129, 0, 123, 0.24);
-    background: rgba(255, 255, 255, 0.75);
-    color: #5a0056;
-    font-size: 12px;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-  .period-chip select {
-    border: 0;
-    background: transparent;
-    color: #5a0056;
-    font-weight: 900;
-    outline: none;
-    min-width: 210px;
-  }
-  .period-chip select option {
-    color: #0f172a;
-    background: #ffffff;
-  }
-  .period-chip select option:checked {
-    color: #ffffff;
-    background: #81007b;
-  }
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -319,8 +288,8 @@ BISU TES{% endblock %} {% block content %}
     }
   }
 </style>
-<div class="teacher-shell">
-<div class="teacher-hero">
+<div class="teacher-shell container-fluid px-0">
+<div class="teacher-hero shadow-sm">
   <div class="teacher-hero-head">
     <div>
       <h2 class="teacher-hero-title">Welcome, {{ request.user.username }}!</h2>
@@ -328,33 +297,20 @@ BISU TES{% endblock %} {% block content %}
         Track your evaluation status and view your assigned class codes.
       </div>
     </div>
-    <form method="get" class="period-chip" style="margin: 0">
-      <span>Period:</span>
-      <select name="period" onchange="this.form.submit()">
-        {% if period_options %}
-        {% for p in period_options %}
-        <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
-          {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
-        </option>
-        {% endfor %}
-        {% else %}
-        <option value="">No Period Selected</option>
-        {% endif %}
-      </select>
-    </form>
+    {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
   </div>
 </div>
 
 <div class="kpi-grid">
-  <div class="kpi">
+  <div class="kpi card h-100">
     <div class="label">My Subjects</div>
     <div class="value">{{ total_offerings|default:"0" }}</div>
   </div>
-  <div class="kpi">
+  <div class="kpi card h-100">
     <div class="label">My Students</div>
     <div class="value">{{ total_joined_students|default:"0" }}</div>
   </div>
-  <div class="kpi">
+  <div class="kpi card h-100">
     <div class="label">Overall SET Rating</div>
     {% if can_view_ratings %}
     <div class="value">{{ overall_set_rating|floatformat:2 }}</div>
@@ -363,7 +319,7 @@ BISU TES{% endblock %} {% block content %}
     <div class="hint">{{ rating_status_message }}</div>
     {% endif %}
   </div>
-  <div class="kpi">
+  <div class="kpi card h-100">
     <div class="label">Overall SEF Rating</div>
     {% if can_view_ratings %}
     <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
@@ -375,8 +331,8 @@ BISU TES{% endblock %} {% block content %}
 </div>
 
 <div class="charts-grid">
-  <div class="card section-chart-card">
-    <h3 class="section-title" style="font-size: 18px; margin: 0">
+  <div class="card section-chart-card shadow-sm">
+    <h3 class="section-title fs-5 mb-0">
       Average SET Rating by Class
     </h3>
     <div class="muted section-subtitle">
@@ -388,14 +344,14 @@ BISU TES{% endblock %} {% block content %}
       <canvas id="teacherClassRatingChart"></canvas>
     </div>
     {% else %}
-    <div class="muted" style="margin-top: 10px">
+    <div class="muted mt-2">
       {{ rating_status_message|default:"No rating data available yet for the current period." }}
     </div>
     {% endif %}
   </div>
 
-  <div class="card section-chart-card">
-    <h3 class="section-title" style="font-size: 18px; margin: 0">
+  <div class="card section-chart-card shadow-sm">
+    <h3 class="section-title fs-5 mb-0">
       Anonymous Comments
     </h3>
     <div class="muted section-subtitle">
@@ -407,24 +363,24 @@ BISU TES{% endblock %} {% block content %}
       <div class="comment-scroll-track">
         <ul class="comment-list">
           {% for comment in dashboard_comments %}
-          <li class="comment-item">{{ comment }}</li>
+          <li class="comment-item list-group-item">{{ comment }}</li>
           {% endfor %}
         </ul>
         {% if dashboard_comments|length > 1 %}
         <ul class="comment-list" aria-hidden="true">
           {% for comment in dashboard_comments %}
-          <li class="comment-item">{{ comment }}</li>
+          <li class="comment-item list-group-item">{{ comment }}</li>
           {% endfor %}
         </ul>
         {% endif %}
       </div>
     </div>
     {% elif can_view_ratings %}
-    <div class="muted" style="margin-top: 10px">
+    <div class="muted mt-2">
       No comments available yet for the selected period.
     </div>
     {% else %}
-    <div class="muted" style="margin-top: 10px">
+    <div class="muted mt-2">
       {{ rating_status_message|default:"Comments are not available yet for the current period." }}
     </div>
     {% endif %}

@@ -233,6 +233,22 @@
     opacity: 0.55;
     font-weight: 700;
   }
+  @media (max-width: 575.98px) {
+    .period-mini {
+      width: 100%;
+      align-items: stretch;
+      border-radius: 14px;
+      flex-direction: column;
+      white-space: normal;
+    }
+    .period-mini select {
+      width: 100%;
+      min-width: 0;
+    }
+    .period-mini .period-divider {
+      display: none;
+    }
+  }
   @media (max-width: 980px) {
     .faculty-row-header,
     .faculty-row {
@@ -266,32 +282,7 @@
       <div class="muted"><b>No evaluation period found.</b></div>
       {% endif %}
     </div>
-    <form method="get" class="period-mini" style="margin: 0">
-      {% if q %}
-      <input type="hidden" name="q" value="{{ q }}" />
-      {% endif %}
-      {% if selected_teacher %}
-      <input type="hidden" name="teacher" value="{{ selected_teacher.id }}" />
-      {% endif %}
-      <span>Period:</span>
-      <select id="year-filter" name="academic_year" onchange="this.form.submit()">
-        <option value="">All AY</option>
-        {% for year in period_year_options %}
-        <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
-          {{ year }}
-        </option>
-        {% endfor %}
-      </select>
-      <span class="period-divider">|</span>
-      <select id="semester-filter" name="semester" onchange="this.form.submit()">
-        <option value="">All Terms</option>
-        {% for value, label in period_semester_options %}
-        <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>
-          {{ label }}
-        </option>
-        {% endfor %}
-      </select>
-    </form>
+    {% include "includes/term_filter_pill.html" with term_filter_label="Period:" %}
   </div>
 
   <div class="reports-stack">

@@ -88,6 +88,25 @@ TES{% endblock %} {% block content %}
     color: #ffffff;
     background: #81007b;
   }
+  @media (max-width: 575.98px) {
+    .hero-head {
+      align-items: stretch;
+    }
+    .period-mini {
+      width: 100%;
+      align-items: stretch;
+      border-radius: 14px;
+      flex-direction: column;
+      white-space: normal;
+    }
+    .period-filter-form {
+      gap: 6px;
+    }
+    .period-filter-select {
+      width: 100%;
+      min-width: 0;
+    }
+  }
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -295,44 +314,30 @@ TES{% endblock %} {% block content %}
     }
   }
 </style>
-<div class="card dashboard-shell">
-  <div class="admin-hero">
+<div class="card dashboard-shell shadow-sm">
+  <div class="admin-hero shadow-sm">
     <div class="hero-head">
       <div>
         <h2>Welcome, {{ request.user.username }}!</h2>
       </div>
-      <form method="get" class="period-mini period-filter-form">
-        <span>Filter:</span>
-        <select name="academic_year" class="period-filter-select" onchange="this.form.submit()">
-          <option value="">All AY</option>
-          {% for year in period_year_options %}
-          <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>AY {{ year }}</option>
-          {% endfor %}
-        </select>
-        <select name="semester" class="period-filter-select" onchange="this.form.submit()">
-          <option value="">All Terms</option>
-          {% for value, label in period_semester_options %}
-          <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </form>
+      {% include "includes/term_filter_pill.html" %}
     </div>
   </div>
 
   <div class="kpi-grid">
-    <div class="kpi-card faculty">
+    <div class="kpi-card faculty card h-100">
       <div class="kpi-label">Faculty</div>
       <div class="kpi-value">{{ total_allowed|default:"0" }}</div>
       <div class="kpi-note">In {{ dashboard_scope_label }}</div>
     </div>
 
-    <div class="kpi-card students">
+    <div class="kpi-card students card h-100">
       <div class="kpi-label">Students</div>
       <div class="kpi-value">{{ total_registered|default:"0" }}</div>
       <div class="kpi-note">In {{ dashboard_scope_label }}</div>
     </div>
 
-    <div class="kpi-card completion">
+    <div class="kpi-card completion card h-100">
       <div class="kpi-label">Evaluation Completion</div>
       <div
         class="kpi-value js-completion-kpi-value"
@@ -350,8 +355,8 @@ TES{% endblock %} {% block content %}
   </div>
 
   <div class="charts-grid">
-    <div class="card section-chart-card">
-      <h3 class="section-title" style="font-size: 18px; margin: 0">Faculty Ranking by SET</h3>
+    <div class="card section-chart-card shadow-sm">
+      <h3 class="section-title fs-5 mb-0">Faculty Ranking by SET</h3>
       <div class="muted section-subtitle">
         Average computed rating (percentage) from student evaluations per faculty.
       </div>
@@ -359,7 +364,7 @@ TES{% endblock %} {% block content %}
       {% if top_faculty_chart %}
       <div class="section-chart-meta">
         {% if highest_rank_faculty %}
-        <span class="pill top-badge">
+        <span class="pill top-badge badge rounded-pill">
           #1 {{ highest_rank_faculty.display_name }} - {{ highest_rank_faculty.avg_rating|floatformat:2 }}%
         </span>
         {% endif %}
@@ -368,28 +373,28 @@ TES{% endblock %} {% block content %}
         <canvas id="adminFacultyRankingChart"></canvas>
       </div>
       {% else %}
-      <div class="muted" style="margin-top: 12px">No faculty ranking data yet.</div>
+      <div class="muted alert alert-light mb-0 mt-3">No faculty ranking data yet.</div>
       {% endif %}
     </div>
 
-    <div class="card section-chart-card">
-      <h3 class="section-title" style="font-size: 18px; margin: 0">Student Evaluation Completion by Course</h3>
+    <div class="card section-chart-card shadow-sm">
+      <h3 class="section-title fs-5 mb-0">Student Evaluation Completion by Course</h3>
       <div class="muted section-subtitle">
         Completion percentage from student enrollments for the selected evaluation period.
       </div>
 
       {% if student_completion_rows %}
       <div class="section-chart-meta">
-        <span class="pill">Submitted: <b>{{ student_completion_overall_submitted }}</b></span>
-        <span class="pill">Pending: <b>{{ student_completion_overall_pending }}</b></span>
-        <span class="pill">Total: <b>{{ student_completion_overall_total }}</b></span>
-        <span class="pill top-badge">{{ student_completion_overall_percentage|floatformat:2 }}% completed</span>
+        <span class="pill badge rounded-pill">Submitted: <b>{{ student_completion_overall_submitted }}</b></span>
+        <span class="pill badge rounded-pill">Pending: <b>{{ student_completion_overall_pending }}</b></span>
+        <span class="pill badge rounded-pill">Total: <b>{{ student_completion_overall_total }}</b></span>
+        <span class="pill top-badge badge rounded-pill">{{ student_completion_overall_percentage|floatformat:2 }}% completed</span>
       </div>
 
       <div class="completion-circles-grid">
         {% for row in student_completion_rows %}
         {% cycle "#f59e0b" "#34c38f" "#3b82f6" "#8b5cf6" "#ec4899" as completion_ring_color silent %}
-        <div class="completion-circle-item">
+        <div class="completion-circle-item card h-100">
           <div class="completion-ring js-completion-ring" data-progress="{{ row.percentage|floatformat:2 }}">
             <svg class="completion-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
               <circle class="completion-ring-track" cx="60" cy="60" r="48"></circle>
@@ -403,8 +408,8 @@ TES{% endblock %} {% block content %}
         {% endfor %}
       </div>
 
-      <div class="completion-table-wrap">
-        <table class="completion-table">
+      <div class="completion-table-wrap table-responsive">
+        <table class="completion-table table table-hover align-middle">
           <thead>
             <tr>
               <th>Course</th>
@@ -428,7 +433,7 @@ TES{% endblock %} {% block content %}
         </table>
       </div>
       {% else %}
-      <div class="muted" style="margin-top: 12px">
+      <div class="muted alert alert-light mb-0 mt-3">
         No enrollment data found for the selected evaluation period.
       </div>
       {% endif %}

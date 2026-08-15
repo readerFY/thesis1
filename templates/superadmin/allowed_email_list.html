@@ -308,18 +308,18 @@
   }
 </style>
 <div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 style="margin: 0; color: var(--p)">User Management</h2>
+      <h2 class="section-title">User Management</h2>
       <div class="muted">
         Manage authorized emails and view registration details from signup.
       </div>
     </div>
-    <div class="row">
-      <button type="button" class="btn js-open-modal" data-modal-target="add-authorized-email-modal">
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-primary js-open-modal" data-modal-target="add-authorized-email-modal">
         + Add Authorized Email
       </button>
-      <button type="button" class="btn secondary js-open-modal" data-modal-target="import-authorized-email-modal">
+      <button type="button" class="btn btn-outline-primary js-open-modal" data-modal-target="import-authorized-email-modal">
         Import CSV
       </button>
     </div>
@@ -331,12 +331,12 @@
         <label class="edit-label" for="list-filter-q">Search</label>
         <div class="filter-search">
           <i data-lucide="search" class="filter-search-icon"></i>
-          <input id="list-filter-q" name="q" value="{{ q }}" placeholder="Search email, username, name, role, college, department, or course..." />
+          <input class="form-control" id="list-filter-q" name="q" value="{{ q }}" placeholder="Search email, username, name, role, college, department, or course..." />
         </div>
       </div>
       <div class="filter-field">
         <label class="edit-label" for="list-filter-role">Role</label>
-        <select id="list-filter-role" name="role">
+        <select class="form-select" id="list-filter-role" name="role">
           <option value="all" {% if role_filter == "all" %}selected{% endif %}>All Roles</option>
           <option value="student" {% if role_filter == "student" %}selected{% endif %}>Student</option>
           <option value="teacher" {% if role_filter == "teacher" %}selected{% endif %}>Teacher</option>
@@ -347,7 +347,7 @@
       </div>
       <div class="filter-field">
         <label class="edit-label" for="list-filter-college">College</label>
-        <select id="list-filter-college" name="college" class="js-list-filter-college">
+        <select id="list-filter-college" name="college" class="form-select js-list-filter-college">
           <option value="">All Colleges</option>
           {% for college in colleges %}
           <option value="{{ college.pk }}" {% if college.pk|stringformat:"s" == college_filter %}selected{% endif %}>
@@ -358,7 +358,7 @@
       </div>
       <div class="filter-field">
         <label class="edit-label" for="list-filter-department">Department</label>
-        <select id="list-filter-department" name="department" class="js-list-filter-department">
+        <select id="list-filter-department" name="department" class="form-select js-list-filter-department">
           <option value="">All Departments</option>
           {% for department in filter_departments %}
           <option value="{{ department.pk }}" {% if department.pk|stringformat:"s" == department_filter %}selected{% endif %}>
@@ -369,7 +369,7 @@
       </div>
       <div class="filter-field">
         <label class="edit-label" for="list-filter-course">Course</label>
-        <select id="list-filter-course" name="course" class="js-list-filter-course">
+        <select id="list-filter-course" name="course" class="form-select js-list-filter-course">
           <option value="">All Courses</option>
           {% for course in filter_courses %}
           <option value="{{ course.pk }}" {% if course.pk|stringformat:"s" == course_filter %}selected{% endif %}>
@@ -380,13 +380,13 @@
       </div>
     </div>
     <div class="filter-actions">
-      <button class="btn" type="submit">Apply Filters</button>
-      <a class="btn secondary" href="{% url 'allowed_email_list' %}">Clear</a>
+      <button class="btn btn-primary" type="submit">Apply Filters</button>
+      <a class="btn btn-outline-secondary" href="{% url 'allowed_email_list' %}">Clear</a>
     </div>
   </form>
 
-  <div class="user-mgmt-scroll">
-    <table>
+  <div class="user-mgmt-scroll table-responsive">
+    <table class="table table-hover align-middle">
       <thead>
         <tr>
           <th>Name</th>
@@ -440,7 +440,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5" class="muted">No records found.</td>
+          <td colspan="5" class="text-secondary">No records found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -462,12 +462,12 @@
 
       <div class="edit-field">
         <label class="edit-label" for="new-authorized-email">Email</label>
-        <input id="new-authorized-email" type="email" name="email" required />
+        <input class="form-control" id="new-authorized-email" type="email" name="email" required />
       </div>
 
       <div class="edit-field">
         <label class="edit-label" for="new-authorized-role">Role</label>
-        <select id="new-authorized-role" name="allowed_type" required>
+        <select class="form-select" id="new-authorized-role" name="allowed_type" required>
           {% for value, label in allowed_roles %}
           <option value="{{ value }}">{{ label }}</option>
           {% endfor %}
@@ -475,8 +475,8 @@
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -492,18 +492,19 @@
     <p class="edit-modal-hint">Upload a CSV file with columns: <b>email</b>, <b>allowed_type</b>.</p>
 
     <div class="card csv-example">
-      <div class="muted" style="font-weight: 800">Example CSV:</div>
+      <div class="text-secondary fw-bold small">Example CSV:</div>
       <pre>email,allowed_type
 student1@bisu.edu.ph,student
 teacher1@bisu.edu.ph,teacher
 secretary@bisu.edu.ph,admin</pre>
     </div>
 
-    <form method="post" action="{% url 'allowed_email_import' %}" enctype="multipart/form-data" style="margin-top: 12px">
+    <form method="post" action="{% url 'allowed_email_import' %}" enctype="multipart/form-data" class="mt-3">
       {% csrf_token %}
       <div class="edit-field">
         <label class="edit-label" for="authorized-email-csv-file">CSV File</label>
         <input
+          class="form-control"
           id="authorized-email-csv-file"
           type="file"
           name="file"
@@ -513,8 +514,8 @@ secretary@bisu.edu.ph,admin</pre>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Upload & Import</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Upload & Import</button>
       </div>
     </form>
   </div>
@@ -619,7 +620,7 @@ secretary@bisu.edu.ph,admin</pre>
     </div>
 
     <div class="edit-actions">
-      <button type="button" class="btn secondary js-modal-close">Close</button>
+      <button type="button" class="btn btn-outline-secondary js-modal-close">Close</button>
     </div>
   </div>
 </div>
@@ -646,22 +647,23 @@ secretary@bisu.edu.ph,admin</pre>
     <form method="post" action="{% url 'allowed_email_edit' r.pk %}" class="js-user-edit-form">
       {% csrf_token %}
 
-      <div class="row">
-        <div style="flex: 1; min-width: 250px">
+      <div class="row g-3">
+        <div class="col-md-4">
           <label class="edit-label" for="user-email-{{ r.pk }}">Email</label>
-          <input id="user-email-{{ r.pk }}" type="email" name="email" value="{{ r.email }}" required />
+          <input class="form-control" id="user-email-{{ r.pk }}" type="email" name="email" value="{{ r.email }}" required />
         </div>
-        <div style="flex: 1; min-width: 250px">
+        <div class="col-md-4">
           <label class="edit-label" for="user-role-{{ r.pk }}">Role</label>
-          <select id="user-role-{{ r.pk }}" name="allowed_type" required>
+          <select class="form-select" id="user-role-{{ r.pk }}" name="allowed_type" required>
             {% for value, label in allowed_roles %}
             <option value="{{ value }}" {% if r.allowed_type == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
         </div>
-        <div style="flex: 1; min-width: 250px">
+        <div class="col-md-4">
           <label class="edit-label" for="user-supervisor-type-{{ r.pk }}">Supervisor Type</label>
           <select
+            class="form-select"
             id="user-supervisor-type-{{ r.pk }}"
             name="supervisor_type"
             {% if r.allowed_type != "supervisor" %}disabled{% endif %}
@@ -673,10 +675,11 @@ secretary@bisu.edu.ph,admin</pre>
         </div>
       </div>
 
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 250px">
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
           <label class="edit-label" for="user-username-{{ r.pk }}">Username</label>
           <input
+            class="form-control"
             id="user-username-{{ r.pk }}"
             type="text"
             name="username"
@@ -684,9 +687,10 @@ secretary@bisu.edu.ph,admin</pre>
             {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
           />
         </div>
-        <div style="flex: 1; min-width: 250px">
+        <div class="col-md-4">
           <label class="edit-label" for="user-first-name-{{ r.pk }}">First Name</label>
           <input
+            class="form-control"
             id="user-first-name-{{ r.pk }}"
             type="text"
             name="first_name"
@@ -694,9 +698,10 @@ secretary@bisu.edu.ph,admin</pre>
             {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
           />
         </div>
-        <div style="flex: 1; min-width: 250px">
+        <div class="col-md-4">
           <label class="edit-label" for="user-last-name-{{ r.pk }}">Last Name</label>
           <input
+            class="form-control"
             id="user-last-name-{{ r.pk }}"
             type="text"
             name="last_name"
@@ -706,12 +711,12 @@ secretary@bisu.edu.ph,admin</pre>
         </div>
       </div>
 
-      <div class="row" style="margin-top: 10px">
-        <div style="flex: 1; min-width: 250px">
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
           <label class="edit-label" for="user-college-{{ r.pk }}">College</label>
           <select
             id="user-college-{{ r.pk }}"
-            class="js-college-select"
+            class="form-select js-college-select"
             name="college"
             {% if r.allowed_type == "student" and not r.is_registered_live or r.allowed_type != "student" and r.allowed_type != "teacher" and r.allowed_type != "admin" and r.allowed_type != "supervisor" %}disabled{% endif %}
           >
@@ -723,11 +728,11 @@ secretary@bisu.edu.ph,admin</pre>
             {% endfor %}
           </select>
         </div>
-        <div style="flex: 1; min-width: 250px">
+        <div class="col-md-4">
           <label class="edit-label" for="user-department-{{ r.pk }}">Department</label>
           <select
             id="user-department-{{ r.pk }}"
-            class="js-department-select"
+            class="form-select js-department-select"
             name="department"
             data-selected-value="{{ r.user_department_id }}"
             {% if r.allowed_type == "student" and not r.is_registered_live or r.allowed_type != "student" and r.allowed_type != "teacher" and r.allowed_type != "admin" and r.allowed_type != "supervisor" %}disabled{% endif %}
@@ -739,11 +744,11 @@ secretary@bisu.edu.ph,admin</pre>
             {% endif %}
           </select>
         </div>
-        <div style="flex: 1; min-width: 250px">
+        <div class="col-md-4">
           <label class="edit-label" for="user-course-{{ r.pk }}">Course</label>
           <select
             id="user-course-{{ r.pk }}"
-            class="js-course-select"
+            class="form-select js-course-select"
             name="course"
             data-selected-value="{{ r.user_course_id }}"
             {% if r.allowed_type == "student" and not r.is_registered_live or r.allowed_type != "student" and r.allowed_type != "teacher" and r.allowed_type != "admin" and r.allowed_type != "supervisor" %}disabled{% endif %}
@@ -758,8 +763,8 @@ secretary@bisu.edu.ph,admin</pre>
       </div>
 
       <div class="edit-actions">
-        <button type="button" class="btn secondary js-modal-close">Cancel</button>
-        <button class="btn" type="submit">Save</button>
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>

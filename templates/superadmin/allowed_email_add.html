@@ -1,12 +1,12 @@
 ﻿{% extends "superadmin/base_superadmin.html" %} {% block title %}Add Authorized Email | BISU
 TES{% endblock %} {% block content %}
-<div class="card" style="max-width: 620px">
-  <h2 style="margin: 0; color: var(--p)">Add Authorized Email</h2>
-  <div class="muted" style="margin-top: 6px">
+<div class="card mx-auto" style="max-width: 620px">
+  <h2 class="section-title">Add Authorized Email</h2>
+  <div class="muted section-subtitle">
     Add an email and assign the role. The user can register only if listed here.
   </div>
 
-  <form method="post" style="margin-top: 12px">
+  <form method="post" class="mt-3">
     {% csrf_token %}
 
     <div style="margin-bottom: 10px">
@@ -41,9 +41,9 @@ TES{% endblock %} {% block content %}
       {% endif %}
     </div>
 
-    <div class="row">
-      <button class="btn" type="submit">Save</button>
-      <a class="btn secondary" href="{% url 'allowed_email_list' %}">Back</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn btn-outline-secondary" href="{% url 'allowed_email_list' %}">Back</a>
     </div>
   </form>
 </div>

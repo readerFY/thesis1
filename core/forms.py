@@ -23,6 +23,17 @@ from .models import (
 )
 
 
+MAX_CSV_UPLOAD_SIZE = 2 * 1024 * 1024
+
+
+def validate_csv_upload(file_obj):
+    if file_obj and file_obj.size > MAX_CSV_UPLOAD_SIZE:
+        raise ValidationError("CSV file must be 2 MB or smaller.")
+    if file_obj and not file_obj.name.lower().endswith(".csv"):
+        raise ValidationError("Please upload a CSV file.")
+    return file_obj
+
+
 class AllowedEmailForm(forms.ModelForm):
     def __init__(self, *args, allowed_type_choices=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -339,6 +350,9 @@ class AllowedEmailAdminEditForm(forms.Form):
 class AllowedEmailUploadForm(forms.Form):
     file = forms.FileField()
 
+    def clean_file(self):
+        return validate_csv_upload(self.cleaned_data["file"])
+
 
 class AcademicCollegeForm(forms.ModelForm):
     class Meta:
@@ -449,6 +463,9 @@ class SubjectCatalogForm(forms.ModelForm):
 
 class SubjectCatalogUploadForm(forms.Form):
     file = forms.FileField()
+
+    def clean_file(self):
+        return validate_csv_upload(self.cleaned_data["file"])
 
 
 class CourseOfferingForm(forms.ModelForm):
