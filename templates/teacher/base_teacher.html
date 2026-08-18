@@ -510,7 +510,7 @@
       </div>
     </nav>
 
-    <div class="app-shell" id="teacherAppShell">
+    <div class="app-shell" id="teacherAppShell" data-sidebar-storage-key="bisu.teacher.sidebar.collapsed">
       <aside class="app-sidebar p-3">
         <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
           <div class="sidebar-title fw-bold text-uppercase">Teacher Panel</div>
@@ -611,61 +611,6 @@
 
     {% include "includes/logout_confirm_modal.html" %}
 
-    <script>
-      document.addEventListener("DOMContentLoaded", function () {
-        if (window.lucide) {
-          lucide.createIcons();
-        }
-
-        const shell = document.getElementById("teacherAppShell");
-        const sidebarToggle = document.getElementById("teacherSidebarToggle");
-        const sidebarStorageKey = "bisu.teacher.sidebar.collapsed";
-
-        if (shell && sidebarToggle) {
-          const applySidebarState = (collapsed) => {
-            shell.classList.toggle("sidebar-collapsed", collapsed);
-            sidebarToggle.setAttribute("aria-pressed", collapsed ? "true" : "false");
-            sidebarToggle.innerHTML = collapsed
-              ? '<i data-lucide="panel-left-open"></i>'
-              : '<i data-lucide="panel-left-close"></i>';
-            if (window.lucide) {
-              lucide.createIcons();
-            }
-          };
-
-          applySidebarState(localStorage.getItem(sidebarStorageKey) === "1");
-
-          sidebarToggle.addEventListener("click", function () {
-            const collapsed = !shell.classList.contains("sidebar-collapsed");
-            applySidebarState(collapsed);
-            localStorage.setItem(sidebarStorageKey, collapsed ? "1" : "0");
-          });
-        }
-
-        const modalEl = document.getElementById("logoutConfirmModal");
-        const confirmBtn = document.getElementById("logoutConfirmBtn");
-        const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
-        if (!modalEl || !confirmBtn || !logoutForms.length || !window.bootstrap) return;
-
-        const modal = new bootstrap.Modal(modalEl);
-        let pendingForm = null;
-
-        logoutForms.forEach((form) => {
-          form.addEventListener("submit", function (event) {
-            event.preventDefault();
-            pendingForm = form;
-            modal.show();
-          });
-        });
-
-        confirmBtn.addEventListener("click", function () {
-          if (!pendingForm) return;
-          const formToSubmit = pendingForm;
-          pendingForm = null;
-          modal.hide();
-          formToSubmit.submit();
-        });
-      });
-    </script>
+    <script defer src="{% static 'core/js/app_shell.js' %}"></script>
   </body>
 </html>

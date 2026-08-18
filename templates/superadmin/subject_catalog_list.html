@@ -443,6 +443,7 @@
       </tbody>
     </table>
   </div>
+  {% include "includes/pagination_controls.html" %}
 </div>
 {% else %}
 <div class="card curriculum-detail-header-card">
@@ -533,6 +534,7 @@
   <div class="text-secondary">No subjects yet in this curriculum.</div>
 </div>
 {% endfor %}
+{% include "includes/pagination_controls.html" %}
 {% endif %}
 
 <div class="edit-modal" id="curriculum-add-modal" aria-hidden="true">

@@ -406,6 +406,7 @@
       </article>
       {% endfor %}
     </div>
+    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_label="pending subject" pagination_aria_label="Pending subjects pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">
       No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter a valid class code from your instructor.
@@ -460,6 +461,7 @@
         </tbody>
       </table>
     </div>
+    {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_label="submission" pagination_aria_label="Submission history pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">No submissions yet. Start by adding a subject with an evaluation code.</div>
     {% endif %}

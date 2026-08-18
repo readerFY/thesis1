@@ -9,12 +9,12 @@ from urllib.parse import urlencode
 
 import re
 
-import joblib
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.db.models.deletion import ProtectedError
@@ -29,6 +29,7 @@ from .questionnaire_defaults import (
     DEFAULT_SUPERVISOR_SEF_QUESTIONS,
     STUDENT_SET_SECTIONS,
 )
+from .sentiment import predict_sentiment, sentiment_backend_name
 from .forms import (
     AcademicCurriculumForm,
     AcademicCollegeForm,
@@ -72,15 +73,33 @@ from .models import (
 )
 
 
-# Load ML model once.
-MODEL_DIR = os.path.join(settings.BASE_DIR, "core", "ml_models")
-tfidf = joblib.load(os.path.join(MODEL_DIR, "tfidf_vectorizer.joblib"))
-model = joblib.load(os.path.join(MODEL_DIR, "naive_bayes_model.joblib"))
-
 # Temporary toggle: keep this False while keyword/aspect extraction is disabled.
 ENABLE_ASPECT_EXTRACTION = False
 # Comments with low confidence are treated as mixed/other for split comment display.
 SENTIMENT_MIXED_CONFIDENCE_THRESHOLD = 0.65
+
+
+def _paginate(request, rows, per_page=10, page_param="page"):
+    paginator = Paginator(rows, per_page)
+    page_obj = paginator.get_page(request.GET.get(page_param))
+    pagination_params = request.GET.copy()
+    pagination_params.pop(page_param, None)
+    return {
+        "rows": list(page_obj.object_list),
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "pagination_query": pagination_params.urlencode(),
+        "total_rows": paginator.count,
+    }
+
+
+def _prefixed_pagination_context(pagination, prefix):
+    return {
+        f"{prefix}_page_obj": pagination["page_obj"],
+        f"{prefix}_paginator": pagination["paginator"],
+        f"{prefix}_pagination_query": pagination["pagination_query"],
+        f"{prefix}_total_rows": pagination["total_rows"],
+    }
 
 
 def role_of(user):
@@ -3171,6 +3190,8 @@ def student_dashboard(request):
         student=request.user,
         is_submitted=False,
     ).select_related("offering", "offering__teacher", "period")
+    enrollment_pagination = _paginate(request, list(enrollments), per_page=9, page_param="pending_page")
+    history_pagination = _paginate(request, submission_history, per_page=10, page_param="history_page")
 
     return render(
         request,
@@ -3178,11 +3199,13 @@ def student_dashboard(request):
         {
             "active": "dashboard",
             "period": period,
-            "submission_history": submission_history,
+            "submission_history": history_pagination["rows"],
             "submission_count": submission_count,
             "latest_submission": latest_submission,
             "pending_count": pending_count,
-            "enrollments": enrollments,
+            "enrollments": enrollment_pagination["rows"],
+            **_prefixed_pagination_context(enrollment_pagination, "pending"),
+            **_prefixed_pagination_context(history_pagination, "history"),
         },
     )
 
@@ -3403,6 +3426,10 @@ def supervisor_dashboard(request):
         approved_count = sum(1 for row in approval_rows if row["is_approved"])
         pending_approval_count = max(len(approval_rows) - approved_count, 0)
 
+    pending_pagination = _paginate(request, pending_rows, per_page=9, page_param="pending_page")
+    approval_pagination = _paginate(request, approval_rows, per_page=9, page_param="approval_page")
+    history_pagination = _paginate(request, submission_history, per_page=10, page_param="history_page")
+
     return render(
         request,
         "supervisor/supervisor_dashboard.html",
@@ -3415,21 +3442,24 @@ def supervisor_dashboard(request):
             "selected_semester": selected_semester,
             "period_year_options": year_options,
             "period_semester_options": semester_options,
-            "rows": pending_rows,
-            "pending_rows": pending_rows,
+            "rows": pending_pagination["rows"],
+            "pending_rows": pending_pagination["rows"],
             "assigned_count": len(rows),
-            "pending_count": len(pending_rows),
+            "pending_count": pending_pagination["total_rows"],
             "submission_count": submitted_count,
             "latest_submission": latest_submission,
-            "submission_history": submission_history,
+            "submission_history": history_pagination["rows"],
             "assignment_scope": assignment_scope,
             "has_assignment_scope": has_assignment_scope,
             "supervisor_type": supervisor_type,
-            "approval_rows": approval_rows,
-            "approval_count": len(approval_rows),
+            "approval_rows": approval_pagination["rows"],
+            "approval_count": approval_pagination["total_rows"],
             "approval_approved_count": approved_count,
             "approval_pending_count": pending_approval_count,
             "latest_approval": latest_approval,
+            **_prefixed_pagination_context(pending_pagination, "pending"),
+            **_prefixed_pagination_context(approval_pagination, "approval"),
+            **_prefixed_pagination_context(history_pagination, "history"),
         },
     )
 
@@ -3553,6 +3583,24 @@ def admin_dashboard(request):
     if selected_semester:
         dashboard_query_items.append(("semester", selected_semester))
     dashboard_period_query = urlencode(dashboard_query_items)
+    completion_pagination = _paginate(
+        request,
+        completion_data["rows"],
+        per_page=8,
+        page_param="completion_page",
+    )
+    completion_course_pagination = _paginate(
+        request,
+        completion_data["course_rows"],
+        per_page=8,
+        page_param="course_completion_page",
+    )
+    completion_college_pagination = _paginate(
+        request,
+        completion_data["college_rows"],
+        per_page=8,
+        page_param="college_completion_page",
+    )
 
     return render(
         request,
@@ -3579,9 +3627,9 @@ def admin_dashboard(request):
             "top_faculty_chart_responses": [row["responses"] for row in top_faculty_chart],
             "highest_rank_faculty": highest_rank_faculty,
             "student_completion_period": completion_period,
-            "student_completion_rows": completion_data["rows"],
-            "student_completion_course_rows": completion_data["course_rows"],
-            "student_completion_college_rows": completion_data["college_rows"],
+            "student_completion_rows": completion_pagination["rows"],
+            "student_completion_course_rows": completion_course_pagination["rows"],
+            "student_completion_college_rows": completion_college_pagination["rows"],
             "student_completion_labels": completion_data["labels"],
             "student_completion_percentages": completion_data["percentages"],
             "student_completion_submitted_counts": completion_data["submitted_counts"],
@@ -3594,6 +3642,9 @@ def admin_dashboard(request):
             "student_completion_overall_submitted": completion_data["overall_submitted"],
             "student_completion_overall_pending": completion_data["overall_pending"],
             "student_completion_overall_percentage": completion_data["overall_percentage"],
+            **_prefixed_pagination_context(completion_pagination, "completion"),
+            **_prefixed_pagination_context(completion_course_pagination, "course_completion"),
+            **_prefixed_pagination_context(completion_college_pagination, "college_completion"),
         },
     )
 
@@ -3626,13 +3677,7 @@ def test_sentiment(request):
     if request.method == "POST":
         text = request.POST.get("text", "").strip()
         if text:
-            X = tfidf.transform([text.lower()])
-            pred = model.predict(X)[0]
-
-            probs = model.predict_proba(X)[0]
-            classes = list(model.classes_)
-            probability = float(probs[classes.index(pred)])
-
+            pred, probability = predict_sentiment(text)
             result = pred
 
     return render(
@@ -3642,6 +3687,7 @@ def test_sentiment(request):
             "result": result,
             "probability": probability,
             "text": text,
+            "backend_name": sentiment_backend_name(),
         },
     )
 
@@ -3792,6 +3838,9 @@ def allowed_email_list(request):
     if selected_filter_course:
         rows = [row for row in rows if row.user_course_id == selected_filter_course.id]
 
+    pagination = _paginate(request, rows, per_page=10)
+    rows = pagination["rows"]
+
     filter_departments = []
     if selected_filter_college:
         filter_departments = [
@@ -3810,6 +3859,7 @@ def allowed_email_list(request):
         {
             "active": "allowed",
             "rows": rows,
+            **pagination,
             "q": q,
             "role_filter": role_filter,
             "college_filter": str(selected_filter_college.id) if selected_filter_college else "",
@@ -4058,8 +4108,9 @@ def subject_catalog_list(request):
 
     rows = []
     term_groups = []
+    pagination = None
     if selected_curriculum:
-        rows = list(
+        all_subject_rows = list(
             AcademicSubject.objects.select_related(
                 "curriculum",
                 "course",
@@ -4070,6 +4121,8 @@ def subject_catalog_list(request):
             .annotate(offerings_count=Count("offerings", distinct=True))
             .order_by("year_level", "semester", "subject_code", "subject_title")
         )
+        pagination = _paginate(request, all_subject_rows, per_page=10)
+        rows = pagination["rows"]
         grouped_rows = {}
         for row in rows:
             year_label = (row.year_level or "").strip() or "Unspecified Year"
@@ -4116,6 +4169,10 @@ def subject_catalog_list(request):
     if back_params:
         back_to_list_url = f"{back_to_list_url}?{urlencode(back_params)}"
 
+    if not selected_curriculum:
+        pagination = _paginate(request, curricula, per_page=10)
+        curricula = pagination["rows"]
+
     return render(
         request,
         _admin_template_for_request(request, "subject_catalog_list.html"),
@@ -4130,6 +4187,9 @@ def subject_catalog_list(request):
             "subject_form": subject_form,
             "all_curricula": all_curricula,
             "back_to_list_url": back_to_list_url,
+            **(pagination or {}),
+            "pagination_label": "subject" if selected_curriculum else "curriculum",
+            "pagination_aria_label": "Subject catalog pagination" if selected_curriculum else "Curriculum pagination",
         },
     )
 
@@ -4575,6 +4635,9 @@ def academic_structure_list(request):
             )
         rows = rows_qs.order_by("department__college__name", "department__name", "name")
 
+    pagination = _paginate(request, rows, per_page=10)
+    rows = pagination["rows"]
+
     return render(request, _admin_template_for_request(request, "academic_structure_list.html"),
         {
             "active": "academic",
@@ -4583,6 +4646,9 @@ def academic_structure_list(request):
             "rows": rows,
             "colleges": colleges,
             "departments": departments,
+            **pagination,
+            "pagination_label": current_type,
+            "pagination_aria_label": "Academic structure pagination",
         },
     )
 
@@ -4887,7 +4953,8 @@ def course_offering_list(request):
                 | Q(year_level__icontains=q)
                 | Q(semester__icontains=q)
             )
-        rows = list(subjects_qs.order_by("year_level", "semester", "subject_code", "subject_title"))
+        all_subject_rows = list(subjects_qs.order_by("year_level", "semester", "subject_code", "subject_title"))
+        rows = all_subject_rows
 
         offerings_qs = (
             CourseOffering.objects.select_related(
@@ -5389,12 +5456,17 @@ def evaluation_period_list(request):
             | Q(academic_year_ref__ay_name__icontains=q)
             | Q(semester_ref__semester_name__icontains=q)
         )
+    pagination = _paginate(request, rows, per_page=10)
+    rows = pagination["rows"]
 
     return render(request, _admin_template_for_request(request, "evaluation_period_list.html"),
         {
             "active": "period",
             "rows": rows,
             "q": q,
+            **pagination,
+            "pagination_label": "period",
+            "pagination_aria_label": "Evaluation period pagination",
         },
     )
 
@@ -5496,11 +5568,16 @@ def questionnaire_list(request):
         evaluator_type = "student"
 
     rows = QuestionnaireQuestion.objects.filter(evaluator_type=evaluator_type).order_by("order", "id")
+    pagination = _paginate(request, rows, per_page=10)
+    rows = pagination["rows"]
     return render(request, _admin_template_for_request(request, "questionnaire_list.html"),
         {
             "active": "questionnaire",
             "current_type": evaluator_type,
             "rows": rows,
+            **pagination,
+            "pagination_label": "question",
+            "pagination_aria_label": "Questionnaire pagination",
         },
     )
 
@@ -5849,6 +5926,9 @@ def admin_faculty_reports(request):
             )
             row["is_report_approved"] = False
 
+    pagination = _paginate(request, rows, per_page=10)
+    rows = pagination["rows"]
+
     subject_rows = (
         _build_teacher_subject_rows(selected_teacher, period, actor_college=actor_college)
         if selected_teacher
@@ -5875,6 +5955,9 @@ def admin_faculty_reports(request):
             "period_semester_options": semester_options,
             "period_query": period_query,
             "rows": rows,
+            **pagination,
+            "pagination_label": "faculty",
+            "pagination_aria_label": "Faculty report pagination",
             "q": q,
             "selected_teacher": selected_teacher,
             "subject_rows": subject_rows,
@@ -6216,6 +6299,9 @@ def teacher_codes(request):
     year_options, semester_options = _period_filter_options(available_periods)
 
     context = _teacher_code_overview(request.user, period=selected_period)
+    codes_pagination = _paginate(request, context["rows"], per_page=9, page_param="codes_page")
+    context["rows"] = codes_pagination["rows"]
+    context.update(_prefixed_pagination_context(codes_pagination, "codes"))
     context["selected_academic_year"] = selected_year
     context["selected_semester"] = selected_semester
     context["period_year_options"] = year_options
@@ -6304,11 +6390,7 @@ def supervisor_evaluate_teacher(request, teacher_id):
         if not text:
             text = "No additional comments."
 
-        X = tfidf.transform([text.lower()])
-        pred = model.predict(X)[0]
-        probs = model.predict_proba(X)[0]
-        classes = list(model.classes_)
-        confidence = float(probs[classes.index(pred)])
+        pred, confidence = predict_sentiment(text)
 
         feedback = Feedback.objects.create(
             student=request.user,
@@ -6434,6 +6516,7 @@ def supervisor_view_evaluation_report(request, teacher_id):
                 "aspect_summary": ifer.get("aspect_summary") or {},
                 "anonymous_comments": ifer.get("anonymous_random_comments") or [],
                 "is_approved": bool(approval and approval.status == "approved"),
+                "can_approve": not period.is_open,
                 "approve_action_url": approve_action_url,
             }
         )
@@ -6447,6 +6530,7 @@ def supervisor_view_evaluation_report(request, teacher_id):
             "period": period,
             "ifer": ifer,
             "approval": approval,
+            "can_approve": not period.is_open,
             "next_url": next_url,
             "approve_action_url": approve_action_url,
         },
@@ -6487,6 +6571,13 @@ def supervisor_approve_evaluation_report(request, teacher_id):
         require_https=request.is_secure(),
     ):
         next_url = reverse("supervisor_dashboard")
+
+    if period.is_open:
+        messages.error(
+            request,
+            "Reports can only be approved after the evaluation period is closed.",
+        )
+        return redirect(next_url)
 
     viewed_key = _dean_report_view_key(period.id, approvable_teacher.id)
     if viewed_key not in _dean_viewed_report_keys(request):
@@ -6608,11 +6699,7 @@ def student_evaluate_offering(request, offering_id):
             messages.error(request, "Feedback comment is required.")
             return redirect("student_evaluate_offering", offering_id=offering.id)
 
-        X = tfidf.transform([text.lower()])
-        pred = model.predict(X)[0]
-        probs = model.predict_proba(X)[0]
-        classes = list(model.classes_)
-        confidence = float(probs[classes.index(pred)])
+        pred, confidence = predict_sentiment(text)
 
         feedback = Feedback.objects.create(
             student=request.user,

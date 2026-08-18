@@ -329,6 +329,7 @@
       </div>
       {% endfor %}
     </div>
+    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_label="faculty" pagination_aria_label="Faculty for evaluation pagination" %}
     {% else %}
     <div class="muted alert alert-light mb-0 mt-3">
       No faculty members are currently pending in your panel for this period.
@@ -386,7 +387,7 @@
         {% endif %}
 
         <div class="teacher-action-row">
-          {% if period and period.is_open and not row.is_approved %}
+          {% if period and not period.is_open and not row.is_approved %}
           <div class="d-flex gap-2 flex-wrap">
             <button
               type="button"
@@ -427,14 +428,31 @@
           </div>
           {% elif row.is_approved %}
           <span class="muted">Already approved</span>
+          {% elif period and period.is_open %}
+          <div class="d-flex gap-2 flex-wrap">
+            <button
+              type="button"
+              class="btn btn-outline-secondary report-preview-action js-open-report-preview"
+              data-preview-url="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
+              data-teacher-id="{{ row.teacher.id }}"
+              data-teacher-name="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
+              title="View Evaluation Report"
+              aria-label="View Evaluation Report"
+            >
+              <i data-lucide="eye"></i>
+            </button>
+            <button class="btn btn-primary" type="button" disabled>Approve Report</button>
+          </div>
+          <div class="muted">Approval is available after the evaluation period is closed.</div>
           {% else %}
-          <span class="muted">Evaluation period is closed</span>
+          <span class="muted">No evaluation period selected</span>
           {% endif %}
         </div>
         </div>
       </div>
       {% endfor %}
     </div>
+    {% include "includes/pagination_controls.html" with page_obj=approval_page_obj total_rows=approval_total_rows pagination_query=approval_pagination_query pagination_label="approval" pagination_aria_label="Report approval pagination" %}
     {% else %}
     <div class="muted alert alert-light mb-0 mt-3">No report approvals pending in your scope.</div>
     {% endif %}
@@ -447,7 +465,7 @@
 <div class="card shadow-sm" id="submission-history">
   <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
     <h3 class="section-title">My Previous Submissions</h3>
-    <span class="pill badge rounded-pill">{{ submission_history|length }} total</span>
+    <span class="pill badge rounded-pill">{{ history_total_rows }} total</span>
   </div>
 
   {% if submission_history %}
@@ -475,6 +493,7 @@
       </tbody>
     </table>
   </div>
+  {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_label="submission" pagination_aria_label="Supervisor submission history pagination" %}
   {% else %}
   <div class="muted alert alert-light mb-0 mt-3">No submissions yet.</div>
   {% endif %}
@@ -741,10 +760,11 @@
       if (previewApproveForm && previewApprovePeriodInput && previewApprovedPill) {
         const approveActionUrl = payload.approve_action_url || "";
         const isApproved = Boolean(payload.is_approved);
+        const canApprove = Boolean(payload.can_approve);
         if (isApproved) {
           previewApproveForm.classList.add("is-hidden");
           previewApprovedPill.classList.remove("is-hidden");
-        } else if (approveActionUrl) {
+        } else if (approveActionUrl && canApprove) {
           previewApproveForm.action = approveActionUrl;
           previewApprovePeriodInput.value = String(payload.period_id || "");
           previewApproveForm.classList.remove("is-hidden");

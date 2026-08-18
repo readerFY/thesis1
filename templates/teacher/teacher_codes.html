@@ -169,6 +169,7 @@
     <div class="muted alert alert-light mb-0">No subjects assigned yet.</div>
     {% endfor %}
   </div>
+  {% include "includes/pagination_controls.html" with page_obj=codes_page_obj total_rows=codes_total_rows pagination_query=codes_pagination_query pagination_label="subject" pagination_aria_label="Teacher subjects pagination" %}
 
   <p class="muted mt-2 mb-0">
     Copy the assigned class code and share it with your students so they can evaluate the correct class.

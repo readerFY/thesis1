@@ -166,12 +166,58 @@
     padding: 10px;
   }
 
+  .term-block.is-collapsible {
+    padding: 0;
+  }
+
   .term-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+  }
+
+  .term-toggle {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 12px 14px;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .term-toggle .term-head {
+    width: 100%;
+  }
+
+  .term-toggle-icon {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.16s ease;
+  }
+
+  .term-toggle-icon i,
+  .term-toggle-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .term-toggle[aria-expanded="true"] .term-toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  .term-body {
+    border-top: 1px solid var(--border);
+    padding: 10px;
   }
 
   .term-heading {
@@ -603,109 +649,127 @@
   </div>
   {% else %}
   {% for group in term_groups %}
-  <section class="term-block">
-    <div class="term-head">
-      <h4 class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</h4>
-      <p class="term-meta muted">{{ group.rows|length }} subject{{ group.rows|length|pluralize }} | {{ group.assignments_count }} assigned class{{ group.assignments_count|pluralize:",es" }}</p>
-    </div>
+  <section class="term-block is-collapsible">
+    <button
+      class="term-toggle"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#course-offering-term-{{ forloop.counter }}"
+      aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}"
+      aria-controls="course-offering-term-{{ forloop.counter }}"
+    >
+      <span class="term-head">
+        <span>
+          <span class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</span>
+          <span class="term-meta muted d-block">{{ group.rows|length }} subject{{ group.rows|length|pluralize }} | {{ group.assignments_count }} assigned class{{ group.assignments_count|pluralize:",es" }}</span>
+        </span>
+        <span class="term-toggle-icon" aria-hidden="true">
+          <i data-lucide="chevron-down"></i>
+        </span>
+      </span>
+    </button>
 
-    <div class="course-table-scroll table-responsive mt-2">
-      <table class="term-table table table-hover align-middle">
-        <thead>
-          <tr>
-            <th>Subject Code</th>
-            <th>Subject Title</th>
-            <th>Instructor</th>
-            <th>Section</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in group.rows %}
-            {% if row.offering_rows %}
-              {% for offering in row.offering_rows %}
+    <div id="course-offering-term-{{ forloop.counter }}" class="collapse {% if forloop.first %}show{% endif %}">
+      <div class="term-body">
+        <div class="course-table-scroll table-responsive">
+          <table class="term-table table table-hover align-middle">
+            <thead>
               <tr>
-                <td><b>{{ row.subject_code }}</b></td>
-                <td>{{ row.subject_title }}</td>
-                <td>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</td>
-                <td>{{ offering.section|default:"-" }}</td>
-                <td>
-                  <div class="detail-icon-actions">
-                    <button
-                      type="button"
-                      class="subject-inline-action js-open-modal"
-                      data-modal-target="offering-edit-{{ offering.id }}"
-                      title="Edit Assignment"
-                      aria-label="Edit Assignment"
-                    >
-                      <i data-lucide="pencil"></i>
-                    </button>
+                <th>Subject Code</th>
+                <th>Subject Title</th>
+                <th>Instructor</th>
+                <th>Section</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in group.rows %}
+                {% if row.offering_rows %}
+                  {% for offering in row.offering_rows %}
+                  <tr>
+                    <td><b>{{ row.subject_code }}</b></td>
+                    <td>{{ row.subject_title }}</td>
+                    <td>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</td>
+                    <td>{{ offering.section|default:"-" }}</td>
+                    <td>
+                      <div class="detail-icon-actions">
+                        <button
+                          type="button"
+                          class="subject-inline-action js-open-modal"
+                          data-modal-target="offering-edit-{{ offering.id }}"
+                          title="Edit Assignment"
+                          aria-label="Edit Assignment"
+                        >
+                          <i data-lucide="pencil"></i>
+                        </button>
+                        {% if row.has_assignable_semester and academic_year_filter %}
+                        <button
+                          type="button"
+                          class="subject-inline-action js-open-modal"
+                          data-modal-target="offering-add-{{ row.id }}"
+                          title="Add Another Section"
+                          aria-label="Add Another Section"
+                        >
+                          <i data-lucide="plus"></i>
+                        </button>
+                        {% endif %}
+                        {% if open_period %}
+                          {% if offering.current_period_code %}
+                          <span class="offering-code-badge" title="Code for current open period">{{ offering.current_period_code.code_value }}</span>
+                          {% else %}
+                          <a
+                            class="subject-inline-action"
+                            href="{% url 'course_offering_generate_code' offering.id %}?next={{ request.get_full_path|urlencode }}"
+                            title="Generate Evaluation Code"
+                            aria-label="Generate Evaluation Code"
+                          >
+                            <i data-lucide="wand-sparkles"></i>
+                          </a>
+                          {% endif %}
+                        {% endif %}
+                        <button
+                          type="button"
+                          class="subject-inline-action delete js-open-modal"
+                          data-modal-target="offering-delete-{{ offering.id }}"
+                          title="Delete Assignment"
+                          aria-label="Delete Assignment"
+                        >
+                          <i data-lucide="trash-2"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                <tr>
+                  <td><b>{{ row.subject_code }}</b></td>
+                  <td>{{ row.subject_title }}</td>
+                  <td class="muted">Unassigned</td>
+                  <td class="muted">-</td>
+                  <td>
                     {% if row.has_assignable_semester and academic_year_filter %}
                     <button
                       type="button"
                       class="subject-inline-action js-open-modal"
                       data-modal-target="offering-add-{{ row.id }}"
-                      title="Add Another Section"
-                      aria-label="Add Another Section"
+                      title="Assign Instructor and Section"
+                      aria-label="Assign Instructor and Section"
                     >
                       <i data-lucide="plus"></i>
                     </button>
+                    {% elif not academic_year_filter %}
+                    <span class="muted">Select AY first</span>
+                    {% else %}
+                    <span class="muted">Not assignable for this semester</span>
                     {% endif %}
-                    {% if open_period %}
-                      {% if offering.current_period_code %}
-                      <span class="offering-code-badge" title="Code for current open period">{{ offering.current_period_code.code_value }}</span>
-                      {% else %}
-                      <a
-                        class="subject-inline-action"
-                        href="{% url 'course_offering_generate_code' offering.id %}?next={{ request.get_full_path|urlencode }}"
-                        title="Generate Evaluation Code"
-                        aria-label="Generate Evaluation Code"
-                      >
-                        <i data-lucide="wand-sparkles"></i>
-                      </a>
-                      {% endif %}
-                    {% endif %}
-                    <button
-                      type="button"
-                      class="subject-inline-action delete js-open-modal"
-                      data-modal-target="offering-delete-{{ offering.id }}"
-                      title="Delete Assignment"
-                      aria-label="Delete Assignment"
-                    >
-                      <i data-lucide="trash-2"></i>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-              {% endfor %}
-            {% else %}
-            <tr>
-              <td><b>{{ row.subject_code }}</b></td>
-              <td>{{ row.subject_title }}</td>
-              <td class="muted">Unassigned</td>
-              <td class="muted">-</td>
-              <td>
-                {% if row.has_assignable_semester and academic_year_filter %}
-                <button
-                  type="button"
-                  class="subject-inline-action js-open-modal"
-                  data-modal-target="offering-add-{{ row.id }}"
-                  title="Assign Instructor and Section"
-                  aria-label="Assign Instructor and Section"
-                >
-                  <i data-lucide="plus"></i>
-                </button>
-                {% elif not academic_year_filter %}
-                <span class="muted">Select AY first</span>
-                {% else %}
-                <span class="muted">Not assignable for this semester</span>
+                  </td>
+                </tr>
                 {% endif %}
-              </td>
-            </tr>
-            {% endif %}
-          {% endfor %}
-        </tbody>
-      </table>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
   {% empty %}
@@ -879,6 +943,14 @@
     const modals = Array.from(document.querySelectorAll(".edit-modal"));
     const offeringForms = Array.from(document.querySelectorAll(".js-offering-form"));
     const teacherComboboxes = Array.from(document.querySelectorAll(".js-teacher-combobox"));
+    const termToggles = Array.from(document.querySelectorAll(".term-toggle[data-bs-toggle='collapse']"));
+    const termStateStorageKey = [
+      "courseOfferingTermCollapseState",
+      window.location.pathname,
+      new URLSearchParams(window.location.search).get("curriculum") || "",
+      new URLSearchParams(window.location.search).get("academic_year") || "",
+      new URLSearchParams(window.location.search).get("q") || "",
+    ].join(":");
 
     const saveScrollPosition = () => {
       try {
@@ -921,6 +993,54 @@
     };
 
     restoreScrollPosition();
+
+    const getTermCollapseId = (toggle) => (toggle.getAttribute("data-bs-target") || "").replace(/^#/, "");
+
+    const saveTermCollapseState = () => {
+      if (!termToggles.length) return;
+      const openTermIds = termToggles
+        .map(getTermCollapseId)
+        .filter((id) => {
+          const collapseNode = document.getElementById(id);
+          return collapseNode && collapseNode.classList.contains("show");
+        });
+      try {
+        localStorage.setItem(termStateStorageKey, JSON.stringify(openTermIds));
+      } catch (error) {
+        // Ignore storage failures.
+      }
+    };
+
+    const restoreTermCollapseState = () => {
+      if (!termToggles.length) return;
+      let openTermIds = null;
+      try {
+        openTermIds = JSON.parse(localStorage.getItem(termStateStorageKey) || "null");
+      } catch (error) {
+        openTermIds = null;
+      }
+      if (!Array.isArray(openTermIds)) return;
+
+      const openIdSet = new Set(openTermIds);
+      termToggles.forEach((toggle) => {
+        const id = getTermCollapseId(toggle);
+        const collapseNode = document.getElementById(id);
+        if (!collapseNode) return;
+        const shouldOpen = openIdSet.has(id);
+        collapseNode.classList.toggle("show", shouldOpen);
+        toggle.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+      });
+    };
+
+    restoreTermCollapseState();
+
+    termToggles.forEach((toggle) => {
+      const id = getTermCollapseId(toggle);
+      const collapseNode = document.getElementById(id);
+      if (!collapseNode) return;
+      collapseNode.addEventListener("shown.bs.collapse", saveTermCollapseState);
+      collapseNode.addEventListener("hidden.bs.collapse", saveTermCollapseState);
+    });
 
     teacherComboboxes.forEach((combobox) => {
       const teacherInput = combobox.querySelector(".js-teacher-input");
@@ -1001,7 +1121,10 @@
     });
 
     offeringForms.forEach((form) => {
-      form.addEventListener("submit", saveScrollPosition);
+      form.addEventListener("submit", function () {
+        saveScrollPosition();
+        saveTermCollapseState();
+      });
     });
 
     document.addEventListener("keydown", function (event) {

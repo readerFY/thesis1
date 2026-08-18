@@ -51,60 +51,9 @@ TES{% endblock %} {% block content %}
     gap: 10px;
     flex-wrap: wrap;
   }
-  .period-mini {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    border: 1px solid rgba(216, 164, 211, 0.72);
-    background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 244, 252, 0.96));
-    color: #5a0056;
-    font-size: 12px;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    box-shadow: 0 8px 20px rgba(129, 0, 123, 0.08);
-  }
-  .period-filter-form {
-    gap: 8px;
-    margin: 0;
-  }
-  .period-filter-select {
-    border: 0;
-    background: transparent;
-    color: #5a0056;
-    font-weight: 900;
-    outline: none;
-    min-width: 150px;
-  }
-  .period-filter-select option {
-    color: #0f172a;
-    background: #ffffff;
-  }
-  .period-filter-select option:checked {
-    color: #ffffff;
-    background: #81007b;
-  }
   @media (max-width: 575.98px) {
     .hero-head {
       align-items: stretch;
-    }
-    .period-mini {
-      width: 100%;
-      align-items: stretch;
-      border-radius: 14px;
-      flex-direction: column;
-      white-space: normal;
-    }
-    .period-filter-form {
-      gap: 6px;
-    }
-    .period-filter-select {
-      width: 100%;
-      min-width: 0;
     }
   }
   .kpi-grid {
@@ -432,6 +381,7 @@ TES{% endblock %} {% block content %}
           </tbody>
         </table>
       </div>
+      {% include "includes/pagination_controls.html" with page_obj=completion_page_obj total_rows=completion_total_rows pagination_query=completion_pagination_query pagination_label="course" pagination_aria_label="Course completion pagination" %}
       {% else %}
       <div class="muted alert alert-light mb-0 mt-3">
         No enrollment data found for the selected evaluation period.

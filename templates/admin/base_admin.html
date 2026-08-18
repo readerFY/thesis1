@@ -319,55 +319,6 @@
         z-index: 1080;
       }
 
-      .period-mini,
-      .period-chip,
-      .period-filter-form {
-        transition:
-          border-color 0.16s ease,
-          background-color 0.16s ease,
-          box-shadow 0.16s ease,
-          transform 0.16s ease;
-      }
-
-      .period-mini:hover,
-      .period-chip:hover,
-      .period-filter-form:hover {
-        border-color: rgba(129, 0, 123, 0.42) !important;
-        background-color: rgba(255, 255, 255, 0.92) !important;
-        box-shadow: 0 10px 22px rgba(90, 0, 86, 0.12);
-        transform: translateY(-1px);
-      }
-
-      .period-mini select,
-      .period-chip select,
-      .period-filter-select {
-        cursor: pointer !important;
-        appearance: none;
-        border-radius: 999px !important;
-        padding-right: 2rem !important;
-        background-color: rgba(255, 255, 255, 0.72) !important;
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235a0056' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
-        background-repeat: no-repeat !important;
-        background-position: right 0.65rem center !important;
-        background-size: 12px 12px !important;
-        transition:
-          background-color 0.16s ease,
-          box-shadow 0.16s ease;
-      }
-
-      .period-mini select:hover,
-      .period-chip select:hover,
-      .period-filter-select:hover {
-        background-color: #fff !important;
-      }
-
-      .period-mini select:focus,
-      .period-chip select:focus,
-      .period-filter-select:focus {
-        background-color: #fff !important;
-        box-shadow: 0 0 0 0.18rem rgba(129, 0, 123, 0.14) !important;
-      }
-
       .logout-modal .modal-content {
         overflow: hidden;
         border: 0;
@@ -453,7 +404,7 @@
       </div>
     </nav>
 
-    <div class="app-shell" id="adminAppShell">
+    <div class="app-shell" id="adminAppShell" data-sidebar-storage-key="bisu.admin.sidebar.collapsed">
       <aside class="app-sidebar p-3">
         <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
           <div class="sidebar-title fw-bold text-uppercase">Secretary</div>
@@ -562,71 +513,6 @@
 
     {% include "includes/logout_confirm_modal.html" %}
 
-    <script>
-      document.addEventListener("DOMContentLoaded", function () {
-        if (window.lucide) {
-          lucide.createIcons();
-        }
-
-        const shell = document.getElementById("adminAppShell");
-        const sidebarToggle = document.getElementById("adminSidebarToggle");
-        const sidebarStorageKey = "bisu.admin.sidebar.collapsed";
-
-        if (shell && sidebarToggle) {
-          const applySidebarState = (collapsed) => {
-            shell.classList.toggle("sidebar-collapsed", collapsed);
-            sidebarToggle.setAttribute("aria-pressed", collapsed ? "true" : "false");
-            sidebarToggle.innerHTML = collapsed
-              ? '<i data-lucide="panel-left-open"></i>'
-              : '<i data-lucide="panel-left-close"></i>';
-            if (window.lucide) {
-              lucide.createIcons();
-            }
-          };
-
-          applySidebarState(localStorage.getItem(sidebarStorageKey) === "1");
-
-          sidebarToggle.addEventListener("click", function () {
-            const collapsed = !shell.classList.contains("sidebar-collapsed");
-            applySidebarState(collapsed);
-            localStorage.setItem(sidebarStorageKey, collapsed ? "1" : "0");
-          });
-        }
-
-        const modalEl = document.getElementById("logoutConfirmModal");
-        const confirmBtn = document.getElementById("logoutConfirmBtn");
-        const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
-        if (!modalEl || !confirmBtn || !logoutForms.length || !window.bootstrap) return;
-
-        const modal = new bootstrap.Modal(modalEl);
-        let pendingForm = null;
-
-        logoutForms.forEach((form) => {
-          form.addEventListener("submit", function (event) {
-            event.preventDefault();
-            pendingForm = form;
-            modal.show();
-          });
-        });
-
-        confirmBtn.addEventListener("click", function () {
-          if (!pendingForm) return;
-          const formToSubmit = pendingForm;
-          pendingForm = null;
-          modal.hide();
-          formToSubmit.submit();
-        });
-
-        if (window.location.pathname.includes("/course-offerings/")) {
-          const groups = Array.from(document.querySelectorAll(".offering-pill-group"));
-          groups.forEach((group) => {
-            const text = (group.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-            if (/^\d+\s+offerings?$/.test(text)) {
-              group.remove();
-            }
-          });
-        }
-      });
-    </script>
+    <script defer src="{% static 'core/js/app_shell.js' %}"></script>
   </body>
 </html>

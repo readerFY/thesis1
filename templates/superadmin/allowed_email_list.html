@@ -277,6 +277,30 @@
     background: #e0f2fe;
   }
 
+  .user-pagination {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .user-pagination .page-link {
+    color: var(--p);
+    min-width: 34px;
+    text-align: center;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .user-pagination .page-item.active .page-link {
+    border-color: var(--p);
+    background: var(--p);
+    color: #fff;
+    font-weight: 600;
+  }
+
   @media (max-width: 1200px) {
     .filter-grid {
       grid-template-columns: repeat(3, minmax(180px, 1fr));
@@ -446,6 +470,45 @@
       </tbody>
     </table>
   </div>
+
+  {% if page_obj %}
+  <div class="user-pagination">
+    <div class="muted">
+      Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_rows }} user{{ total_rows|pluralize }}
+    </div>
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav aria-label="User management pagination">
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+          {% if page_obj.has_previous %}
+          <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">&lsaquo;</a>
+          {% else %}
+          <span class="page-link" aria-hidden="true">&lsaquo;</span>
+          {% endif %}
+        </li>
+
+        {% for page_number in page_obj.paginator.page_range %}
+          {% if page_number == page_obj.number %}
+          <li class="page-item active" aria-current="page"><span class="page-link">{{ page_number }}</span></li>
+          {% elif page_number >= page_obj.number|add:"-2" and page_number <= page_obj.number|add:"2" %}
+          <li class="page-item">
+            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_number }}">{{ page_number }}</a>
+          </li>
+          {% endif %}
+        {% endfor %}
+
+        <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+          {% if page_obj.has_next %}
+          <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">&rsaquo;</a>
+          {% else %}
+          <span class="page-link" aria-hidden="true">&rsaquo;</span>
+          {% endif %}
+        </li>
+      </ul>
+    </nav>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 
 <div class="edit-modal" id="add-authorized-email-modal" aria-hidden="true">

@@ -280,12 +280,14 @@
     <span class="muted">
       {% if approval.approved_at %}Approved at {{ approval.approved_at|date:"M d, Y h:i A" }}{% endif %}
     </span>
-    {% else %}
+    {% elif can_approve %}
     <form method="post" action="{{ approve_action_url }}" class="m-0">
       {% csrf_token %}
       <input type="hidden" name="period_id" value="{{ period.id }}" />
       <button class="btn btn-primary" type="submit">Approve Report</button>
     </form>
+    {% else %}
+    <span class="muted">Approval is available after the evaluation period is closed.</span>
     {% endif %}
     <a class="btn btn-outline-secondary" href="{{ next_url }}">Back to Dashboard</a>
   </div>

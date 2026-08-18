@@ -206,6 +206,14 @@ class CourseOffering(models.Model):
         related_name="course_offerings",
     )
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("subject", "teacher", "section", "academic_year_ref", "semester_ref"),
+                name="unique_subject_teacher_section_per_term",
+            )
+        ]
+
     @property
     def academic_year(self):
         if self.academic_year_ref_id and self.academic_year_ref:

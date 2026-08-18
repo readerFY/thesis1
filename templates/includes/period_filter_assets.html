@@ -1,0 +1,129 @@
+<style>
+  .period-mini,
+  .period-chip,
+  .period-filter-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 7px 12px;
+    border: 1px solid rgba(129, 0, 123, 0.24);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.75);
+    color: var(--bisu-purple-dark, #5a0056);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.16s ease;
+  }
+
+  .period-mini:hover,
+  .period-chip:hover,
+  .period-filter-form:hover {
+    border-color: rgba(129, 0, 123, 0.42);
+    background-color: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 10px 22px rgba(90, 0, 86, 0.12);
+    transform: translateY(-1px);
+  }
+
+  .period-mini select,
+  .period-chip select,
+  .period-filter-select {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: auto;
+    cursor: pointer;
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    outline: none;
+    padding-right: 2rem;
+    background-color: rgba(255, 255, 255, 0.72);
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235a0056' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 12px 12px;
+    color: var(--bisu-purple-dark, #5a0056);
+    font-weight: 900;
+    line-height: 1.2;
+    transition:
+      background-color 0.16s ease,
+      box-shadow 0.16s ease;
+  }
+
+  .period-chip select {
+    min-width: 210px;
+  }
+
+  .period-filter-select {
+    min-width: 150px;
+  }
+
+  .period-mini select:hover,
+  .period-chip select:hover,
+  .period-filter-select:hover,
+  .period-mini select:focus,
+  .period-chip select:focus,
+  .period-filter-select:focus {
+    background-color: #fff;
+  }
+
+  .period-mini select:focus,
+  .period-chip select:focus,
+  .period-filter-select:focus {
+    box-shadow: 0 0 0 0.18rem rgba(129, 0, 123, 0.14);
+  }
+
+  .period-mini select option,
+  .period-chip select option,
+  .period-filter-select option {
+    color: #0f172a;
+    background: #fff;
+  }
+
+  .period-mini select option:checked,
+  .period-chip select option:checked,
+  .period-filter-select option:checked {
+    color: #fff;
+    background: var(--bisu-purple, #81007b);
+  }
+
+  .period-mini .period-divider {
+    opacity: 0.55;
+    font-weight: 700;
+  }
+
+  @media (max-width: 575.98px) {
+    .period-mini,
+    .period-chip,
+    .period-filter-form {
+      width: 100%;
+      align-items: stretch;
+      border-radius: 14px;
+      white-space: normal;
+    }
+
+    .period-mini,
+    .period-filter-form {
+      flex-direction: column;
+    }
+
+    .period-mini select,
+    .period-chip select,
+    .period-filter-select {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .period-mini .period-divider {
+      display: none;
+    }
+  }
+</style>

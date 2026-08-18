@@ -466,6 +466,7 @@ TES{% endblock %} {% block content %}
           </div>
           {% endfor %}
         </div>
+        {% include "includes/pagination_controls.html" with page_obj=college_completion_page_obj total_rows=college_completion_total_rows pagination_query=college_completion_pagination_query pagination_label="college" pagination_aria_label="College completion pagination" %}
       </div>
 
       <div class="completion-view js-completion-course-view" hidden>
@@ -516,6 +517,7 @@ TES{% endblock %} {% block content %}
             </tbody>
           </table>
         </div>
+        {% include "includes/pagination_controls.html" with page_obj=course_completion_page_obj total_rows=course_completion_total_rows pagination_query=course_completion_pagination_query pagination_label="course" pagination_aria_label="Course completion pagination" %}
       </div>
       {% else %}
       <div class="muted alert alert-light mb-0 mt-3">
@@ -722,8 +724,9 @@ TES{% endblock %} {% block content %}
       const courseTableWrap = document.querySelector(".js-course-table-wrap");
       if (!expandButton || !chartsGrid || !collegeView || !courseView) return;
 
-      let expanded = false;
-      let detailsExpanded = false;
+      const searchParams = new URLSearchParams(window.location.search);
+      let expanded = searchParams.has("course_completion_page");
+      let detailsExpanded = searchParams.has("course_completion_page");
       const getRingsForVisibleView = function () {
         const activeView = expanded ? courseView : collegeView;
         return Array.from(activeView.querySelectorAll(".js-completion-ring"));

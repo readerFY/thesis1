@@ -694,8 +694,9 @@ class CourseOfferingForm(forms.ModelForm):
             self.add_error("curriculum", "Selected curriculum is not under the selected course.")
         if not subject:
             self.add_error("subject", "Subject is required.")
+        teacher = cleaned_data.get("teacher")
         year_level = (cleaned_data.get("year_level") or "").strip()
-        section = (cleaned_data.get("section") or "").strip()
+        section = (cleaned_data.get("section") or "").strip().upper()
         semester = (cleaned_data.get("semester") or "").strip()
         academic_year = (cleaned_data.get("academic_year") or "").strip()
         cleaned_data["subject"] = subject
@@ -745,6 +746,28 @@ class CourseOfferingForm(forms.ModelForm):
                 subject_college_id = subject.curriculum.course.department.college_id
             if subject_college_id and subject_college_id != self.actor_college.id:
                 self.add_error("subject", "Selected subject is outside your assigned college.")
+
+        if subject and teacher and section and semester and academic_year:
+            duplicate_qs = CourseOffering.objects.filter(
+                subject=subject,
+                teacher=teacher,
+                section__iexact=section,
+                academic_year_ref__ay_name=academic_year,
+                semester_ref__semester_name=semester,
+            )
+            if self.instance and self.instance.pk:
+                duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
+            if duplicate_qs.exists():
+                teacher_name = teacher.get_full_name() or teacher.username
+                subject_label = f"{subject.subject_code} - {subject.subject_title}".strip(" -")
+                self.add_error(
+                    "section",
+                    (
+                        f"Duplicate assignment: {teacher_name} is already assigned to "
+                        f"{subject_label}, Section {section}, {dict(CourseOffering.SEMESTER_CHOICES).get(semester, semester)} "
+                        f"AY {academic_year}."
+                    ),
+                )
 
         return cleaned_data
 

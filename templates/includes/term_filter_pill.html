@@ -1,25 +1,26 @@
-<form method="get" class="period-mini period-filter-form badge rounded-pill m-0">
+<form method="get" class="period-chip badge rounded-pill m-0">
   {% if q %}
   <input type="hidden" name="q" value="{{ q }}" />
   {% endif %}
   {% if selected_teacher %}
   <input type="hidden" name="teacher" value="{{ selected_teacher.id }}" />
   {% endif %}
-  <span>{{ term_filter_label|default:"Filter:" }}</span>
-  <select name="academic_year" class="period-filter-select form-select form-select-sm" onchange="this.form.submit()">
-    <option value="">All AY</option>
-    {% for year in period_year_options %}
-    <option value="{{ year }}" {% if selected_academic_year == year %}selected{% endif %}>
-      AY {{ year }}
+  <span>{{ term_filter_label|default:"Period:" }}</span>
+  <select class="form-select form-select-sm" name="period" onchange="this.form.submit()">
+    {% if period_filter_options %}
+    {% for p in period_filter_options %}
+    <option value="{{ p.id }}" {% if period_filter_selected_id == p.id|stringformat:'s' or selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
+      {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
     </option>
     {% endfor %}
-  </select>
-  <select name="semester" class="period-filter-select form-select form-select-sm" onchange="this.form.submit()">
-    <option value="">All Terms</option>
-    {% for value, label in period_semester_options %}
-    <option value="{{ value }}" {% if selected_semester == value %}selected{% endif %}>
-      {{ label }}
+    {% elif period_options %}
+    {% for p in period_options %}
+    <option value="{{ p.id }}" {% if selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>
+      {{ p.academic_year|default:"N/A" }} | {{ p.get_semester_display }}
     </option>
     {% endfor %}
+    {% else %}
+    <option value="">No Period Selected</option>
+    {% endif %}
   </select>
 </form>
