@@ -57,6 +57,7 @@ from .models import (
     CourseOffering,
     EvaluationCode,
     EvaluationPeriod,
+    EvaluationPeriodCurriculum,
     EvaluationReportApproval,
     EvaluationReportRelease,
     Feedback,
@@ -497,6 +498,27 @@ def _filter_offerings_to_period_term(offerings_qs, period):
     if period_academic_year:
         offerings_qs = offerings_qs.filter(academic_year_ref__ay_name=period_academic_year)
     return offerings_qs
+
+
+def _subject_semester_q(semester_label):
+    normalized = (semester_label or "").strip().lower()
+    if normalized in {"1", "1st", "first", "first semester"}:
+        return (
+            Q(semester__iexact="1")
+            | Q(semester__iexact="1st")
+            | Q(semester__iexact="first")
+            | Q(semester__iexact="first semester")
+        )
+    if normalized in {"2", "2nd", "second", "second semester"}:
+        return (
+            Q(semester__iexact="2")
+            | Q(semester__iexact="2nd")
+            | Q(semester__iexact="second")
+            | Q(semester__iexact="second semester")
+        )
+    if normalized == "summer":
+        return Q(semester__iexact="summer")
+    return Q()
 
 
 def _filter_offerings_to_actor_college(offerings_qs, actor_college):
@@ -3884,6 +3906,147 @@ def superadmin_dashboard(request):
 
 
 @login_required
+def curriculum_assignment_list(request):
+    if role_of(request.user) != "superadmin":
+        return redirect("home")
+
+    period_options = _sort_periods(EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref").all())
+    selected_period_id = (request.POST.get("period") if request.method == "POST" else request.GET.get("period") or "").strip()
+    selected_course_id = (request.POST.get("course") if request.method == "POST" else request.GET.get("course") or "").strip()
+
+    selected_period = None
+    if selected_period_id.isdigit():
+        selected_period = EvaluationPeriod.objects.filter(id=int(selected_period_id)).first()
+    if not selected_period and period_options:
+        selected_period = period_options[0]
+
+    courses = list(
+        AcademicCourse.objects.select_related("department", "department__college").order_by(
+            "department__college__name",
+            "department__name",
+            "name",
+        )
+    )
+    selected_course = None
+    if selected_course_id.isdigit():
+        selected_course = next((course for course in courses if course.id == int(selected_course_id)), None)
+    if not selected_course and courses:
+        selected_course = courses[0]
+
+    if request.method == "POST":
+        if not selected_period or not selected_course:
+            messages.error(request, "Select an evaluation period and course before saving curriculum assignments.")
+            return redirect("curriculum_assignment_list")
+
+        curricula_by_id = {
+            str(curriculum.id): curriculum
+            for curriculum in AcademicCurriculum.objects.filter(course=selected_course)
+        }
+        saved_count = 0
+        removed_count = 0
+        for year_level, _label in EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES:
+            is_active = request.POST.get(f"active_{year_level}") == "on"
+            curriculum_id = (request.POST.get(f"curriculum_{year_level}") or "").strip()
+            existing = EvaluationPeriodCurriculum.objects.filter(
+                period=selected_period,
+                course=selected_course,
+                year_level=year_level,
+            ).first()
+
+            if not is_active:
+                if existing:
+                    existing.delete()
+                    removed_count += 1
+                continue
+
+            curriculum = curricula_by_id.get(curriculum_id)
+            if not curriculum:
+                messages.error(request, f"Select a valid curriculum for Year {year_level}, or uncheck it.")
+                return redirect(
+                    f"{reverse('curriculum_assignment_list')}?period={selected_period.id}&course={selected_course.id}"
+                )
+
+            EvaluationPeriodCurriculum.objects.update_or_create(
+                period=selected_period,
+                course=selected_course,
+                year_level=year_level,
+                defaults={
+                    "curriculum": curriculum,
+                    "is_active": True,
+                },
+            )
+            saved_count += 1
+
+        if saved_count or removed_count:
+            messages.success(
+                request,
+                f"Curriculum assignments updated. Saved: {saved_count}, removed: {removed_count}.",
+            )
+        else:
+            messages.info(request, "No curriculum assignment changes were made.")
+        return redirect(f"{reverse('curriculum_assignment_list')}?period={selected_period.id}&course={selected_course.id}")
+
+    curricula = list(
+        AcademicCurriculum.objects.filter(course=selected_course).order_by("curriculum_name")
+        if selected_course
+        else []
+    )
+    mapping_by_year = {}
+    if selected_period and selected_course:
+        mappings = EvaluationPeriodCurriculum.objects.filter(
+            period=selected_period,
+            course=selected_course,
+        ).select_related("curriculum")
+        mapping_by_year = {mapping.year_level: mapping for mapping in mappings}
+
+    year_rows = []
+    for year_level, year_label in EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES:
+        mapping = mapping_by_year.get(year_level)
+        year_rows.append(
+            {
+                "year_level": year_level,
+                "year_label": year_label,
+                "mapping": mapping,
+                "selected_curriculum_id": str(mapping.curriculum_id) if mapping else "",
+                "is_active": bool(mapping and mapping.is_active),
+            }
+        )
+
+    all_mappings = (
+        EvaluationPeriodCurriculum.objects.select_related(
+            "period",
+            "period__academic_year_ref",
+            "period__semester_ref",
+            "course",
+            "course__department",
+            "course__department__college",
+            "curriculum",
+        )
+        .filter(period=selected_period)
+        .order_by("course__department__college__name", "course__name", "year_level")
+        if selected_period
+        else EvaluationPeriodCurriculum.objects.none()
+    )
+
+    return render(
+        request,
+        "superadmin/curriculum_assignment_list.html",
+        {
+            "active": "curriculum_assignment",
+            "period_options": period_options,
+            "selected_period": selected_period,
+            "selected_period_id": str(selected_period.id) if selected_period else "",
+            "courses": courses,
+            "selected_course": selected_course,
+            "selected_course_id": str(selected_course.id) if selected_course else "",
+            "curricula": curricula,
+            "year_rows": year_rows,
+            "all_mappings": all_mappings,
+        },
+    )
+
+
+@login_required
 def admin_evaluation_progress(request):
     if not _is_secretary_role(request.user):
         return redirect("home")
@@ -5321,11 +5484,16 @@ def course_offering_list(request):
         return redirect("admin_dashboard")
     q = (request.GET.get("q") or "").strip()
     selected_curriculum_id = (request.GET.get("curriculum") or "").strip()
-    academic_year_filter = (request.GET.get("academic_year") or "").strip()
-
+    period_options = _sort_periods(EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref").all())
+    selected_period_id = (request.GET.get("period") or "").strip()
     open_period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
-    if not academic_year_filter and open_period:
-        academic_year_filter = (open_period.academic_year or "").strip()
+    selected_period = None
+    if selected_period_id.isdigit():
+        selected_period = EvaluationPeriod.objects.filter(id=int(selected_period_id)).first()
+    if not selected_period:
+        selected_period = open_period or (period_options[0] if period_options else None)
+    academic_year_filter = (getattr(selected_period, "academic_year", "") or "").strip()
+    semester_filter = (getattr(selected_period, "semester", "") or "").strip()
 
     offerings_scope = CourseOffering.objects.select_related(
         "course",
@@ -5335,24 +5503,27 @@ def course_offering_list(request):
     if actor_college:
         offerings_scope = offerings_scope.filter(course__department__college=actor_college)
 
-    academic_year_options = list(
-        offerings_scope.filter(academic_year_ref__isnull=False)
-        .values_list("academic_year_ref__ay_name", flat=True)
-        .distinct()
-        .order_by("-academic_year_ref__ay_name")
+    academic_year_options = sorted(
+        {
+            (period.academic_year or "").strip()
+            for period in period_options
+            if (period.academic_year or "").strip()
+        },
+        key=_academic_year_sort_value,
+        reverse=True,
     )
-    if open_period and (open_period.academic_year or "").strip():
-        current_open_ay = open_period.academic_year.strip()
-        if current_open_ay not in academic_year_options:
-            academic_year_options.insert(0, current_open_ay)
-    if not academic_year_options:
-        current_year = timezone.now().year
-        academic_year_options.append(f"{current_year}-{current_year + 1}")
-    if academic_year_filter and academic_year_filter not in academic_year_options:
-        academic_year_options.insert(0, academic_year_filter)
-    academic_year_options = sorted(academic_year_options, key=_academic_year_sort_value, reverse=True)
-    if not academic_year_filter:
-        academic_year_filter = academic_year_options[0] if academic_year_options else ""
+
+    mapped_curriculum_ids = []
+    mapped_year_levels_by_curriculum = {}
+    if selected_period:
+        mapping_qs = EvaluationPeriodCurriculum.objects.filter(
+            period=selected_period,
+            is_active=True,
+            course__department__college=actor_college,
+        ).select_related("curriculum", "course")
+        for mapping in mapping_qs:
+            mapped_curriculum_ids.append(mapping.curriculum_id)
+            mapped_year_levels_by_curriculum.setdefault(mapping.curriculum_id, set()).add(mapping.year_level)
 
     curricula_qs = AcademicCurriculum.objects.select_related(
         "course",
@@ -5364,6 +5535,10 @@ def course_offering_list(request):
     )
     if actor_college:
         curricula_qs = curricula_qs.filter(course__department__college=actor_college)
+    if selected_period:
+        curricula_qs = curricula_qs.filter(id__in=mapped_curriculum_ids)
+    else:
+        curricula_qs = curricula_qs.none()
 
     if q:
         curricula_qs = curricula_qs.filter(
@@ -5402,6 +5577,13 @@ def course_offering_list(request):
             "course__department",
             "course__department__college",
         ).filter(curriculum=selected_curriculum)
+        mapped_year_levels = mapped_year_levels_by_curriculum.get(selected_curriculum.id, set())
+        if mapped_year_levels:
+            subjects_qs = subjects_qs.filter(year_level__in=mapped_year_levels)
+        else:
+            subjects_qs = subjects_qs.none()
+        if semester_filter:
+            subjects_qs = subjects_qs.filter(_subject_semester_q(semester_filter))
         if q:
             subjects_qs = subjects_qs.filter(
                 Q(subject_code__icontains=q)
@@ -5432,13 +5614,17 @@ def course_offering_list(request):
         )
         if academic_year_filter:
             offerings_qs = offerings_qs.filter(academic_year_ref__ay_name=academic_year_filter)
+        if semester_filter:
+            offerings_qs = offerings_qs.filter(semester_ref__semester_name=semester_filter)
+        if mapped_year_levels:
+            offerings_qs = offerings_qs.filter(subject__year_level__in=mapped_year_levels)
         offerings = list(offerings_qs)
 
-        if open_period and offerings:
+        if selected_period and offerings:
             codes = (
                 EvaluationCode.objects.filter(
                     offering_id__in=[item.id for item in offerings],
-                    period=open_period,
+                    period=selected_period,
                 )
                 .order_by("-is_active", "-created_at", "-id")
             )
@@ -5503,8 +5689,8 @@ def course_offering_list(request):
     back_params = {}
     if q:
         back_params["q"] = q
-    if academic_year_filter:
-        back_params["academic_year"] = academic_year_filter
+    if selected_period:
+        back_params["period"] = selected_period.id
     back_to_list_url = reverse("course_offering_list")
     if back_params:
         back_to_list_url = f"{back_to_list_url}?{urlencode(back_params)}"
@@ -5520,8 +5706,12 @@ def course_offering_list(request):
             "rows": rows,
             "term_groups": term_groups,
             "teachers": teachers,
+            "period_options": period_options,
+            "selected_period": selected_period,
+            "selected_period_id": str(selected_period.id) if selected_period else "",
             "academic_year_filter": academic_year_filter,
             "academic_year_options": academic_year_options,
+            "semester_filter": semester_filter,
             "back_to_list_url": back_to_list_url,
             "open_period": open_period,
             "section_choices": CourseOfferingForm.SECTION_CHOICES,
@@ -5680,9 +5870,9 @@ def course_offering_add(request):
         redirect_params = {}
         if subject_curriculum_id:
             redirect_params["curriculum"] = subject_curriculum_id
-        redirect_academic_year = (request.POST.get("academic_year") or "").strip()
-        if redirect_academic_year:
-            redirect_params["academic_year"] = redirect_academic_year
+        redirect_period = (request.POST.get("period") or "").strip()
+        if redirect_period.isdigit():
+            redirect_params["period"] = redirect_period
         redirect_q = (request.POST.get("q") or "").strip()
         if redirect_q:
             redirect_params["q"] = redirect_q
@@ -5702,9 +5892,9 @@ def course_offering_add(request):
     redirect_curriculum_id = (request.POST.get("curriculum") or "").strip()
     if redirect_curriculum_id.isdigit():
         redirect_params["curriculum"] = int(redirect_curriculum_id)
-    redirect_academic_year = (request.POST.get("academic_year") or "").strip()
-    if redirect_academic_year:
-        redirect_params["academic_year"] = redirect_academic_year
+    redirect_period = (request.POST.get("period") or "").strip()
+    if redirect_period.isdigit():
+        redirect_params["period"] = redirect_period
     redirect_q = (request.POST.get("q") or "").strip()
     if redirect_q:
         redirect_params["q"] = redirect_q
@@ -5751,9 +5941,9 @@ def course_offering_edit(request, pk):
         redirect_params = {}
         if subject_curriculum_id:
             redirect_params["curriculum"] = subject_curriculum_id
-        redirect_academic_year = (request.POST.get("academic_year") or "").strip()
-        if redirect_academic_year:
-            redirect_params["academic_year"] = redirect_academic_year
+        redirect_period = (request.POST.get("period") or "").strip()
+        if redirect_period.isdigit():
+            redirect_params["period"] = redirect_period
         redirect_q = (request.POST.get("q") or "").strip()
         if redirect_q:
             redirect_params["q"] = redirect_q
@@ -5778,9 +5968,9 @@ def course_offering_edit(request, pk):
             redirect_curriculum_id = str(obj.subject.curriculum_id)
         if redirect_curriculum_id.isdigit():
             redirect_params["curriculum"] = int(redirect_curriculum_id)
-        redirect_academic_year = (request.POST.get("academic_year") or "").strip() or (obj.academic_year or "").strip()
-        if redirect_academic_year:
-            redirect_params["academic_year"] = redirect_academic_year
+        redirect_period = (request.POST.get("period") or "").strip()
+        if redirect_period.isdigit():
+            redirect_params["period"] = redirect_period
         redirect_q = (request.POST.get("q") or "").strip()
         if redirect_q:
             redirect_params["q"] = redirect_q
@@ -5862,13 +6052,13 @@ def course_offering_delete(request, pk):
         redirect_curriculum_id = (request.POST.get("curriculum") or "").strip()
         if not redirect_curriculum_id and obj.subject_id and obj.subject and obj.subject.curriculum_id:
             redirect_curriculum_id = str(obj.subject.curriculum_id)
-        redirect_academic_year = (request.POST.get("academic_year") or "").strip() or (obj.academic_year or "").strip()
         redirect_q = (request.POST.get("q") or "").strip()
         redirect_params = {}
         if redirect_curriculum_id.isdigit():
             redirect_params["curriculum"] = int(redirect_curriculum_id)
-        if redirect_academic_year:
-            redirect_params["academic_year"] = redirect_academic_year
+        redirect_period = (request.POST.get("period") or "").strip()
+        if redirect_period.isdigit():
+            redirect_params["period"] = redirect_period
         if redirect_q:
             redirect_params["q"] = redirect_q
         redirect_url = reverse("course_offering_list")

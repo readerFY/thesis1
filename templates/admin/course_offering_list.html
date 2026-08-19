@@ -529,14 +529,19 @@
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
       <h2 style="margin: 0 0 12px; color: var(--p)">Course Offerings</h2>
-      {% if not open_period %}
-      <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
+      {% if selected_period %}
+      <div class="muted">Showing curricula assigned by superadmin for <b>{{ selected_period.display_label }}</b>.</div>
+      {% else %}
+      <div class="muted"><b>No evaluation period found.</b> Create one before assigning course offerings.</div>
       {% endif %}
     </div>
   </div>
   {% else %}
   <form method="get" class="mt-0">
     <input type="hidden" name="curriculum" value="{{ selected_curriculum.id }}" />
+    {% if selected_period_id %}
+    <input type="hidden" name="period" value="{{ selected_period_id }}" />
+    {% endif %}
     <div class="curriculum-header-row">
       <div class="d-flex align-items-center gap-2 min-w-0">
         <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
@@ -549,12 +554,11 @@
         </div>
       </div>
       <div class="curriculum-year-filter">
-        <label class="edit-label">Academic Year</label>
+        <label class="edit-label">Evaluation Period</label>
         <div class="academic-year-pill">
-          <select name="academic_year">
-            <option value="">Select Academic Year</option>
-            {% for ay in academic_year_options %}
-            <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
+          <select name="period">
+            {% for period in period_options %}
+            <option value="{{ period.id }}" {% if selected_period_id == period.id|stringformat:"s" %}selected{% endif %}>{{ period.display_label }}</option>
             {% endfor %}
           </select>
         </div>
@@ -588,12 +592,11 @@
         />
       </div>
       <div class="academic-year-filter-wrap">
-        <label class="edit-label">Academic Year</label>
+        <label class="edit-label">Evaluation Period</label>
         <div class="academic-year-pill">
-          <select name="academic_year">
-            <option value="">Select Academic Year</option>
-            {% for ay in academic_year_options %}
-            <option value="{{ ay }}" {% if ay == academic_year_filter %}selected{% endif %}>AY {{ ay }}</option>
+          <select name="period">
+            {% for period in period_options %}
+            <option value="{{ period.id }}" {% if selected_period_id == period.id|stringformat:"s" %}selected{% endif %}>{{ period.display_label }}</option>
             {% endfor %}
           </select>
         </div>
@@ -620,7 +623,7 @@
           <td>
             <a
               class="curriculum-link"
-              href="{% url 'course_offering_list' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if academic_year_filter %}&academic_year={{ academic_year_filter|urlencode }}{% endif %}"
+              href="{% url 'course_offering_list' %}?curriculum={{ curriculum.id }}{% if selected_period_id %}&period={{ selected_period_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
             >
               {{ curriculum.curriculum_name }}
             </a>
@@ -631,7 +634,7 @@
           <td class="curriculum-view-cell">
             <a
               class="curriculum-view-btn"
-              href="{% url 'course_offering_list' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if academic_year_filter %}&academic_year={{ academic_year_filter|urlencode }}{% endif %}"
+              href="{% url 'course_offering_list' %}?curriculum={{ curriculum.id }}{% if selected_period_id %}&period={{ selected_period_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
               aria-label="View {{ curriculum.curriculum_name }}"
               title="View curriculum"
             >
@@ -641,7 +644,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5" class="text-secondary">No curriculum records found for your assigned college.</td>
+          <td colspan="5" class="text-secondary">No active curriculum assignment found for this period. Ask the superadmin to configure Curriculum Assignment first.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -713,9 +716,9 @@
                           <i data-lucide="plus"></i>
                         </button>
                         {% endif %}
-                        {% if open_period %}
+                        {% if selected_period and selected_period.is_open %}
                           {% if offering.current_period_code %}
-                          <span class="offering-code-badge" title="Code for current open period">{{ offering.current_period_code.code_value }}</span>
+                          <span class="offering-code-badge" title="Code for selected period">{{ offering.current_period_code.code_value }}</span>
                           {% else %}
                           <a
                             class="subject-inline-action"
@@ -792,6 +795,7 @@
         <form method="post" action="{% url 'course_offering_add' %}" class="js-offering-form">
           {% csrf_token %}
           <input type="hidden" name="q" value="{{ q }}" />
+          <input type="hidden" name="period" value="{{ selected_period_id }}" />
           <input type="hidden" name="college" value="{{ row.curriculum.course.department.college_id }}" />
           <input type="hidden" name="department" value="{{ row.curriculum.course.department_id }}" />
           <input type="hidden" name="course" value="{{ row.curriculum.course_id }}" />
@@ -856,6 +860,7 @@
         <form method="post" action="{% url 'course_offering_edit' offering.id %}" class="js-offering-form">
           {% csrf_token %}
           <input type="hidden" name="q" value="{{ q }}" />
+          <input type="hidden" name="period" value="{{ selected_period_id }}" />
           <input type="hidden" name="college" value="{{ row.curriculum.course.department.college_id }}" />
           <input type="hidden" name="department" value="{{ row.curriculum.course.department_id }}" />
           <input type="hidden" name="course" value="{{ row.curriculum.course_id }}" />
@@ -922,6 +927,7 @@
         <form method="post" action="{% url 'course_offering_delete' offering.id %}" class="js-offering-form">
           {% csrf_token %}
           <input type="hidden" name="q" value="{{ q }}" />
+          <input type="hidden" name="period" value="{{ selected_period_id }}" />
           <input type="hidden" name="curriculum" value="{{ row.curriculum_id }}" />
           <input type="hidden" name="academic_year" value="{% if academic_year_filter %}{{ academic_year_filter }}{% else %}{{ offering.academic_year }}{% endif %}" />
           <div class="edit-actions">
@@ -948,7 +954,7 @@
       "courseOfferingTermCollapseState",
       window.location.pathname,
       new URLSearchParams(window.location.search).get("curriculum") || "",
-      new URLSearchParams(window.location.search).get("academic_year") || "",
+      new URLSearchParams(window.location.search).get("period") || "",
       new URLSearchParams(window.location.search).get("q") || "",
     ].join(":");
 

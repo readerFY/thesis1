@@ -473,6 +473,10 @@
             <i data-lucide="book-marked" class="nav-icon"></i>
             <span class="nav-label">Curriculum</span>
           </a>
+          <a href="{% url 'curriculum_assignment_list' %}" class="nav-link {% if active == 'curriculum_assignment' %}active{% endif %}">
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span class="nav-label">Curriculum Assignment</span>
+          </a>
           <a href="{% url 'allowed_email_list' %}" class="nav-link {% if active == 'allowed' %}active{% endif %}">
             <i data-lucide="users" class="nav-icon"></i>
             <span class="nav-label">User Management</span>
@@ -536,6 +540,10 @@
           <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
             <i data-lucide="book-marked" class="nav-icon"></i>
             <span>Curriculum</span>
+          </a>
+          <a href="{% url 'curriculum_assignment_list' %}" class="nav-link {% if active == 'curriculum_assignment' %}active{% endif %}">
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span>Curriculum Assignment</span>
           </a>
           <a href="{% url 'allowed_email_list' %}" class="nav-link {% if active == 'allowed' %}active{% endif %}">
             <i data-lucide="users" class="nav-icon"></i>

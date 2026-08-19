@@ -7,6 +7,7 @@ from .models import (
     AcademicDepartment,
     AcademicSubject,
     EvaluationPeriod,
+    EvaluationPeriodCurriculum,
     EvaluationReportApproval,
     QuestionnaireQuestion,
     QuestionnaireResponse,
@@ -38,4 +39,5 @@ admin.site.register(AcademicCurriculum)
 admin.site.register(AcademicSubject)
 admin.site.register(AcademicYear)
 admin.site.register(Semester)
+admin.site.register(EvaluationPeriodCurriculum)
 admin.site.register(EvaluationReportApproval)

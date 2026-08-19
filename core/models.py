@@ -613,6 +613,65 @@ class AcademicSubject(models.Model):
         return base_label
 
 
+class EvaluationPeriodCurriculum(models.Model):
+    YEAR_LEVEL_CHOICES = (
+        ("1", "Year 1"),
+        ("2", "Year 2"),
+        ("3", "Year 3"),
+        ("4", "Year 4"),
+    )
+
+    period = models.ForeignKey(
+        "EvaluationPeriod",
+        on_delete=models.CASCADE,
+        related_name="curriculum_mappings",
+    )
+    course = models.ForeignKey(
+        "AcademicCourse",
+        on_delete=models.CASCADE,
+        related_name="period_curriculum_mappings",
+    )
+    year_level = models.CharField(max_length=30, choices=YEAR_LEVEL_CHOICES)
+    curriculum = models.ForeignKey(
+        "AcademicCurriculum",
+        on_delete=models.CASCADE,
+        related_name="period_mappings",
+    )
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = (
+            "period__academic_year_ref__ay_name",
+            "period__semester_ref__semester_name",
+            "course__name",
+            "year_level",
+        )
+        constraints = [
+            models.UniqueConstraint(
+                fields=("period", "course", "year_level"),
+                name="unique_curriculum_mapping_per_period_course_year",
+            )
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.curriculum_id and self.course_id and self.curriculum.course_id != self.course_id:
+            from django.core.exceptions import ValidationError
+
+            raise ValidationError({"curriculum": "Selected curriculum must belong to the selected course."})
+
+    def save(self, *args, **kwargs):
+        if self.curriculum_id and not self.course_id:
+            self.course_id = self.curriculum.course_id
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.period.display_label} | {self.course} | Year {self.year_level}: {self.curriculum}"
+
+
 class Role(models.Model):
     role_id = models.AutoField(primary_key=True)
     role_name = models.CharField(max_length=30, choices=ROLE_NAME_CHOICES, unique=True)
