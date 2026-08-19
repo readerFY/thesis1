@@ -29,7 +29,7 @@ from .questionnaire_defaults import (
     DEFAULT_SUPERVISOR_SEF_QUESTIONS,
     STUDENT_SET_SECTIONS,
 )
-from .sentiment import predict_sentiment, sentiment_backend_name
+from .sentiment import configured_sentiment_backend_name, predict_sentiment, sentiment_backend_name
 from .forms import (
     AcademicCurriculumForm,
     AcademicCollegeForm,
@@ -77,6 +77,15 @@ from .models import (
 ENABLE_ASPECT_EXTRACTION = False
 # Comments with low confidence are treated as mixed/other for split comment display.
 SENTIMENT_MIXED_CONFIDENCE_THRESHOLD = 0.65
+SENTIMENT_PENDING_LABEL = "pending"
+
+
+def _pending_sentiment_filter():
+    return Q(predicted_label__isnull=True) | Q(predicted_label__exact="") | Q(predicted_label__iexact=SENTIMENT_PENDING_LABEL)
+
+
+def _analyzed_sentiment_filter():
+    return Q(predicted_label__iexact="positive") | Q(predicted_label__iexact="negative")
 
 
 def _paginate(request, rows, per_page=10, page_param="page"):
@@ -157,6 +166,13 @@ def _profile_role_display(user, preferred_role=None):
             label = f"{label} ({supervisor_type_label})"
         labels.append(label)
     return " | ".join(labels)
+
+
+def _person_display_name(user):
+    if not user:
+        return ""
+    full_name = (user.get_full_name() or "").strip()
+    return full_name or (user.username or "").strip()
 
 
 def _is_admin_role(user):
@@ -507,6 +523,196 @@ def _faculty_report_teachers_qs(period=None, actor_college=None):
             Q(userprofile__college=actor_college) | Q(id__in=teaching_user_ids),
         )
     return teachers_qs.distinct()
+
+
+def _sentiment_feedback_qs(period=None, actor_college=None, teacher=None):
+    qs = Feedback.objects.all()
+    if period:
+        qs = qs.filter(period=period)
+    if teacher:
+        qs = qs.filter(teacher=teacher)
+    if actor_college:
+        qs = qs.filter(
+            Q(offering__course__department__college=actor_college)
+            | Q(offering__isnull=True, teacher__userprofile__college=actor_college)
+        )
+    return qs
+
+
+def _sentiment_analysis_counts(period=None, actor_college=None, teacher=None):
+    qs = _sentiment_feedback_qs(period=period, actor_college=actor_college, teacher=teacher)
+    total = qs.count()
+    pending = qs.filter(_pending_sentiment_filter()).count()
+    analyzed = qs.filter(_analyzed_sentiment_filter()).count()
+    return {
+        "total": total,
+        "pending": pending,
+        "analyzed": analyzed,
+        "is_complete": bool(total and pending == 0),
+    }
+
+
+def _teacher_sentiment_analysis_complete(teacher, period, actor_college=None):
+    return _sentiment_analysis_counts(period=period, actor_college=actor_college, teacher=teacher)["is_complete"]
+
+
+def _secretary_can_access_report_output(teacher, period, teaching_user_ids=None, actor_college=None):
+    if not period or not teacher:
+        return False
+    if not _teacher_sentiment_analysis_complete(teacher, period, actor_college=actor_college):
+        return False
+    if not _teacher_requires_dean_approval(teacher, period=period, teaching_user_ids=teaching_user_ids):
+        return True
+    return EvaluationReportApproval.objects.filter(
+        teacher=teacher,
+        period=period,
+        status="approved",
+    ).exists()
+
+
+def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id="", year_level="", section="", status="all"):
+    if not period:
+        return []
+
+    offerings_qs = (
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college)
+        .select_related("teacher", "subject", "course", "academic_year_ref", "semester_ref")
+        .order_by("subject__subject_code", "year_level", "section", "teacher__last_name", "teacher__first_name", "id")
+    )
+
+    q = (q or "").strip()
+    if q:
+        name_filter = (
+            Q(subject__subject_code__icontains=q)
+            | Q(subject__subject_title__icontains=q)
+            | Q(teacher__username__icontains=q)
+            | Q(teacher__first_name__icontains=q)
+            | Q(teacher__last_name__icontains=q)
+            | Q(section__icontains=q)
+            | Q(year_level__icontains=q)
+        )
+        for token in q.split():
+            name_filter |= Q(teacher__first_name__icontains=token) | Q(teacher__last_name__icontains=token)
+        offerings_qs = offerings_qs.filter(name_filter)
+    if teacher_id and str(teacher_id).isdigit():
+        offerings_qs = offerings_qs.filter(teacher_id=int(teacher_id))
+    if year_level:
+        offerings_qs = offerings_qs.filter(year_level__iexact=year_level)
+    if section:
+        offerings_qs = offerings_qs.filter(section__iexact=section)
+
+    offerings = list(offerings_qs)
+    if not offerings:
+        return []
+
+    offering_ids = [offering.id for offering in offerings]
+    enrollment_stats = {
+        row["offering_id"]: row
+        for row in (
+            StudentEnrollment.objects.filter(period=period, offering_id__in=offering_ids)
+            .values("offering_id")
+            .annotate(
+                total=Count("id"),
+                submitted=Count("id", filter=Q(is_submitted=True)),
+            )
+        )
+    }
+    feedback_stats = {
+        row["offering_id"]: row
+        for row in (
+            Feedback.objects.filter(
+                period=period,
+                offering_id__in=offering_ids,
+                evaluator_role="student",
+            )
+            .values("offering_id")
+            .annotate(
+                total=Count("id"),
+                pending=Count("id", filter=_pending_sentiment_filter()),
+                analyzed=Count("id", filter=_analyzed_sentiment_filter()),
+            )
+        )
+    }
+
+    valid_statuses = {
+        "collecting",
+        "ready",
+        "analyzed",
+        "pending_analysis",
+        "waiting_dean",
+        "ready_send",
+        "sent",
+    }
+    status = status if status in valid_statuses else "all"
+
+    rows = []
+    for offering in offerings:
+        enrollment = enrollment_stats.get(offering.id, {})
+        feedback = feedback_stats.get(offering.id, {})
+        total = int(enrollment.get("total") or 0)
+        submitted = int(enrollment.get("submitted") or 0)
+        pending_students = max(total - submitted, 0)
+        percentage = round((submitted / total) * 100, 2) if total else 0.0
+        feedback_total = int(feedback.get("total") or 0)
+        pending_analysis = int(feedback.get("pending") or 0)
+        analyzed = int(feedback.get("analyzed") or 0)
+        is_complete = bool(total and pending_students == 0)
+        is_analyzed = bool(feedback_total and pending_analysis == 0)
+        can_analyze = bool(feedback_total and pending_analysis > 0 and (is_complete or not period.is_open))
+        approval = EvaluationReportApproval.objects.filter(
+            teacher=offering.teacher,
+            period=period,
+            status="approved",
+        ).exists()
+        release = EvaluationReportRelease.objects.filter(
+            teacher=offering.teacher,
+            period=period,
+        ).exists()
+
+        if release:
+            row_status = "sent"
+            status_label = "Sent"
+        elif is_analyzed and approval:
+            row_status = "ready_send"
+            status_label = "Ready to Send"
+        elif is_analyzed:
+            row_status = "waiting_dean"
+            status_label = "Waiting for Dean"
+        elif can_analyze:
+            row_status = "ready"
+            status_label = "Ready to Analyze"
+        elif feedback_total and pending_analysis > 0:
+            row_status = "pending_analysis"
+            status_label = "Pending Analysis"
+        else:
+            row_status = "collecting"
+            status_label = "Collecting"
+
+        if status != "all" and row_status != status:
+            continue
+
+        rows.append(
+            {
+                "offering": offering,
+                "subject_code": offering.course_code,
+                "subject_title": offering.course_name,
+                "teacher_name": _person_display_name(offering.teacher),
+                "year_level": (offering.year_level or "").strip(),
+                "section": (offering.section or "").strip(),
+                "submitted": submitted,
+                "pending_students": pending_students,
+                "total": total,
+                "percentage": percentage,
+                "feedback_total": feedback_total,
+                "analyzed": analyzed,
+                "pending_analysis": pending_analysis,
+                "can_analyze": can_analyze,
+                "status": row_status,
+                "status_label": status_label,
+            }
+        )
+
+    return rows
 
 
 def _teacher_code_overview(user, period=None):
@@ -1804,7 +2010,7 @@ def _collect_anonymous_comments_by_sentiment(
 
 
 def _build_sentiment_summary(feedback_qs):
-    labeled_qs = feedback_qs.exclude(predicted_label__isnull=True).exclude(predicted_label__exact="")
+    labeled_qs = feedback_qs.filter(_analyzed_sentiment_filter())
     total = labeled_qs.count()
     positive = labeled_qs.filter(predicted_label__iexact="positive").count()
     negative = labeled_qs.filter(predicted_label__iexact="negative").count()
@@ -3356,6 +3562,7 @@ def supervisor_dashboard(request):
         approval_map = {}
         set_result_map = {}
         sef_result_map = {}
+        analysis_stats_by_teacher = {}
         if period and approvable_teachers:
             approvable_teacher_ids = [teacher.id for teacher in approvable_teachers]
             approvals = EvaluationReportApproval.objects.filter(
@@ -3397,6 +3604,20 @@ def supervisor_dashboard(request):
                     .annotate(sef_rating=Avg("computed_rating"))
                 )
             }
+            analysis_stats_by_teacher = {
+                row["teacher_id"]: row
+                for row in (
+                    Feedback.objects.filter(
+                        teacher_id__in=approvable_teacher_ids,
+                        period=period,
+                    )
+                    .values("teacher_id")
+                    .annotate(
+                        total=Count("id"),
+                        pending=Count("id", filter=_pending_sentiment_filter()),
+                    )
+                )
+            }
 
         for teacher in approvable_teachers:
             approval = approval_map.get(teacher.id)
@@ -3404,6 +3625,9 @@ def supervisor_dashboard(request):
             overall_set_rating = set_result.get("overall_set_rating")
             total_students = int(set_result.get("total_students") or 0)
             sef_rating = sef_result_map.get(teacher.id)
+            analysis_stats = analysis_stats_by_teacher.get(teacher.id, {})
+            total_feedback = int(analysis_stats.get("total") or 0)
+            pending_sentiment = int(analysis_stats.get("pending") or 0)
             profile = getattr(teacher, "userprofile", None)
             is_approved = bool(approval and approval.status == "approved")
             is_viewed_for_approval = bool(
@@ -3421,6 +3645,9 @@ def supervisor_dashboard(request):
                     "overall_set_rating": overall_set_rating,
                     "sef_rating": sef_rating,
                     "total_students": total_students,
+                    "total_feedback": total_feedback,
+                    "pending_sentiment": pending_sentiment,
+                    "is_sentiment_analyzed": bool(total_feedback and pending_sentiment == 0),
                 }
             )
         approved_count = sum(1 for row in approval_rows if row["is_approved"])
@@ -3654,6 +3881,235 @@ def superadmin_dashboard(request):
     if role_of(request.user) != "superadmin":
         return redirect("home")
     return admin_dashboard(request)
+
+
+@login_required
+def admin_evaluation_progress(request):
+    if not _is_secretary_role(request.user):
+        return redirect("home")
+
+    period_options = _sort_periods(EvaluationPeriod.objects.all())
+    period, selected_year, selected_semester = _select_period_from_list(period_options, request)
+    year_options, semester_options = _period_filter_options(period_options)
+    actor_college = _admin_actor_college(request.user)
+    q = (request.GET.get("q") or "").strip()
+    teacher_filter = (request.GET.get("teacher") or "").strip()
+    year_level_filter = (request.GET.get("year_level") or "").strip()
+    section_filter = (request.GET.get("section") or "").strip()
+    status_filter = (request.GET.get("status") or "all").strip()
+
+    completion_data = _build_student_completion_chart_data(period, actor_college=actor_college)
+
+    analysis_counts = _sentiment_analysis_counts(period=period, actor_college=actor_college)
+    completion_ready_for_analysis = bool(
+        period
+        and completion_data["overall_total"] > 0
+        and completion_data["overall_pending"] == 0
+    )
+    subject_rows = _build_subject_progress_rows(
+        period,
+        actor_college=actor_college,
+        q=q,
+        teacher_id=teacher_filter,
+        year_level=year_level_filter,
+        section=section_filter,
+        status=status_filter,
+    )
+    can_run_sentiment_analysis = any(row["can_analyze"] for row in subject_rows)
+    subject_pagination = _paginate(request, subject_rows, per_page=12, page_param="subject_page")
+
+    offering_options = list(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college)
+        .select_related("teacher")
+        .order_by("teacher__last_name", "teacher__first_name", "teacher__username", "year_level", "section")
+    ) if period else []
+    teacher_options_by_id = {}
+    year_level_options = set()
+    section_options = set()
+    for offering in offering_options:
+        teacher_options_by_id[offering.teacher_id] = offering.teacher
+        if (offering.year_level or "").strip():
+            year_level_options.add((offering.year_level or "").strip())
+        if (offering.section or "").strip():
+            section_options.add((offering.section or "").strip())
+
+    query_items = []
+    if period:
+        query_items.append(("period", str(period.id)))
+    if selected_year:
+        query_items.append(("academic_year", selected_year))
+    if selected_semester:
+        query_items.append(("semester", selected_semester))
+    if q:
+        query_items.append(("q", q))
+    if teacher_filter:
+        query_items.append(("teacher", teacher_filter))
+    if year_level_filter:
+        query_items.append(("year_level", year_level_filter))
+    if section_filter:
+        query_items.append(("section", section_filter))
+    if status_filter and status_filter != "all":
+        query_items.append(("status", status_filter))
+
+    return render(
+        request,
+        _admin_template_for_request(request, "evaluation_progress.html"),
+        {
+            "active": "progress",
+            "period": period,
+            "period_options": period_options,
+            "selected_period_id": str(period.id) if period else "",
+            "selected_academic_year": selected_year,
+            "selected_semester": selected_semester,
+            "period_year_options": year_options,
+            "period_semester_options": semester_options,
+            "period_query": urlencode(query_items),
+            "subject_rows": subject_pagination["rows"],
+            **_prefixed_pagination_context(subject_pagination, "subject"),
+            "q": q,
+            "teacher_filter": teacher_filter,
+            "year_level_filter": year_level_filter,
+            "section_filter": section_filter,
+            "status_filter": status_filter,
+            "teacher_options": [
+                {"id": teacher.id, "name": _person_display_name(teacher)}
+                for teacher in sorted(
+                    teacher_options_by_id.values(),
+                    key=lambda teacher: (
+                        (teacher.last_name or "").strip().lower(),
+                        (teacher.first_name or "").strip().lower(),
+                        (teacher.username or "").strip().lower(),
+                    ),
+                )
+            ],
+            "year_level_options": sorted(year_level_options, key=_year_level_sort_value),
+            "section_options": sorted(section_options),
+            "overall_total": completion_data["overall_total"],
+            "overall_submitted": completion_data["overall_submitted"],
+            "overall_pending": completion_data["overall_pending"],
+            "overall_percentage": completion_data["overall_percentage"],
+            "analysis_total": analysis_counts["total"],
+            "analysis_pending": analysis_counts["pending"],
+            "analysis_analyzed": analysis_counts["analyzed"],
+            "analysis_is_complete": analysis_counts["is_complete"],
+            "completion_ready_for_analysis": completion_ready_for_analysis,
+            "can_run_sentiment_analysis": can_run_sentiment_analysis,
+            "sentiment_backend_name": configured_sentiment_backend_name(),
+        },
+    )
+
+
+@login_required
+def admin_run_sentiment_analysis(request):
+    if not _is_secretary_role(request.user):
+        return redirect("home")
+    if request.method != "POST":
+        return redirect("admin_evaluation_progress")
+
+    period_id = (request.POST.get("period_id") or "").strip()
+    period = EvaluationPeriod.objects.filter(id=int(period_id)).first() if period_id.isdigit() else None
+    if not period:
+        messages.error(request, "Please select a valid evaluation period before running sentiment analysis.")
+        return redirect("admin_evaluation_progress")
+
+    actor_college = _admin_actor_college(request.user)
+    offering_id = (request.POST.get("offering_id") or "").strip()
+    redirect_items = [("period", str(period.id))]
+    for key in ("q", "teacher", "year_level", "section", "status"):
+        value = (request.POST.get(key) or "").strip()
+        if value and not (key == "status" and value == "all"):
+            redirect_items.append((key, value))
+    redirect_url = f"{reverse('admin_evaluation_progress')}?{urlencode(redirect_items)}"
+
+    target_offering = None
+    if offering_id:
+        if not offering_id.isdigit():
+            messages.error(request, "Please select a valid subject before running sentiment analysis.")
+            return redirect(redirect_url)
+        target_offering = get_object_or_404(
+            _faculty_report_offerings_qs(period=period, actor_college=actor_college),
+            id=int(offering_id),
+        )
+
+    if target_offering:
+        enrollment_stats = StudentEnrollment.objects.filter(
+            period=period,
+            offering=target_offering,
+        ).aggregate(
+            total=Count("id"),
+            submitted=Count("id", filter=Q(is_submitted=True)),
+        )
+        total = int(enrollment_stats.get("total") or 0)
+        submitted = int(enrollment_stats.get("submitted") or 0)
+        is_ready = bool(total and submitted >= total)
+        if period.is_open and not is_ready:
+            messages.error(
+                request,
+                "This subject can be analyzed while the period is open only after all enrolled students submit.",
+            )
+            return redirect(redirect_url)
+        pending_qs = Feedback.objects.filter(
+            period=period,
+            offering=target_offering,
+            evaluator_role="student",
+        ).filter(_pending_sentiment_filter()).order_by("id")
+    else:
+        if period.is_open:
+            ready_rows = _build_subject_progress_rows(
+                period,
+                actor_college=actor_college,
+                q=(request.POST.get("q") or "").strip(),
+                teacher_id=(request.POST.get("teacher") or "").strip(),
+                year_level=(request.POST.get("year_level") or "").strip(),
+                section=(request.POST.get("section") or "").strip(),
+                status="all",
+            )
+            ready_offering_ids = [row["offering"].id for row in ready_rows if row["can_analyze"]]
+            if not ready_offering_ids:
+                messages.error(
+                    request,
+                    "No subject is ready for sentiment analysis yet.",
+                )
+                return redirect(redirect_url)
+            pending_qs = Feedback.objects.filter(
+                period=period,
+                offering_id__in=ready_offering_ids,
+                evaluator_role="student",
+            ).filter(_pending_sentiment_filter()).order_by("id")
+        else:
+            pending_qs = (
+                _sentiment_feedback_qs(period=period, actor_college=actor_college)
+                .filter(_pending_sentiment_filter())
+                .order_by("id")
+            )
+
+    pending_count = pending_qs.count()
+    if not pending_count:
+        messages.info(request, f"No pending feedback found for {period.display_label}.")
+        return redirect(redirect_url)
+
+    updated = 0
+    failed = 0
+    for feedback in pending_qs.iterator(chunk_size=50):
+        try:
+            label, confidence = predict_sentiment(feedback.text)
+        except Exception:
+            failed += 1
+            continue
+        feedback.predicted_label = label
+        feedback.confidence = confidence
+        feedback.save(update_fields=["predicted_label", "confidence"])
+        updated += 1
+
+    if updated:
+        target_label = f" for {target_offering.course_code} {target_offering.section}".strip() if target_offering else ""
+        messages.success(
+            request,
+            f"Sentiment analysis completed{target_label} for {updated} feedback item(s) using {sentiment_backend_name()}.",
+        )
+    if failed:
+        messages.error(request, f"{failed} feedback item(s) could not be analyzed. Please try again.")
+    return redirect(redirect_url)
 
 
 @login_required
@@ -5908,7 +6364,22 @@ def admin_faculty_reports(request):
                 status="approved",
             ).values_list("teacher_id", flat=True)
         )
+        sentiment_stats_by_teacher = {
+            row["teacher_id"]: row
+            for row in (
+                _sentiment_feedback_qs(period=period, actor_college=actor_college)
+                .filter(teacher_id__in=row_teacher_ids)
+                .values("teacher_id")
+                .annotate(
+                    total=Count("id"),
+                    pending=Count("id", filter=_pending_sentiment_filter()),
+                )
+            )
+        }
         for row in rows:
+            sentiment_stats = sentiment_stats_by_teacher.get(row["teacher"].id, {})
+            feedback_total = int(sentiment_stats.get("total") or 0)
+            pending_sentiment = int(sentiment_stats.get("pending") or 0)
             row["is_report_released"] = row["teacher"].id in released_teacher_ids
             row["requires_approval"] = _teacher_requires_dean_approval(
                 row["teacher"],
@@ -5916,6 +6387,12 @@ def admin_faculty_reports(request):
                 teaching_user_ids=teaching_user_ids,
             )
             row["is_report_approved"] = row["teacher"].id in approved_teacher_ids
+            row["is_sentiment_analyzed"] = bool(feedback_total and pending_sentiment == 0)
+            row["pending_sentiment"] = pending_sentiment
+            row["can_download_report"] = bool(
+                row["is_sentiment_analyzed"]
+                and (not row["requires_approval"] or row["is_report_approved"])
+            )
     else:
         for row in rows:
             row["is_report_released"] = False
@@ -5925,6 +6402,9 @@ def admin_faculty_reports(request):
                 teaching_user_ids=teaching_user_ids,
             )
             row["is_report_approved"] = False
+            row["is_sentiment_analyzed"] = False
+            row["pending_sentiment"] = 0
+            row["can_download_report"] = False
 
     pagination = _paginate(request, rows, per_page=10)
     rows = pagination["rows"]
@@ -6005,6 +6485,13 @@ def admin_send_evaluation_report(request, teacher_id):
     query_items.append(("period", str(period.id)))
     query = urlencode(query_items)
 
+    if not _teacher_sentiment_analysis_complete(teacher, period, actor_college=actor_college):
+        messages.error(
+            request,
+            "Cannot send report yet. Run sentiment analysis for this period first.",
+        )
+        return redirect(f"{reverse('admin_faculty_reports')}?{query}")
+
     if _teacher_requires_dean_approval(teacher, period=period, teaching_user_ids=teaching_user_ids):
         approval = EvaluationReportApproval.objects.filter(
             teacher=teacher,
@@ -6047,6 +6534,21 @@ def admin_faculty_reports_export_pdf(request):
     period = _selected_period_from_request(request)
     actor_college = _admin_actor_college(request.user)
     rows = _build_faculty_report_rows(period, actor_college=actor_college)
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
+    )
+    if any(
+        not _secretary_can_access_report_output(row["teacher"], period, teaching_user_ids, actor_college=actor_college)
+        for row in rows
+    ):
+        messages.error(
+            request,
+            "Report export is available only after sentiment analysis and required dean approvals are complete.",
+        )
+        return redirect("admin_faculty_reports")
     subtitle = f"Period: {_period_label(period)}" if period else "Period: N/A"
 
     export_rows = []
@@ -6085,6 +6587,21 @@ def admin_faculty_reports_export_excel(request):
     period = _selected_period_from_request(request)
     actor_college = _admin_actor_college(request.user)
     rows = _build_faculty_report_rows(period, actor_college=actor_college)
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
+    )
+    if any(
+        not _secretary_can_access_report_output(row["teacher"], period, teaching_user_ids, actor_college=actor_college)
+        for row in rows
+    ):
+        messages.error(
+            request,
+            "Report export is available only after sentiment analysis and required dean approvals are complete.",
+        )
+        return redirect("admin_faculty_reports")
     subtitle = f"Period: {_period_label(period)}" if period else "Period: N/A"
 
     export_rows = []
@@ -6125,6 +6642,18 @@ def admin_teacher_subject_report_export_pdf(request, teacher_id, offering_id):
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
     offering_qs = _filter_offerings_to_actor_college(CourseOffering.objects.all(), actor_college)
     offering = get_object_or_404(offering_qs, id=offering_id, teacher=teacher)
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
+    )
+    if not _secretary_can_access_report_output(teacher, period, teaching_user_ids, actor_college=actor_college):
+        messages.error(
+            request,
+            "Subject report export is available only after sentiment analysis and required dean approval.",
+        )
+        return redirect(f"{reverse('admin_faculty_reports')}?period={period.id if period else ''}&teacher={teacher.id}")
 
     feedbacks = Feedback.objects.filter(
         teacher=teacher,
@@ -6219,6 +6748,18 @@ def admin_teacher_subject_report_export_excel(request, teacher_id, offering_id):
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
     offering_qs = _filter_offerings_to_actor_college(CourseOffering.objects.all(), actor_college)
     offering = get_object_or_404(offering_qs, id=offering_id, teacher=teacher)
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
+    )
+    if not _secretary_can_access_report_output(teacher, period, teaching_user_ids, actor_college=actor_college):
+        messages.error(
+            request,
+            "Subject report export is available only after sentiment analysis and required dean approval.",
+        )
+        return redirect(f"{reverse('admin_faculty_reports')}?period={period.id if period else ''}&teacher={teacher.id}")
 
     feedbacks = Feedback.objects.filter(
         teacher=teacher,
@@ -6390,8 +6931,6 @@ def supervisor_evaluate_teacher(request, teacher_id):
         if not text:
             text = "No additional comments."
 
-        pred, confidence = predict_sentiment(text)
-
         feedback = Feedback.objects.create(
             student=request.user,
             teacher=teacher,
@@ -6400,8 +6939,8 @@ def supervisor_evaluate_teacher(request, teacher_id):
             period=period,
             total_questionnaire_score=total_score,
             computed_rating=computed_rating,
-            predicted_label=pred,
-            confidence=confidence,
+            predicted_label=SENTIMENT_PENDING_LABEL,
+            confidence=0.0,
         )
 
         if questionnaire_answers:
@@ -6461,6 +7000,18 @@ def supervisor_view_evaluation_report(request, teacher_id):
     is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     accept_header = (request.headers.get("accept") or "").lower()
     wants_json = is_ajax or "application/json" in accept_header
+
+    if not _teacher_sentiment_analysis_complete(approvable_teacher, period):
+        if wants_json:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": "Report preview is available after the secretary runs sentiment analysis.",
+                },
+                status=409,
+            )
+        messages.error(request, "Report preview is available after the secretary runs sentiment analysis.")
+        return _redirect_to_next_or_default(request, "supervisor_dashboard")
 
     _mark_dean_report_viewed(request, period.id, approvable_teacher.id)
     ifer = _build_ifer_data(approvable_teacher, period)
@@ -6576,6 +7127,13 @@ def supervisor_approve_evaluation_report(request, teacher_id):
         messages.error(
             request,
             "Reports can only be approved after the evaluation period is closed.",
+        )
+        return redirect(next_url)
+
+    if not _teacher_sentiment_analysis_complete(approvable_teacher, period):
+        messages.error(
+            request,
+            "Reports can only be approved after the secretary runs sentiment analysis.",
         )
         return redirect(next_url)
 
@@ -6699,8 +7257,6 @@ def student_evaluate_offering(request, offering_id):
             messages.error(request, "Feedback comment is required.")
             return redirect("student_evaluate_offering", offering_id=offering.id)
 
-        pred, confidence = predict_sentiment(text)
-
         feedback = Feedback.objects.create(
             student=request.user,
             teacher=offering.teacher,
@@ -6710,8 +7266,8 @@ def student_evaluate_offering(request, offering_id):
             evaluator_role="student",
             total_questionnaire_score=total_score,
             computed_rating=computed_rating,
-            predicted_label=pred,
-            confidence=confidence,
+            predicted_label=SENTIMENT_PENDING_LABEL,
+            confidence=0.0,
         )
 
         if questionnaire_answers:

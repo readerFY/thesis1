@@ -54,6 +54,12 @@ def sentiment_backend_name():
     return "TF-IDF Naive Bayes"
 
 
+def configured_sentiment_backend_name():
+    if os.path.isdir(DISTILBERT_MODEL_DIR) or os.path.isdir(LEGACY_DISTILBERT_MODEL_DIR):
+        return "DistilBERT"
+    return "TF-IDF Naive Bayes"
+
+
 def predict_sentiment(text):
     cleaned_text = (text or "").strip()
     distilbert = _load_distilbert_pipeline()

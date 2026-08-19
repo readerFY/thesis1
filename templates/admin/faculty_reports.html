@@ -283,6 +283,8 @@
           <div class="faculty-status-cell">
             {% if period and row.is_report_released %}
             <span class="faculty-status-pill sent">Sent</span>
+            {% elif period and not row.is_sentiment_analyzed %}
+            <span class="faculty-status-pill pending">Pending Analysis</span>
             {% elif period and row.requires_approval and not row.is_report_approved %}
             <span class="faculty-status-pill pending">Awaiting Approval</span>
             {% else %}
@@ -291,7 +293,7 @@
           </div>
 
           <div class="action-icons">
-            {% if period %}
+            {% if period and row.can_download_report %}
             <div class="download-menu js-download-menu">
               <button
                 class="report-icon-btn download-toggle"
@@ -321,15 +323,25 @@
               class="report-icon-btn"
               type="button"
               disabled
-              title="Select a period first"
-              aria-label="Select a period first"
+              title="{% if not period %}Select a period first{% elif not row.is_sentiment_analyzed %}Run sentiment analysis first{% else %}Awaiting Dean Approval{% endif %}"
+              aria-label="{% if not period %}Select a period first{% elif not row.is_sentiment_analyzed %}Run sentiment analysis first{% else %}Awaiting Dean Approval{% endif %}"
             >
               <i data-lucide="download"></i>
             </button>
             {% endif %}
 
             {% if period %}
-              {% if row.requires_approval %}
+              {% if not row.is_sentiment_analyzed %}
+              <button
+                class="report-icon-btn"
+                type="button"
+                disabled
+                title="Run sentiment analysis first"
+                aria-label="Run sentiment analysis first"
+              >
+                <i data-lucide="activity"></i>
+              </button>
+              {% elif row.requires_approval %}
                 {% if row.is_report_approved %}
                 <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
                   {% csrf_token %}

@@ -28,6 +28,8 @@ urlpatterns = [
         name="supervisor_approve_evaluation_report",
     ),
     path("admin-dashboard/", views.admin_dashboard, name="admin_dashboard"),
+    path("admin-dashboard/evaluation-progress/", views.admin_evaluation_progress, name="admin_evaluation_progress"),
+    path("admin-dashboard/evaluation-progress/run-analysis/", views.admin_run_sentiment_analysis, name="admin_run_sentiment_analysis"),
     path("test/", views.test_sentiment, name="test_sentiment"),
     path("student/submit-feedback/", views.submit_feedback, name="submit_feedback"),
     path("admin-dashboard/allowed-emails/", views.allowed_email_list, name="allowed_email_list"),

@@ -370,6 +370,7 @@
         }
       }
     </style>
+    {% include "includes/app_shell_scroll_assets.html" %}
   </head>
 
   <body>
@@ -432,6 +433,10 @@
             <i data-lucide="book-open-check" class="nav-icon"></i>
             <span class="nav-label">Course Offerings</span>
           </a>
+          <a href="{% url 'admin_evaluation_progress' %}" class="nav-link {% if active == 'progress' %}active{% endif %}">
+            <i data-lucide="activity" class="nav-icon"></i>
+            <span class="nav-label">Evaluation Progress</span>
+          </a>
           <a href="{% url 'admin_faculty_reports' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
             <i data-lucide="file-text" class="nav-icon"></i>
             <span class="nav-label">Reports</span>
@@ -491,6 +496,10 @@
           <a href="{% url 'course_offering_list' %}" class="nav-link {% if active == 'offerings' %}active{% endif %}">
             <i data-lucide="book-open-check" class="nav-icon"></i>
             <span>Course Offerings</span>
+          </a>
+          <a href="{% url 'admin_evaluation_progress' %}" class="nav-link {% if active == 'progress' %}active{% endif %}">
+            <i data-lucide="activity" class="nav-icon"></i>
+            <span>Evaluation Progress</span>
           </a>
           <a href="{% url 'admin_faculty_reports' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
             <i data-lucide="file-text" class="nav-icon"></i>

@@ -366,6 +366,7 @@
           <div>SET Rating: <b>{% if row.overall_set_rating != None %}{{ row.overall_set_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SEF Rating: <b>{% if row.sef_rating != None %}{{ row.sef_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SET Respondents: <b>{{ row.total_students }}</b></div>
+          <div>Sentiment Analysis: <b>{% if row.is_sentiment_analyzed %}Complete{% else %}Pending{% endif %}</b></div>
           <div>
             Report Preview:
             <b id="preview-status-{{ row.teacher.id }}">{% if row.is_viewed_for_approval %}Viewed{% else %}Not yet viewed{% endif %}</b>
@@ -387,7 +388,7 @@
         {% endif %}
 
         <div class="teacher-action-row">
-          {% if period and not period.is_open and not row.is_approved %}
+          {% if period and not period.is_open and row.is_sentiment_analyzed and not row.is_approved %}
           <div class="d-flex gap-2 flex-wrap">
             <button
               type="button"
@@ -428,6 +429,14 @@
           </div>
           {% elif row.is_approved %}
           <span class="muted">Already approved</span>
+          {% elif period and not period.is_open and not row.is_sentiment_analyzed %}
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
+              <i data-lucide="eye"></i>
+            </button>
+            <button class="btn btn-primary" type="button" disabled>Approve Report</button>
+          </div>
+          <div class="muted">Waiting for the secretary to run sentiment analysis.</div>
           {% elif period and period.is_open %}
           <div class="d-flex gap-2 flex-wrap">
             <button

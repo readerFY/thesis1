@@ -1,0 +1,28 @@
+<style>
+  @media (min-width: 992px) {
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      height: calc(100vh - 58px);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .app-sidebar {
+      position: relative;
+      top: auto;
+      height: 100%;
+      overscroll-behavior: contain;
+    }
+
+    .app-main {
+      height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+</style>
