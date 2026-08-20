@@ -1,0 +1,217 @@
+/*
+  Shared typography scale for all role panels.
+  This file intentionally changes text sizing only; layout, colors, and structure
+  remain owned by the existing role templates.
+*/
+:root {
+  --tes-font-brand: 1rem;
+  --tes-font-role: 0.72rem;
+  --tes-font-sidebar: 0.9rem;
+  --tes-font-page-title: 1.4rem;
+  --tes-font-section-title: 1rem;
+  --tes-font-subtitle: 0.82rem;
+  --tes-font-card-title: 0.95rem;
+  --tes-font-stat: 1.65rem;
+  --tes-font-table: 0.86rem;
+  --tes-font-form-label: 0.78rem;
+  --tes-font-form: 0.875rem;
+  --tes-font-button: 0.86rem;
+  --tes-font-badge: 0.72rem;
+  --tes-font-small: 0.78rem;
+}
+
+body {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.brand-text {
+  font-size: var(--tes-font-brand) !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
+}
+
+.sidebar-title {
+  font-size: var(--tes-font-role) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.app-sidebar .nav-link,
+.offcanvas .nav-link,
+.sidebar-logout-btn {
+  font-size: var(--tes-font-sidebar) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.nav-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nav-icon,
+.nav-icon svg,
+.app-sidebar .nav-link svg,
+.offcanvas .nav-link svg {
+  width: 1.125rem !important;
+  height: 1.125rem !important;
+}
+
+.topbar-logout-btn {
+  font-size: var(--tes-font-button) !important;
+  line-height: 1.25 !important;
+}
+
+.app-main h1,
+.app-main h2,
+.section-title {
+  font-size: var(--tes-font-page-title) !important;
+  line-height: 1.22 !important;
+  letter-spacing: 0 !important;
+}
+
+.app-main h3,
+.section-title.fs-5,
+.card-title,
+.dashboard-card-title,
+.kpi .label,
+.preview-kpi .label,
+.progress-kpi-label {
+  font-size: var(--tes-font-section-title) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.section-subtitle,
+.muted,
+.kpi .hint,
+.preview-kpi .hint,
+.subject-subtitle,
+.kpi-note,
+.hint,
+.small,
+small {
+  font-size: var(--tes-font-subtitle) !important;
+  line-height: 1.45 !important;
+  letter-spacing: 0 !important;
+}
+
+.kpi .value,
+.preview-kpi .value,
+.stat-value,
+.progress-kpi-value,
+.kpi-value,
+.value {
+  font-size: var(--tes-font-stat) !important;
+  line-height: 1.08 !important;
+  letter-spacing: 0 !important;
+}
+
+.card h4,
+.card h5,
+.card h6,
+.subject-title,
+.faculty-name {
+  font-size: var(--tes-font-card-title) !important;
+  line-height: 1.28 !important;
+  letter-spacing: 0 !important;
+}
+
+.table,
+.table th,
+.table td,
+.term-table th,
+.term-table td,
+.faculty-row,
+.faculty-row-header,
+.download-option {
+  font-size: var(--tes-font-table) !important;
+  line-height: 1.38 !important;
+  letter-spacing: 0 !important;
+}
+
+.table th,
+.term-table th,
+.faculty-row-header,
+thead th {
+  font-size: var(--tes-font-table) !important;
+  font-weight: 700 !important;
+}
+
+.form-label,
+.edit-label,
+label {
+  font-size: var(--tes-font-form-label) !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0 !important;
+}
+
+.form-control,
+.form-select,
+input,
+select,
+textarea {
+  font-size: var(--tes-font-form) !important;
+  line-height: 1.35 !important;
+  letter-spacing: 0 !important;
+}
+
+.btn,
+button,
+.report-icon-btn,
+.subject-inline-action,
+.curriculum-view-btn,
+.icon-btn {
+  font-size: var(--tes-font-button) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.badge,
+.pill,
+.status-pill,
+.faculty-status-pill,
+.progress-status,
+.offering-code-badge,
+.period-chip {
+  font-size: var(--tes-font-badge) !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.modal-title,
+.edit-modal-title {
+  font-size: 1.05rem !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+.edit-modal-hint,
+.logout-modal .modal-body,
+.alert,
+.toast {
+  font-size: var(--tes-font-small) !important;
+  line-height: 1.45 !important;
+  letter-spacing: 0 !important;
+}
+
+@media (max-width: 991.98px) {
+  :root {
+    --tes-font-brand: 0.95rem;
+    --tes-font-page-title: 1.28rem;
+    --tes-font-stat: 1.5rem;
+    --tes-font-sidebar: 0.88rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  :root {
+    --tes-font-brand: 0.9rem;
+    --tes-font-page-title: 1.18rem;
+    --tes-font-section-title: 0.95rem;
+    --tes-font-stat: 1.38rem;
+    --tes-font-table: 0.82rem;
+  }
+}
