@@ -356,8 +356,30 @@
 
   .catalog-search-form {
     margin-top: 12px;
-    max-width: 360px;
     width: 100%;
+  }
+
+  .catalog-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(160px, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+
+  .catalog-filter-grid .filter-search {
+    min-width: min(100%, 240px);
+  }
+
+  @media (max-width: 992px) {
+    .catalog-filter-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 576px) {
+    .catalog-filter-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 
@@ -386,14 +408,52 @@
   {% endif %}
 
   {% if not selected_curriculum %}
-  <form method="get" class="catalog-search-form">
-    <input
-      class="form-control"
-      id="curriculum-search"
-      name="q"
-      value="{{ q }}"
-      placeholder="Search name, email, username..."
-    />
+  <form method="get" class="catalog-search-form js-curriculum-filter-form">
+    <div class="catalog-filter-grid">
+      <div>
+        <label class="edit-label" for="curriculum-college-filter">College</label>
+        <select class="form-select js-curriculum-filter-control" id="curriculum-college-filter" name="college" data-clears="department,course">
+          <option value="">All Colleges</option>
+          {% for college in college_options %}
+          <option value="{{ college.id }}" {% if selected_college_id == college.id|stringformat:"s" %}selected{% endif %}>
+            {% if college.code %}{{ college.code }} - {% endif %}{{ college.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="edit-label" for="curriculum-department-filter">Department</label>
+        <select class="form-select js-curriculum-filter-control" id="curriculum-department-filter" name="department" data-clears="course">
+          <option value="">All Departments</option>
+          {% for department in department_options %}
+          <option value="{{ department.id }}" {% if selected_department_id == department.id|stringformat:"s" %}selected{% endif %}>
+            {% if department.code %}{{ department.code }} - {% endif %}{{ department.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="edit-label" for="curriculum-course-filter">Course</label>
+        <select class="form-select js-curriculum-filter-control" id="curriculum-course-filter" name="course">
+          <option value="">All Courses</option>
+          {% for course in course_options %}
+          <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:"s" %}selected{% endif %}>
+            {% if course.code %}{{ course.code }} - {% endif %}{{ course.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-search">
+        <label class="edit-label" for="curriculum-search">Search</label>
+        <input
+          class="form-control"
+          id="curriculum-search"
+          name="q"
+          value="{{ q }}"
+          placeholder="Search curriculum or subject..."
+        />
+      </div>
+    </div>
   </form>
 
   <div class="table-responsive mt-3">
@@ -401,6 +461,9 @@
       <thead>
         <tr>
           <th>Curriculum Name</th>
+          <th>College</th>
+          <th>Department</th>
+          <th>Course</th>
           <th class="action-col"></th>
         </tr>
       </thead>
@@ -408,10 +471,13 @@
         {% for curriculum in curricula %}
         <tr class="curriculum-row">
           <td>
-            <a class="curriculum-link" href="{% url 'subject_catalog_list' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+            <a class="curriculum-link" href="{% url 'subject_catalog_list' %}?curriculum={{ curriculum.id }}{% if selected_college_id %}&college={{ selected_college_id }}{% endif %}{% if selected_department_id %}&department={{ selected_department_id }}{% endif %}{% if selected_course_id %}&course={{ selected_course_id }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">
               {{ curriculum.curriculum_name }}
             </a>
           </td>
+          <td>{{ curriculum.course.department.college.name }}</td>
+          <td>{{ curriculum.course.department.name }}</td>
+          <td>{% if curriculum.course.code %}{{ curriculum.course.code }} - {% endif %}{{ curriculum.course.name }}</td>
           <td class="action-col">
             <div class="inline-action-group">
               <button
@@ -437,7 +503,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="2" class="text-secondary">No curriculum records found.</td>
+          <td colspan="5" class="text-secondary">No curriculum records found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -808,6 +874,10 @@
   (function () {
     const scrollStorageKey = "subjectCatalogScrollPosition";
     const scrollMaxAgeMs = 2 * 60 * 1000;
+    const filterForm = document.querySelector(".js-curriculum-filter-form");
+    const filterControls = filterForm
+      ? Array.from(filterForm.querySelectorAll(".js-curriculum-filter-control"))
+      : [];
     const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
     const modals = Array.from(document.querySelectorAll(".edit-modal"));
     const subjectAddModal = document.getElementById("subject-add-modal");
@@ -902,6 +972,32 @@
     };
 
     restoreScrollPosition();
+
+    if (filterForm && filterControls.length) {
+      const clearNamedControls = (names) => {
+        names.forEach((name) => {
+          const control = filterForm.querySelector(`[name="${name}"]`);
+          if (control) {
+            control.value = "";
+          }
+        });
+      };
+
+      filterControls.forEach((control) => {
+        control.addEventListener("change", function () {
+          const clears = (control.dataset.clears || "")
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean);
+          clearNamedControls(clears);
+          if (filterForm.requestSubmit) {
+            filterForm.requestSubmit();
+          } else {
+            filterForm.submit();
+          }
+        });
+      });
+    }
 
     if (openButtons.length && modals.length) {
       const closeModal = (modal) => {

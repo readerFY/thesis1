@@ -7,182 +7,195 @@
     flex-direction: column;
     gap: 1rem;
   }
-  .assignment-filter-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(220px, 1fr));
-    gap: 0.75rem;
-    align-items: end;
+
+  .assignment-filter-form {
+    max-width: 340px;
   }
-  .assignment-row {
-    display: grid;
-    grid-template-columns: 120px 110px minmax(240px, 1fr);
-    gap: 0.75rem;
-    align-items: center;
-    padding: 0.8rem 0;
-    border-bottom: 1px solid rgba(129, 0, 123, 0.12);
+
+  .assignment-summary {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
   }
-  .assignment-row:last-child {
-    border-bottom: 0;
-  }
-  .assignment-year {
-    color: #0f172a;
-    font-weight: 800;
-  }
-  .mapping-pill {
+
+  .assignment-pill {
     display: inline-flex;
     align-items: center;
     min-height: 28px;
     border-radius: 999px;
-    padding: 0.2rem 0.6rem;
+    padding: 0.2rem 0.65rem;
     font-size: 0.74rem;
     font-weight: 800;
+    color: #4b5563;
+    border: 1px solid rgba(100, 116, 139, 0.22);
+    background: rgba(248, 250, 252, 0.92);
+  }
+
+  .assignment-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .assignment-status.success {
     color: #065f46;
     border: 1px solid rgba(6, 95, 70, 0.24);
     background: rgba(6, 95, 70, 0.08);
   }
+
+  .assignment-status.warning {
+    color: #92400e;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    background: rgba(245, 158, 11, 0.1);
+  }
+
+  .assignment-status.muted {
+    color: #64748b;
+    border: 1px solid rgba(100, 116, 139, 0.2);
+    background: rgba(248, 250, 252, 0.95);
+  }
+
+  .assignment-table th,
+  .assignment-table td {
+    vertical-align: middle;
+  }
+
+  .assignment-table .course-cell {
+    min-width: 250px;
+  }
+
+  .assignment-table .year-cell {
+    width: 110px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .assignment-table .curriculum-cell {
+    min-width: 320px;
+  }
+
+  .assignment-table .status-cell {
+    width: 120px;
+  }
+
   @media (max-width: 767.98px) {
-    .assignment-filter-grid,
-    .assignment-row {
-      grid-template-columns: 1fr;
+    .assignment-filter-form {
+      max-width: none;
     }
   }
 </style>
 
 <div class="assignment-page">
   <section class="card shadow-sm">
-    <h2 class="section-title">Curriculum Assignment</h2>
-    <div class="muted section-subtitle">
-      Set the active curriculum per year level for each evaluation period and course.
+    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+      <div>
+        <h2 class="section-title">Curriculum Assignment</h2>
+        <div class="muted section-subtitle">
+          Assign each batch curriculum once per academic year. The same mapping is applied to every evaluation period under that year.
+        </div>
+      </div>
+      <form method="get" class="assignment-filter-form js-assignment-filter-form">
+        <label class="form-label small fw-bold text-muted" for="academic-year-filter">Academic Year</label>
+        <select class="form-select js-assignment-filter-control" id="academic-year-filter" name="academic_year">
+          {% for academic_year in academic_year_options %}
+          <option value="{{ academic_year.ay_id }}" {% if selected_academic_year_id == academic_year.ay_id|stringformat:"s" %}selected{% endif %}>
+            {{ academic_year.ay_name }}
+          </option>
+          {% endfor %}
+        </select>
+      </form>
     </div>
 
-    <form method="get" class="assignment-filter-grid mt-3 js-assignment-filter-form">
-      <div>
-        <label class="form-label small fw-bold text-muted">Evaluation Period</label>
-        <select class="form-select js-assignment-filter-control" name="period">
-          {% for period in period_options %}
-          <option value="{{ period.id }}" {% if selected_period_id == period.id|stringformat:"s" %}selected{% endif %}>
-            {{ period.display_label }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="form-label small fw-bold text-muted">Course</label>
-        <select class="form-select js-assignment-filter-control" name="course">
-          {% for course in courses %}
-          <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:"s" %}selected{% endif %}>
-            {% if course.code %}{{ course.code }} - {% endif %}{{ course.name }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <noscript>
-        <button class="btn btn-outline-primary" type="submit">Load</button>
-      </noscript>
-    </form>
+    <div class="assignment-summary">
+      {% if selected_academic_year %}
+      <span class="assignment-pill">AY {{ selected_academic_year.ay_name }}</span>
+      {% endif %}
+      <span class="assignment-pill">{{ period_count }} evaluation period{{ period_count|pluralize }}</span>
+      <span class="assignment-pill">{{ assignment_rows|length }} editable row{{ assignment_rows|length|pluralize }}</span>
+    </div>
   </section>
 
   <section class="card shadow-sm">
     <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
       <div>
-        <h3 class="section-title fs-5">Year-Level Mapping</h3>
+        <h3 class="section-title fs-5">Current Curriculum Assignments</h3>
         <div class="muted section-subtitle">
-          {% if selected_period and selected_course %}
-          {{ selected_period.display_label }} | {% if selected_course.code %}{{ selected_course.code }} - {% endif %}{{ selected_course.name }}
-          {% else %}
-          Select an evaluation period and course.
-          {% endif %}
+          Choose the curriculum that each course year level should follow for the selected academic year.
         </div>
       </div>
+      {% if selected_periods %}
+      <div class="text-muted small">
+        Periods:
+        {% for period in selected_periods %}
+          {{ period.get_semester_display }}{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
     </div>
 
-    {% if selected_period and selected_course %}
-    <form method="post" class="mt-2">
+    {% if selected_academic_year and selected_periods and assignment_rows %}
+    <form method="post" class="mt-3">
       {% csrf_token %}
-      <input type="hidden" name="period" value="{{ selected_period.id }}" />
-      <input type="hidden" name="course" value="{{ selected_course.id }}" />
-
-      {% for row in year_rows %}
-      <div class="assignment-row">
-        <div class="assignment-year">{{ row.year_label }}</div>
-        <div class="form-check form-switch">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            role="switch"
-            id="active-{{ row.year_level }}"
-            name="active_{{ row.year_level }}"
-            {% if row.is_active %}checked{% endif %}
-          />
-          <label class="form-check-label" for="active-{{ row.year_level }}">Active</label>
-        </div>
-        <div>
-          <select class="form-select" name="curriculum_{{ row.year_level }}">
-            <option value="">Select curriculum</option>
-            {% for curriculum in curricula %}
-            <option
-              value="{{ curriculum.id }}"
-              {% if row.selected_curriculum_id == curriculum.id|stringformat:"s" %}selected{% endif %}
-            >
-              {{ curriculum.curriculum_name }}
-            </option>
+      <input type="hidden" name="academic_year" value="{{ selected_academic_year.ay_id }}" />
+      <div class="table-responsive">
+        <table class="assignment-table table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Year</th>
+              <th>Curriculum</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in assignment_rows %}
+            <tr>
+              <td class="course-cell">
+                <div class="fw-bold">{% if row.course.code %}{{ row.course.code }} - {% endif %}{{ row.course.name }}</div>
+                <div class="text-muted small">{{ row.course.department.name }} | {{ row.course.department.college.name }}</div>
+              </td>
+              <td class="year-cell">{{ row.year_label }}</td>
+              <td class="curriculum-cell">
+                <select class="form-select" name="{{ row.field_name }}">
+                  <option value="">Not assigned</option>
+                  {% for curriculum in row.curricula %}
+                  <option value="{{ curriculum.id }}" {% if row.selected_curriculum_id == curriculum.id|stringformat:"s" %}selected{% endif %}>
+                    {{ curriculum.curriculum_name }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="status-cell">
+                <span class="assignment-status {{ row.status_class }}">{{ row.status_label }}</span>
+              </td>
+            </tr>
             {% endfor %}
-          </select>
-        </div>
+          </tbody>
+        </table>
       </div>
-      {% endfor %}
 
-      {% if curricula %}
       <div class="mt-3">
         <button class="btn btn-primary" type="submit">Save Assignments</button>
       </div>
-      {% else %}
-      <div class="muted alert alert-light mb-0 mt-3">
-        No curriculum records found for this course. Add curricula in the Curriculum section first.
-      </div>
-      {% endif %}
     </form>
-    {% else %}
-    <div class="muted alert alert-light mb-0 mt-3">No evaluation period or course available.</div>
-    {% endif %}
-  </section>
-
-  <section class="card shadow-sm">
-    <h3 class="section-title fs-5">Current Period Assignments</h3>
-    {% if all_mappings %}
-    <div class="table-responsive mt-3">
-      <table class="table table-hover align-middle">
-        <thead>
-          <tr>
-            <th>Course</th>
-            <th>Year</th>
-            <th>Curriculum</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for mapping in all_mappings %}
-          <tr>
-            <td>{% if mapping.course.code %}{{ mapping.course.code }} - {% endif %}{{ mapping.course.name }}</td>
-            <td>Year {{ mapping.year_level }}</td>
-            <td>{{ mapping.curriculum.curriculum_name }}</td>
-            <td>
-              {% if mapping.is_active %}
-              <span class="mapping-pill">Active</span>
-              {% else %}
-              <span class="badge text-bg-light">Inactive</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    {% elif selected_academic_year and not selected_periods %}
+    <div class="muted alert alert-light mb-0 mt-3">
+      No evaluation periods found for this academic year. Create the evaluation periods first.
     </div>
     {% else %}
-    <div class="muted alert alert-light mb-0 mt-3">No curriculum assignments saved for this period yet.</div>
+    <div class="muted alert alert-light mb-0 mt-3">
+      No curriculum records found yet. Add curricula in the Curriculum section first.
+    </div>
     {% endif %}
   </section>
 </div>
+
 <script>
   (function () {
     const form = document.querySelector(".js-assignment-filter-form");
