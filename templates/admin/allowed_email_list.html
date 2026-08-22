@@ -330,6 +330,7 @@
           <th>College</th>
           <th>Department</th>
           <th>Course</th>
+          <th>Faculty Rank</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -356,6 +357,7 @@
           <td>{{ r.user_college|default:"-" }}</td>
           <td>{{ r.user_department|default:"-" }}</td>
           <td>{{ r.user_course|default:"-" }}</td>
+          <td>{{ r.user_faculty_rank|default:"-" }}</td>
           <td>
             <div style="display: flex; gap: 6px">
               {% if can_manage_privileged_roles or r.allowed_type != "admin" and r.allowed_type != "superadmin" %}
@@ -385,7 +387,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="11" class="muted">No records found.</td>
+          <td colspan="12" class="muted">No records found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -584,6 +586,22 @@ secretary@bisu.edu.ph,admin</pre>
             value="{{ r.user_last_name }}"
             {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
           />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 250px">
+          <label class="edit-label" for="user-faculty-rank-{{ r.pk }}">Faculty Rank</label>
+          <select
+            id="user-faculty-rank-{{ r.pk }}"
+            name="faculty_rank"
+            {% if r.allowed_type != "teacher" and r.allowed_type != "supervisor" %}disabled{% endif %}
+          >
+            <option value="">Select Faculty Rank</option>
+            {% for value, label in faculty_rank_choices %}
+            <option value="{{ value }}" {% if r.user_faculty_rank_value == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
         </div>
       </div>
 

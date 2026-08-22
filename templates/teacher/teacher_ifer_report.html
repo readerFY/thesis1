@@ -32,9 +32,49 @@
   .teacher-report-page .kpi-grid {
     gap: 0.9rem;
   }
+  .subject-report-list {
+    margin-top: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .subject-report-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    padding: 0.75rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .subject-report-title {
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .subject-report-meta {
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 0.2rem;
+  }
+  .subject-report-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
   @media (max-width: 575.98px) {
     .teacher-report-page {
       gap: 0.85rem;
+    }
+    .subject-report-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .subject-report-actions {
+      justify-content: flex-start;
     }
   }
 </style>
@@ -255,6 +295,47 @@
   {% else %}
   <div class="muted mt-2">No comments available yet.</div>
   {% endif %}
+</div>
+
+<div class="card shadow-sm">
+  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+    <div>
+      <h3 class="section-title fs-5 mb-0">Per-Subject Reports</h3>
+      <div class="muted section-subtitle">Download a separate report for each subject or section.</div>
+    </div>
+    <span class="badge rounded-pill text-bg-primary">{{ subject_rows|length }} Subject{{ subject_rows|length|pluralize }}</span>
+  </div>
+  <div class="subject-report-list">
+    {% for subject_row in subject_rows %}
+    <div class="subject-report-row">
+      <div>
+        <div class="subject-report-title">
+          {{ subject_row.offering.course_code }} - {{ subject_row.offering.course_name }}
+        </div>
+        <div class="subject-report-meta">
+          Section:
+          {% if subject_row.offering.year_level or subject_row.offering.section %}
+            {{ subject_row.offering.year_level }}{{ subject_row.offering.section }}
+          {% else %}
+            -
+          {% endif %}
+          | Respondents: {{ subject_row.set_respondents }}
+          | Avg SET: {{ subject_row.avg_set_rating|floatformat:2 }}
+        </div>
+      </div>
+      <div class="subject-report-actions">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'teacher_subject_report_export_pdf' subject_row.offering.id %}?period={{ period.id }}">
+          PDF
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'teacher_subject_report_export_excel' subject_row.offering.id %}?period={{ period.id }}">
+          Excel
+        </a>
+      </div>
+    </div>
+    {% empty %}
+    <div class="muted">No subject reports are available for this released period.</div>
+    {% endfor %}
+  </div>
 </div>
 {% endif %}
 </div>

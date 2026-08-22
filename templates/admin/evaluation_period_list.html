@@ -36,6 +36,16 @@
     background: rgba(180, 83, 9, 0.08);
   }
 
+  .status-toggle-button {
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .status-toggle-button:hover {
+    filter: brightness(0.98);
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.08);
+  }
+
   .action-cell {
     text-align: left;
   }
@@ -179,15 +189,15 @@
           </td>
           <td>
             {% if r.is_open %}
-            <span class="status-badge open">
+            <button type="button" class="status-badge status-toggle-button open js-open-modal" data-modal-target="toggle-period-{{ r.pk }}" title="Click to close this period">
               <i data-lucide="badge-check"></i>
               <span>Open</span>
-            </span>
+            </button>
             {% else %}
-            <span class="status-badge closed">
+            <button type="button" class="status-badge status-toggle-button closed js-open-modal" data-modal-target="toggle-period-{{ r.pk }}" title="Click to open this period">
               <i data-lucide="circle-off"></i>
               <span>Closed</span>
-            </span>
+            </button>
             {% endif %}
           </td>
           <td class="action-cell">
@@ -283,6 +293,34 @@
 </div>
 
 {% for r in rows %}
+<div class="edit-modal" id="toggle-period-{{ r.pk }}" aria-hidden="true">
+  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-labelledby="toggle-period-title-{{ r.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="toggle-period-title-{{ r.pk }}">
+        {% if r.is_open %}Close Evaluation Period{% else %}Open Evaluation Period{% endif %}
+      </h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">
+      {% if r.is_open %}
+      Closing <b>{{ r.display_label }}</b> will stop new student submissions and code usage for this period.
+      {% else %}
+      Opening <b>{{ r.display_label }}</b> will allow period-specific codes and pending evaluations to be used again.
+      {% endif %}
+    </p>
+
+    <form method="post" action="{% url 'evaluation_period_toggle_open' r.pk %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button class="btn {% if r.is_open %}btn-danger{% endif %}" type="submit">
+          {% if r.is_open %}Close Period{% else %}Open Period{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="edit-modal" id="edit-period-{{ r.pk }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-period-title-{{ r.pk }}">
     <div class="edit-modal-head">

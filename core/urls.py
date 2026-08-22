@@ -101,6 +101,16 @@ urlpatterns = [
     path("teacher/reports/ifer/", views.teacher_ifer_report, name="teacher_ifer_report"),
     path("teacher/reports/ifer/export/pdf/", views.teacher_ifer_report_export_pdf, name="teacher_ifer_report_export_pdf"),
     path("teacher/reports/ifer/export/excel/", views.teacher_ifer_report_export_excel, name="teacher_ifer_report_export_excel"),
+    path(
+        "teacher/reports/ifer/subjects/<int:offering_id>/export/pdf/",
+        views.teacher_subject_report_export_pdf,
+        name="teacher_subject_report_export_pdf",
+    ),
+    path(
+        "teacher/reports/ifer/subjects/<int:offering_id>/export/excel/",
+        views.teacher_subject_report_export_excel,
+        name="teacher_subject_report_export_excel",
+    ),
     path("teacher/codes/<int:offering_id>/generate/", views.teacher_generate_code, name="teacher_generate_code"),
     path("teacher/codes/<int:code_id>/disable/", views.teacher_disable_code, name="teacher_disable_code"),
     path("student/enter-code/", views.student_enter_code, name="student_enter_code"),

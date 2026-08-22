@@ -721,6 +721,27 @@ class UserRole(models.Model):
 
 class UserProfile(models.Model):
     SUPERVISOR_TYPE_CHOICES = SUPERVISOR_TYPE_CHOICES_VALUES
+    FACULTY_RANK_CHOICES = (
+        ("instructor_i", "Instructor I"),
+        ("instructor_ii", "Instructor II"),
+        ("instructor_iii", "Instructor III"),
+        ("assistant_professor_i", "Assistant Professor I"),
+        ("assistant_professor_ii", "Assistant Professor II"),
+        ("assistant_professor_iii", "Assistant Professor III"),
+        ("assistant_professor_iv", "Assistant Professor IV"),
+        ("associate_professor_i", "Associate Professor I"),
+        ("associate_professor_ii", "Associate Professor II"),
+        ("associate_professor_iii", "Associate Professor III"),
+        ("associate_professor_iv", "Associate Professor IV"),
+        ("associate_professor_v", "Associate Professor V"),
+        ("professor_i", "Professor I"),
+        ("professor_ii", "Professor II"),
+        ("professor_iii", "Professor III"),
+        ("professor_iv", "Professor IV"),
+        ("professor_v", "Professor V"),
+        ("professor_vi", "Professor VI"),
+        ("college_university_professor", "College/University Professor"),
+    )
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     supervisor_type = models.CharField(
         max_length=20,
@@ -748,6 +769,12 @@ class UserProfile(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="user_profiles",
+    )
+    faculty_rank = models.CharField(
+        max_length=80,
+        choices=FACULTY_RANK_CHOICES,
+        blank=True,
+        default="",
     )
 
     def __str__(self):

@@ -24,6 +24,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 
+try:
+    from PIL import Image
+except Exception:  # pragma: no cover - export still has text-only fallback.
+    Image = None
+
 from .questionnaire_defaults import (
     DEFAULT_STUDENT_SET_QUESTIONS,
     DEFAULT_SUPERVISOR_SEF_QUESTIONS,
@@ -205,6 +210,13 @@ def _admin_actor_college(user):
         return None
     profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile.college
+
+
+def _teacher_assignment_option_label(teacher):
+    name = teacher.get_full_name() or teacher.username
+    college = getattr(getattr(teacher, "userprofile", None), "college", None)
+    college_name = (getattr(college, "name", "") or "").strip() or "No college assigned"
+    return f"{name} ({teacher.username}) - {college_name}"
 
 
 def _offering_belongs_to_college(offering, college):
@@ -591,6 +603,26 @@ def _secretary_can_access_report_output(teacher, period, teaching_user_ids=None,
         period=period,
         status="approved",
     ).exists()
+
+
+def _invalidate_finalized_report_for_new_feedback(teacher, period):
+    if not teacher or not period:
+        return {"approvals": 0, "releases": 0}
+
+    # New feedback changes teacher-period report totals; stale approvals/releases
+    # must be cleared so analysis, dean approval, and sending happen again.
+    deleted_releases, _ = EvaluationReportRelease.objects.filter(
+        teacher=teacher,
+        period=period,
+    ).delete()
+    deleted_approvals, _ = EvaluationReportApproval.objects.filter(
+        teacher=teacher,
+        period=period,
+    ).delete()
+    return {
+        "approvals": deleted_approvals,
+        "releases": deleted_releases,
+    }
 
 
 def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id="", year_level="", section="", status="all"):
@@ -1524,6 +1556,7 @@ def _build_faculty_report_rows(period, faculty_query="", actor_college=None):
         rows.append(
             {
                 "teacher": teacher,
+                "teacher_id": teacher.id,
                 "overall_set_rating": ifer["overall_set_rating"] if ifer else 0.0,
                 "sef_rating": ifer["sef_rating"] if ifer else 0.0,
                 "total_students": ifer["total_students"] if ifer else 0,
@@ -1532,10 +1565,27 @@ def _build_faculty_report_rows(period, faculty_query="", actor_college=None):
     return rows
 
 
+def _filter_faculty_report_rows_for_export(request, rows):
+    teacher_id = (request.GET.get("teacher") or "").strip()
+    if not teacher_id:
+        return rows, ""
+    if not teacher_id.isdigit():
+        return [], "Selected faculty member is invalid."
+
+    selected_teacher_id = int(teacher_id)
+    filtered_rows = [row for row in rows if row["teacher"].id == selected_teacher_id]
+    if not filtered_rows:
+        return [], "Selected faculty member is not available for this evaluation period."
+    return filtered_rows, ""
+
+
 def _build_teacher_subject_rows(teacher, period, actor_college=None):
-    offerings = _filter_offerings_to_actor_college(
-        CourseOffering.objects.filter(teacher=teacher),
-        actor_college,
+    offerings = _filter_offerings_to_period_term(
+        _filter_offerings_to_actor_college(
+            CourseOffering.objects.filter(teacher=teacher),
+            actor_college,
+        ),
+        period,
     ).order_by(
         "subject__subject_code", "semester_ref__semester_name", "id"
     )
@@ -1816,12 +1866,6 @@ def _append_excel_aspect_summary(rows, aspect_summary, title="Keyword-Based Aspe
         rows.extend([[], ["Top strengths", ", ".join(row["aspect"] for row in aspect_summary["top_strengths"])]])
     if aspect_summary["top_concerns"]:
         rows.extend([["Top concerns", ", ".join(row["aspect"] for row in aspect_summary["top_concerns"])]])
-
-
-def _ensure_single_open_period(period):
-    if not period.is_open:
-        return
-    EvaluationPeriod.objects.exclude(id=period.id).update(is_open=False)
 
 
 def _sanitize_pdf_text(value):
@@ -2114,15 +2158,13 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     department_name = (getattr(profile.department, "name", "") or "").strip()
     college_name = (getattr(profile.college, "name", "") or "").strip()
     department_college = " / ".join(part for part in [department_name, college_name] if part) or "N/A"
-    faculty_rank = (getattr(profile, "faculty_rank", "") or "").strip() or "N/A"
+    faculty_rank = profile.get_faculty_rank_display() if getattr(profile, "faculty_rank", "") else "N/A"
 
     total_students = int(ifer.get("total_students") or 0)
     total_weighted_set_score = float(ifer.get("total_weighted_set_score") or 0.0)
     set_rating = float(ifer.get("overall_set_rating") or 0.0)
     sef_rating = float(ifer.get("sef_rating") or 0.0)
     lines = [
-        "ANNEX C - Individual Faculty Evaluation Report",
-        "",
         "A. Faculty Information",
         _build_label_value_pdf_line("Name of Faculty Evaluated", teacher_name),
         _build_label_value_pdf_line("Department/College", department_college),
@@ -2192,7 +2234,18 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
         )
     )
 
-    lines.extend(["", f"Overall SET Rating: {set_rating:.2f}", f"SEF Rating: {sef_rating:.2f}"])
+    lines.extend(["", "C. SET and SEF Ratings", ""])
+    lines.append(
+        "Computation: Calculate the overall SET Rating by dividing the total Weighted SET Score "
+        "by the total number of students."
+    )
+    lines.extend(
+        _build_pdf_compact_table_lines(
+            headers=["SET Rating", "*SEF Rating", "Overall Rating"],
+            rows=[[f"{set_rating:.2f}", f"{sef_rating:.2f}", f"{((set_rating + sef_rating) / 2.0):.2f}"]],
+            column_widths=[20, 20, 20],
+        )
+    )
 
     feedback_base_qs = Feedback.objects.filter(teacher=teacher)
     if period:
@@ -2399,7 +2452,7 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     return lines
 
 
-def _build_pdf_from_commands(pages_commands):
+def _build_pdf_from_commands(pages_commands, image_resources=None):
     normalized_pages = []
     for page in pages_commands:
         page_cmds = [cmd for cmd in (page or []) if str(cmd).strip()]
@@ -2407,6 +2460,7 @@ def _build_pdf_from_commands(pages_commands):
             normalized_pages.append(page_cmds)
     if not normalized_pages:
         normalized_pages = [["BT /F1 11 Tf 42 760 Td (No data available) Tj ET"]]
+    image_resources = list(image_resources or [])
 
     objects = {}
     next_obj_id = 1
@@ -2421,6 +2475,32 @@ def _build_pdf_from_commands(pages_commands):
 
     objects[font_regular_id] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
     objects[font_bold_id] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"
+
+    image_object_ids = {}
+    for image in image_resources:
+        image_name = image.get("name")
+        image_data = image.get("data")
+        image_width = int(image.get("width") or 0)
+        image_height = int(image.get("height") or 0)
+        if not image_name or not image_data or image_width <= 0 or image_height <= 0:
+            continue
+        image_id = next_obj_id
+        next_obj_id += 1
+        image_object_ids[image_name] = image_id
+        objects[image_id] = (
+            (
+                f"<< /Type /XObject /Subtype /Image /Width {image_width} /Height {image_height} "
+                f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {len(image_data)} >>\n"
+                "stream\n"
+            ).encode("ascii")
+            + image_data
+            + b"\nendstream"
+        )
+
+    xobject_resources = ""
+    if image_object_ids:
+        xobject_refs = " ".join(f"/{name} {object_id} 0 R" for name, object_id in image_object_ids.items())
+        xobject_resources = f" /XObject << {xobject_refs} >>"
 
     page_ids = []
     for page_cmds in normalized_pages:
@@ -2441,7 +2521,7 @@ def _build_pdf_from_commands(pages_commands):
         objects[page_id] = (
             f"<< /Type /Page /Parent {pages_id} 0 R "
             f"/MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 {font_regular_id} 0 R /F2 {font_bold_id} 0 R >> >> "
+            f"/Resources << /Font << /F1 {font_regular_id} 0 R /F2 {font_bold_id} 0 R >>{xobject_resources} >> "
             f"/Contents {content_id} 0 R >>"
         ).encode("ascii")
 
@@ -2483,17 +2563,20 @@ class _StyledPdfCanvas:
     PAGE_WIDTH = 612
     PAGE_HEIGHT = 792
 
-    def __init__(self, left_margin=90, right_margin=90, top_y=720, bottom_margin=72):
+    def __init__(self, left_margin=90, right_margin=90, top_y=720, bottom_margin=72, page_header=None):
         self.left_margin = float(left_margin)
         self.right_margin = float(right_margin)
         self.top_y = float(top_y)
         self.bottom_margin = float(bottom_margin)
         self.content_width = self.PAGE_WIDTH - self.left_margin - self.right_margin
         self.cursor_y = self.top_y
+        self.page_header = page_header
+        self._image_resources = {}
         self._pages = []
         self._commands = []
         self._set_stroke_color(0.0, 0.0, 0.0)
         self._commands.append("0.5 w")
+        self._draw_page_header()
 
     def _append(self, command):
         self._commands.append(command)
@@ -2510,6 +2593,11 @@ class _StyledPdfCanvas:
         self.cursor_y = self.top_y
         self._set_stroke_color(0.0, 0.0, 0.0)
         self._commands.append("0.5 w")
+        self._draw_page_header()
+
+    def _draw_page_header(self):
+        if self.page_header:
+            self.page_header(self)
 
     def _ensure_space(self, required_height):
         if self.cursor_y - required_height < self.bottom_margin:
@@ -2519,6 +2607,56 @@ class _StyledPdfCanvas:
         font_name = "/F2" if bold else "/F1"
         escaped_text = _sanitize_pdf_text(text)
         self._append(f"BT {font_name} {size:.2f} Tf {x:.2f} {y:.2f} Td ({escaped_text}) Tj ET")
+
+    def draw_center_text(self, text, y, size=10, bold=False, color=(0.0, 0.0, 0.0)):
+        text = str(text)
+        approx_width = len(text) * size * 0.5
+        x = max(self.left_margin, (self.PAGE_WIDTH - approx_width) / 2)
+        self._set_fill_color(*color)
+        self._draw_text(text, x, y, size=size, bold=bold)
+
+    def draw_line_segment(self, x1, y1, x2, y2, width=0.5, color=(0.0, 0.0, 0.0)):
+        self._set_stroke_color(*color)
+        self._append(f"{float(width):.2f} w")
+        self._append(f"{float(x1):.2f} {float(y1):.2f} m {float(x2):.2f} {float(y2):.2f} l S")
+
+    def _register_image(self, path):
+        if Image is None:
+            return None
+        normalized_path = os.path.abspath(str(path))
+        if normalized_path in self._image_resources:
+            return self._image_resources[normalized_path]["name"]
+        if not os.path.exists(normalized_path):
+            return None
+
+        with Image.open(normalized_path) as source:
+            if source.mode in {"RGBA", "LA"}:
+                background = Image.new("RGB", source.size, (255, 255, 255))
+                alpha = source.getchannel("A")
+                background.paste(source.convert("RGBA"), mask=alpha)
+                rendered = background
+            else:
+                rendered = source.convert("RGB")
+            output = io.BytesIO()
+            rendered.save(output, format="JPEG", quality=92)
+
+        image_name = f"Im{len(self._image_resources) + 1}"
+        self._image_resources[normalized_path] = {
+            "name": image_name,
+            "width": rendered.width,
+            "height": rendered.height,
+            "data": output.getvalue(),
+        }
+        return image_name
+
+    def draw_image(self, path, x, y, width, height):
+        image_name = self._register_image(path)
+        if not image_name:
+            return False
+        self._append(
+            f"q {float(width):.2f} 0 0 {float(height):.2f} {float(x):.2f} {float(y):.2f} cm /{image_name} Do Q"
+        )
+        return True
 
     def write_line(self, text, size=10, bold=False, indent=0, leading=None, color=(0.0, 0.0, 0.0)):
         line_height = float(leading if leading is not None else size + 4)
@@ -2548,6 +2686,27 @@ class _StyledPdfCanvas:
             for wrapped_line in wrapped_lines:
                 self.write_line(wrapped_line, size=size, bold=bold, indent=indent, leading=leading, color=color)
 
+    def write_label_value_line(
+        self,
+        label,
+        value,
+        size=10,
+        leading=14,
+        color=(0.0, 0.0, 0.0),
+        indent=0,
+        colon_offset=205,
+        value_offset=222,
+        bold_value=True,
+    ):
+        self._ensure_space(leading)
+        self._set_fill_color(*color)
+        y = self.cursor_y
+        x = self.left_margin + float(indent)
+        self._draw_text(str(label), x, y, size=size, bold=False)
+        self._draw_text(":", x + float(colon_offset), y, size=size, bold=False)
+        self._draw_text(str(value), x + float(value_offset), y, size=size, bold=bold_value)
+        self.cursor_y -= float(leading)
+
     def add_space(self, points=8):
         points = float(points)
         self._ensure_space(points)
@@ -2571,11 +2730,13 @@ class _StyledPdfCanvas:
         cell_padding=5.0,
         header_fill_color=None,
         row_fill_color=None,
+        bold_rows=None,
     ):
         x = float(x if x is not None else self.left_margin)
         col_widths = [float(width) for width in col_widths]
         line_height = float(font_size + 2)
         has_header = bool(headers)
+        bold_rows = set(bold_rows or [])
 
         def wrap_cell_text(value, cell_width, is_header=False):
             text = " " if value is None else str(value)
@@ -2628,18 +2789,53 @@ class _StyledPdfCanvas:
         if has_header:
             draw_row(headers, is_header=True)
 
-        for row in rows:
+        for row_index, row in enumerate(rows):
             next_row_height, _ = row_height_for(row, is_header=False)
             if self.cursor_y - next_row_height < self.bottom_margin:
                 self._new_page()
                 if repeat_header and has_header:
                     draw_row(headers, is_header=True)
-            draw_row(row, is_header=False)
+            original_header_bold = header_bold
+            if row_index in bold_rows:
+                header_bold = True
+                draw_row(row, is_header=True)
+                header_bold = original_header_bold
+            else:
+                draw_row(row, is_header=False)
 
     def build(self):
         if self._commands or not self._pages:
             self._pages.append(self._commands)
-        return _build_pdf_from_commands(self._pages)
+        return _build_pdf_from_commands(self._pages, image_resources=self._image_resources.values())
+
+
+def _report_header_asset_path(filename):
+    return os.path.join(
+        settings.BASE_DIR,
+        "core",
+        "static",
+        "core",
+        "images",
+        "report",
+        filename,
+    )
+
+
+def _draw_bisu_report_header(pdf):
+    header_color = (0.42, 0.42, 0.42)
+    text_x = 175
+
+    pdf.draw_image(_report_header_asset_path("bisu_seal.png"), 96, 620, 70, 70)
+    pdf.draw_image(_report_header_asset_path("bagong_pilipinas.png"), 386, 626, 58, 58)
+    pdf.draw_image(_report_header_asset_path("tuv_certified.jpeg"), 454, 626, 98, 56)
+
+    pdf._set_fill_color(*header_color)
+    pdf._draw_text("Republic of the Philippines", text_x, 678, size=11.0, bold=False)
+    pdf._draw_text("BOHOL ISLAND STATE UNIVERSITY", text_x, 664, size=12.0, bold=False)
+    pdf._draw_text("Cogtong, Candijay, 6312, Bohol, Philippines", text_x, 650, size=10.2, bold=False)
+    pdf._draw_text("Office of the College of Sciences", text_x, 636, size=10.8, bold=False)
+    pdf._draw_text("Balance | Integrity | Stewardship | Uprightness", text_x, 622, size=10.0, bold=False)
+    pdf.cursor_y = min(pdf.cursor_y, 552)
 
 
 def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
@@ -2653,16 +2849,25 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     department_name = (getattr(profile.department, "name", "") or "").strip()
     college_name = (getattr(profile.college, "name", "") or "").strip()
     department_college = " / ".join(part for part in [department_name, college_name] if part) or "N/A"
-    faculty_rank = (getattr(profile, "faculty_rank", "") or "").strip() or "N/A"
+    faculty_rank = profile.get_faculty_rank_display() if getattr(profile, "faculty_rank", "") else "N/A"
 
     total_students = int(ifer.get("total_students") or 0)
     total_weighted_set_score = float(ifer.get("total_weighted_set_score") or 0.0)
     set_rating = float(ifer.get("overall_set_rating") or 0.0)
     sef_rating = float(ifer.get("sef_rating") or 0.0)
     title_color = (0x17 / 255.0, 0x36 / 255.0, 0x5D / 255.0)
-    heading_color = (0x36 / 255.0, 0x5F / 255.0, 0x91 / 255.0)
+    heading_color = (0.0, 0.0, 0.0)
     text_color = (0.0, 0.0, 0.0)
     border_color = (0.0, 0.0, 0.0)
+    report_font_size = 12.0
+    section_font_size = 12.0
+    table_font_size = 9.4
+    weighted_set_text = _format_report_numeric(
+        total_weighted_set_score,
+        decimals=2,
+        use_grouping=True,
+        trim_trailing=True,
+    )
 
     summary_rows = []
     for row in ifer.get("rows") or []:
@@ -2722,97 +2927,119 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
 
-    pdf = _StyledPdfCanvas(left_margin=90, right_margin=90, top_y=720, bottom_margin=72)
+    pdf = _StyledPdfCanvas(
+        left_margin=96,
+        right_margin=60,
+        top_y=756,
+        bottom_margin=72,
+        page_header=_draw_bisu_report_header,
+    )
     full_width = pdf.content_width
     half_width = full_width / 2.0
-    summary_widths = [full_width / 6.0] * 6
+    summary_widths = [38, 72, 72, 76, 86, 88]
 
-    pdf.write_center_line(
-        "ANNEX C - Individual Faculty Evaluation Report",
-        size=18,
-        bold=True,
-        leading=22,
-        color=title_color,
-    )
-    pdf.add_space(6)
+    pdf.write_line("A. Faculty Information", size=section_font_size, bold=True, leading=18, color=heading_color)
+    pdf.add_space(2)
+    for label, value in [
+        ("Name of Faculty Evaluated", teacher_name),
+        ("Department/College", department_college),
+        ("Current Faculty Rank", faculty_rank),
+        ("Semester/Term & Academic Year", period_label),
+    ]:
+        pdf.write_label_value_line(
+            label,
+            value,
+            size=report_font_size,
+            leading=18,
+            indent=5,
+            colon_offset=186,
+            value_offset=206,
+            bold_value=False,
+        )
+    pdf.add_space(22)
 
-    pdf.write_line("A. Faculty Information", size=14, bold=True, leading=18, color=heading_color)
-    pdf.add_space(4)
-    pdf.draw_table(
-        headers=None,
-        rows=[
-            ["Name of Faculty Evaluated", teacher_name],
-            ["Department/College", department_college],
-            ["Current Faculty Rank", faculty_rank],
-            ["Semester/Term & Academic Year", period_label],
-        ],
-        col_widths=[half_width, half_width],
-        font_size=10.5,
-        header_bold=False,
-        text_color=text_color,
-        border_color=border_color,
-        line_width=0.5,
-        cell_padding=5.0,
-    )
-    pdf.add_space(14)
-
-    pdf.write_line("B. Summary of Average SET Rating", size=14, bold=True, leading=18, color=heading_color)
+    pdf.write_line("B. Summary of Average SET Rating", size=section_font_size, bold=True, leading=16, color=heading_color)
     pdf.add_space(3)
     pdf.write_wrapped(
-        "Computation Steps:\n1. Get average SET rating per class\n2. Multiply by number of students\n3. Sum all weighted scores",
-        size=10.5,
+        (
+            "Computation:\n"
+            "Step 1. Get the average SET rating for each class.\n"
+            "Step 2. Multiply the number of students in each class with its average SET rating to get the Weighted SET Score per class.\n"
+            "Step 3. Get the total number of students and the weighted SET score."
+        ),
+        size=report_font_size,
         leading=14,
         color=text_color,
     )
     pdf.add_space(5)
     pdf.draw_table(
         headers=[
-            "Seq",
-            "Course Code",
-            "Year/Section",
-            "No. of Students",
-            "Average SET Rating",
-            "Weighted SET Score",
+            "(1)\nSeq",
+            "(2)\nCourse Code",
+            "(3)\nYear/Section",
+            "(4)\nNo. of Students",
+            "(5)\nAverage SET Rating",
+            "(3x4)\nWeighted SET Score",
         ],
         rows=summary_rows,
         col_widths=summary_widths,
-        font_size=10.0,
+        font_size=table_font_size,
+        header_bold=True,
+        text_color=text_color,
+        border_color=border_color,
+        line_width=0.5,
+        cell_padding=5.0,
+        bold_rows=[max(len(summary_rows) - 1, 0)],
+    )
+    pdf.add_space(8)
+
+    pdf.write_line("C. SET and SEF Ratings", size=section_font_size, bold=True, leading=16, color=heading_color)
+    pdf.add_space(3)
+    pdf.write_wrapped(
+        (
+            "Computation: Calculate the overall SET Rating by dividing the total Weighted SET Score "
+            f"by the total numbers of students. The total weighted value is {weighted_set_text} "
+            f"while the total number of students is {total_students}. Therefore, "
+            f"{weighted_set_text} / {total_students or 1} = {set_rating:.2f}"
+        ),
+        size=report_font_size,
+        leading=13,
+        color=text_color,
+    )
+    pdf.add_space(5)
+    pdf.draw_table(
+        headers=["", "SET Rating", "*SEF Rating"],
+        rows=[["OVERALL RATING", f"{set_rating:.2f}", f"{sef_rating:.2f}"]],
+        col_widths=[full_width / 3.0, full_width / 3.0, full_width / 3.0],
+        font_size=report_font_size,
         header_bold=False,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
         cell_padding=5.0,
     )
-    pdf.add_space(8)
-
-    pdf.write_line(f"Overall SET Rating: {set_rating:.2f}", size=10.5, leading=14, color=text_color)
-    pdf.write_line(f"SEF Rating: {sef_rating:.2f}", size=10.5, leading=14, color=text_color)
     pdf.add_space(12)
 
-    pdf.write_line("D. Summary of Qualitative Comments and Suggestions", size=14, bold=True, leading=18, color=heading_color)
+    pdf.write_line("D. Summary of Qualitative Comments and Suggestions", size=section_font_size, bold=True, leading=16, color=heading_color)
     pdf.add_space(4)
-    pdf.write_line("Comments and Suggestions from Students:", size=10.5, leading=14, color=text_color)
-    pdf.add_space(2)
     pdf.draw_table(
-        headers=["Seq", "Comments"],
+        headers=["Seq", "Comments and Suggestions from the Students"],
         rows=student_comment_rows,
-        col_widths=[half_width, half_width],
-        font_size=10.0,
-        header_bold=False,
+        col_widths=[42, full_width - 42],
+        font_size=report_font_size,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
         cell_padding=5.0,
     )
     pdf.add_space(8)
-    pdf.write_line("Comments and Suggestions from Supervisor:", size=10.5, leading=14, color=text_color)
-    pdf.add_space(2)
     pdf.draw_table(
-        headers=["Seq", "Comments"],
+        headers=["Seq", "Comments and Suggestions from the Supervisor"],
         rows=supervisor_comment_rows,
-        col_widths=[half_width, half_width],
-        font_size=10.0,
-        header_bold=False,
+        col_widths=[42, full_width - 42],
+        font_size=report_font_size,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
@@ -2820,46 +3047,47 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     )
     pdf.add_space(10)
 
-    pdf.write_line("Prepared by:", size=10.5, leading=14, color=text_color)
+    pdf.write_line("Prepared by: ", size=report_font_size, leading=14, color=text_color)
     pdf.add_space(2)
     pdf.draw_table(
         headers=None,
         rows=[
-            ["Signature of Staff", ""],
-            ["Name of Staff", ""],
-            ["Date", ""],
+            ["Signature of Staff", ":", ""],
+            ["Name of Staff", ":", ""],
+            ["Date", ":", ""],
         ],
-        col_widths=[half_width, half_width],
-        font_size=10.0,
-        header_bold=False,
+        col_widths=[200, 18, full_width - 218],
+        font_size=report_font_size,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
         cell_padding=5.0,
+        bold_rows=[0, 1, 2],
     )
     pdf.add_space(8)
-    pdf.write_line("Reviewed by:", size=10.5, leading=14, color=text_color)
+    pdf.write_line("Reviewed by:", size=report_font_size, leading=14, color=text_color)
     pdf.add_space(2)
     pdf.draw_table(
         headers=None,
         rows=[
-            ["Signature of Authorized Official", ""],
-            ["Name of Authorized Official", ""],
-            ["Date", ""],
+            ["Signature of Authorized Official", ":", ""],
+            ["Name of Authorized Official", ":", ""],
+            ["Date", ":", ""],
         ],
-        col_widths=[half_width, half_width],
-        font_size=10.0,
-        header_bold=False,
+        col_widths=[200, 18, full_width - 218],
+        font_size=report_font_size,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
         cell_padding=5.0,
+        bold_rows=[0, 1, 2],
     )
     pdf.add_space(14)
 
-    pdf.write_line("E. Sentiment Analysis", size=14, bold=True, leading=18, color=heading_color)
+    pdf.write_line("Sentiment Summary", size=section_font_size, bold=True, leading=16, color=heading_color)
     pdf.add_space(4)
-    pdf.write_line("Sentiment Summary", size=10.5, bold=False, leading=14, color=text_color)
     pdf.draw_table(
         headers=["Source", "Total", "Positive", "Negative", "Other", "Positivity Rate"],
         rows=[
@@ -2890,47 +3118,42 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
         ],
         col_widths=[110, 50, 58, 58, 48, 108],
         font_size=9.5,
-        header_bold=False,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
         cell_padding=4.5,
     )
-    pdf.add_space(3)
-    pdf.write_line(f"Average sentiment confidence: {overall_sentiment['avg_confidence']:.2f}", size=9.5, leading=13, color=text_color)
     pdf.add_space(5)
 
     pdf.page_break()
     pdf.write_center_line(
-        "FACULTY EVALUATION AND DEVELOPMENT ACKNOWLEDMENT FORM",
-        size=16,
+        "FACULTY EVALUATION AND DEVELOPMENT",
+        size=14,
         bold=True,
-        leading=20,
+        leading=17,
+        color=title_color,
+    )
+    pdf.write_center_line(
+        "ACKNOWLEDMENT FORM",
+        size=14,
+        bold=True,
+        leading=18,
         color=title_color,
     )
     pdf.add_space(6)
-    pdf.write_line("A.FACULTY MEMBER INFORMATION", size=13, bold=True, leading=17, color=heading_color)
-    pdf.write_line(_build_label_value_pdf_line("Name of Faculty", teacher_name), size=10.5, leading=14, color=text_color)
-    pdf.write_line(
-        _build_label_value_pdf_line("Department/College", department_college),
-        size=10.5,
-        leading=14,
-        color=text_color,
-    )
-    pdf.write_line(_build_label_value_pdf_line("Current Faculty Rank", faculty_rank), size=10.5, leading=14, color=text_color)
-    pdf.write_line(
-        _build_label_value_pdf_line("Semester/Term & Academic Year", period_label),
-        size=10.5,
-        leading=14,
-        color=text_color,
-    )
+    pdf.write_line("A.FACULTY MEMBER INFORMATION", size=section_font_size, bold=True, leading=16, color=heading_color)
+    pdf.write_label_value_line("Name of Faculty", teacher_name, size=report_font_size, leading=14, color=text_color)
+    pdf.write_label_value_line("Department/College", department_college, size=report_font_size, leading=14, color=text_color)
+    pdf.write_label_value_line("Current Faculty Rank", faculty_rank, size=report_font_size, leading=14, color=text_color)
+    pdf.write_label_value_line("Semester/Term & Academic Year", period_label, size=report_font_size, leading=14, color=text_color)
     pdf.add_space(8)
-    pdf.write_line("B. FACULTY EVALUATION SUMMARY", size=13, bold=True, leading=17, color=heading_color)
+    pdf.write_line("B. FACULTY EVALUATION SUMMARY", size=section_font_size, bold=True, leading=16, color=heading_color)
     pdf.draw_table(
         headers=["Overall Rating"],
         rows=[[""]],
         col_widths=[full_width],
-        font_size=10.0,
+        font_size=report_font_size,
         header_bold=False,
         text_color=text_color,
         border_color=border_color,
@@ -2941,7 +3164,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
         headers=["Student Evaluation of Teachers (SET)", "Supervisor's Evaluation of Faculty (SAF)"],
         rows=[[f"{set_rating:.2f}", f"{sef_rating:.2f}"]],
         col_widths=[half_width, half_width],
-        font_size=10.0,
+        font_size=report_font_size,
         header_bold=False,
         text_color=text_color,
         border_color=border_color,
@@ -2949,13 +3172,14 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
         cell_padding=5.0,
     )
     pdf.add_space(8)
-    pdf.write_line(
+    pdf.write_wrapped(
         "C. Development Plan (to be jointly accomplished by the Supervisor and Faculty)",
-        size=13,
+        size=section_font_size,
         bold=True,
-        leading=17,
+        leading=16,
         color=heading_color,
     )
+    pdf.add_space(2)
     pdf.draw_table(
         headers=["Areas for Improvement"],
         rows=[
@@ -2963,7 +3187,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
             ["Action Plan"],
         ],
         col_widths=[full_width],
-        font_size=10.0,
+        font_size=report_font_size,
         header_bold=False,
         text_color=text_color,
         border_color=border_color,
@@ -2977,7 +3201,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
             "mentioned above. I understand that my signature below does not necessarily indicate agreement with "
             "the evaluation but confirms that I have been given the opportunity to discuss it with my supervisor."
         ),
-        size=10.0,
+        size=report_font_size,
         leading=14,
         color=text_color,
     )
@@ -2986,8 +3210,8 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
         headers=["SUPERVISOR"],
         rows=[[""]],
         col_widths=[full_width],
-        font_size=10.0,
-        header_bold=False,
+        font_size=report_font_size,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
@@ -3000,7 +3224,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
             ["Date Signed", ":", ""],
         ],
         col_widths=[120, 24, full_width - 144],
-        font_size=10.0,
+        font_size=report_font_size,
         header_bold=False,
         text_color=text_color,
         border_color=border_color,
@@ -3012,8 +3236,8 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
         headers=["FACULTY"],
         rows=[[""]],
         col_widths=[full_width],
-        font_size=10.0,
-        header_bold=False,
+        font_size=report_font_size,
+        header_bold=True,
         text_color=text_color,
         border_color=border_color,
         line_width=0.5,
@@ -3026,7 +3250,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
             ["Date Signed", ":", ""],
         ],
         col_widths=[120, 24, full_width - 144],
-        font_size=10.0,
+        font_size=report_font_size,
         header_bold=False,
         text_color=text_color,
         border_color=border_color,
@@ -3366,7 +3590,8 @@ def student_dashboard(request):
     if role_of(request.user) != "student":
         return redirect("home")
 
-    period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
+    open_periods = _sort_periods(EvaluationPeriod.objects.filter(is_open=True))
+    period = open_periods[0] if open_periods else None
 
     if request.method == "POST" and (request.POST.get("action") == "enroll_code" or request.POST.get("code")):
         code_value = (request.POST.get("code") or "").strip().upper()
@@ -3411,14 +3636,19 @@ def student_dashboard(request):
     )
     submission_count = len(submission_history)
     latest_submission = submission_history[0] if submission_history else None
-    pending_count = StudentEnrollment.objects.filter(
-        student=request.user,
-        is_submitted=False,
-    ).count()
-    enrollments = StudentEnrollment.objects.filter(
+    enrollments_qs = StudentEnrollment.objects.filter(
         student=request.user,
         is_submitted=False,
     ).select_related("offering", "offering__teacher", "period")
+    pending_count = enrollments_qs.count()
+    available_pending_count = enrollments_qs.filter(period__is_open=True).count()
+    enrollments = enrollments_qs.order_by(
+        "-period__is_open",
+        "-period__start_date",
+        "-period__id",
+        "offering__subject__subject_code",
+        "offering__id",
+    )
     enrollment_pagination = _paginate(request, list(enrollments), per_page=9, page_param="pending_page")
     history_pagination = _paginate(request, submission_history, per_page=10, page_param="history_page")
 
@@ -3428,10 +3658,13 @@ def student_dashboard(request):
         {
             "active": "dashboard",
             "period": period,
+            "open_periods": open_periods,
+            "open_period_count": len(open_periods),
             "submission_history": history_pagination["rows"],
             "submission_count": submission_count,
             "latest_submission": latest_submission,
             "pending_count": pending_count,
+            "available_pending_count": available_pending_count,
             "enrollments": enrollment_pagination["rows"],
             **_prefixed_pagination_context(enrollment_pagination, "pending"),
             **_prefixed_pagination_context(history_pagination, "history"),
@@ -4468,6 +4701,8 @@ def allowed_email_list(request):
         row.user_college = matched_profile.college.name if matched_profile and matched_profile.college else ""
         row.user_department = matched_profile.department.name if matched_profile and matched_profile.department else ""
         row.user_course = matched_profile.course.name if matched_profile and matched_profile.course else ""
+        row.user_faculty_rank = matched_profile.get_faculty_rank_display() if matched_profile and matched_profile.faculty_rank else ""
+        row.user_faculty_rank_value = matched_profile.faculty_rank if matched_profile else ""
         row.user_supervisor_type = (
             matched_profile.supervisor_type if matched_profile and matched_profile.supervisor_type else ""
         )
@@ -4529,6 +4764,7 @@ def allowed_email_list(request):
             "colleges": colleges,
             "filter_departments": filter_departments,
             "filter_courses": filter_courses,
+            "faculty_rank_choices": UserProfile.FACULTY_RANK_CHOICES,
         },
     )
 
@@ -5754,10 +5990,16 @@ def course_offering_list(request):
                     "semester_label": semester_label,
                     "rows": [],
                     "assignments_count": 0,
+                    "sections": set(),
                 },
             )
             group["rows"].append(row)
             group["assignments_count"] += len(row.offering_rows)
+            for offering in row.offering_rows:
+                offering.teacher.assignment_option_label = _teacher_assignment_option_label(offering.teacher)
+                section_value = (offering.section or "").strip()
+                if section_value:
+                    group["sections"].add(section_value)
 
         term_groups = [
             grouped_rows[key]
@@ -5766,16 +6008,28 @@ def course_offering_list(request):
                 key=lambda item: (_year_level_sort_value(item[0]), _semester_sort_value(item[1])),
             )
         ]
+        for group in term_groups:
+            group["sections"] = sorted(group["sections"])
 
     teaching_user_ids = offerings_scope.values_list("teacher_id", flat=True)
-    teacher_qs = User.objects.filter(
+    teacher_qs = User.objects.select_related("userprofile", "userprofile__college").filter(
         Q(role_assignments__role__role_name__in=("teacher", "supervisor")) | Q(id__in=teaching_user_ids)
     )
-    if actor_college:
-        teacher_qs = teacher_qs.filter(
-            Q(userprofile__college=actor_college) | Q(id__in=teaching_user_ids)
+    teachers = list(teacher_qs.distinct())
+    for teacher in teachers:
+        teacher.assignment_option_label = _teacher_assignment_option_label(teacher)
+    teachers.sort(
+        key=lambda teacher: (
+            0
+            if actor_college
+            and getattr(getattr(teacher, "userprofile", None), "college_id", None) == actor_college.id
+            else 1,
+            (getattr(getattr(getattr(teacher, "userprofile", None), "college", None), "name", "") or "").lower(),
+            (teacher.last_name or "").lower(),
+            (teacher.first_name or "").lower(),
+            (teacher.username or "").lower(),
         )
-    teachers = list(teacher_qs.distinct().order_by("last_name", "first_name", "username"))
+    )
 
     return render(
         request,
@@ -6239,7 +6493,6 @@ def evaluation_period_add(request):
 
     if request.method == "POST" and form.is_valid():
         obj = form.save()
-        _ensure_single_open_period(obj)
         messages.success(request, "Evaluation period created successfully.")
         return redirect("evaluation_period_list")
 
@@ -6261,7 +6514,6 @@ def evaluation_period_edit(request, pk):
 
     if request.method == "POST" and form.is_valid():
         obj = form.save()
-        _ensure_single_open_period(obj)
         messages.success(request, "Evaluation period updated successfully.")
         return redirect("evaluation_period_list")
 
@@ -6304,9 +6556,7 @@ def evaluation_period_toggle_open(request, pk):
     obj = get_object_or_404(EvaluationPeriod, pk=pk)
     obj.is_open = not obj.is_open
 
-    with transaction.atomic():
-        obj.save(update_fields=["is_open"])
-        _ensure_single_open_period(obj)
+    obj.save(update_fields=["is_open"])
 
     if obj.is_open:
         messages.success(request, f"{_period_label(obj)} is now OPEN.")
@@ -6468,6 +6718,7 @@ def teacher_ifer_report(request):
     ) = _selected_released_report(request, request.user)
 
     ifer = _build_ifer_data(request.user, period) if period else None
+    subject_rows = _build_teacher_subject_rows(request.user, period) if period and selected_release else []
     return render(
         request,
         "teacher/teacher_ifer_report.html",
@@ -6475,6 +6726,7 @@ def teacher_ifer_report(request):
             "active": "reports",
             "period": period,
             "ifer": ifer,
+            "subject_rows": subject_rows,
             "selected_release": selected_release,
             "released_reports": released_reports,
             "released_period_options": released_period_options,
@@ -6575,6 +6827,193 @@ def teacher_ifer_report_export_excel(request):
     response = HttpResponse(excel_xml, content_type="application/vnd.ms-excel; charset=utf-8")
     response["Content-Disposition"] = (
         f"attachment; filename=\"{_report_filename(filename_prefix, period, 'xls')}\""
+    )
+    return response
+
+
+@login_required
+def teacher_subject_report_export_pdf(request, offering_id):
+    if not _can_access_teacher_panel(request.user):
+        return redirect("home")
+
+    period, selected_release, _, _ = _selected_released_report(request, request.user)
+    if not period or not selected_release:
+        messages.error(
+            request,
+            "No released evaluation report is available yet. Please wait for the secretary to send it.",
+        )
+        return redirect("teacher_ifer_report")
+
+    offering_qs = _filter_offerings_to_period_term(
+        CourseOffering.objects.filter(teacher=request.user),
+        period,
+    )
+    offering = get_object_or_404(offering_qs, id=offering_id)
+
+    feedbacks = Feedback.objects.filter(
+        teacher=request.user,
+        evaluator_role="student",
+        offering=offering,
+        period=period,
+    ).order_by("-created_at")
+
+    total_responses = feedbacks.count()
+    avg_rating = feedbacks.aggregate(avg=Avg("computed_rating"))["avg"] or 0.0
+    avg_score = feedbacks.aggregate(avg=Avg("total_questionnaire_score"))["avg"] or 0.0
+    positive_count = feedbacks.filter(predicted_label__iexact="positive").count()
+    negative_count = feedbacks.filter(predicted_label__iexact="negative").count()
+    other_count = max(total_responses - positive_count - negative_count, 0)
+
+    teacher_name = request.user.get_full_name() or request.user.username
+    subject_name = f"{offering.course_code} - {offering.course_name}"
+    semester_label = offering.get_semester_display()
+    period_label = _period_label(period)
+
+    lines = [
+        "Per-Subject Evaluation Report",
+        f"Faculty: {teacher_name}",
+        f"Subject: {subject_name}",
+        f"Semester: {semester_label}",
+        f"Period: {period_label}",
+        f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        "",
+        "Summary",
+        f"Total student responses: {total_responses}",
+        f"Average SET rating: {avg_rating:.2f}",
+        f"Average questionnaire score: {avg_score:.2f}",
+        (
+            "Sentiment counts: "
+            f"Positive={positive_count}, Negative={negative_count}, Other={other_count}"
+        ),
+        "",
+    ]
+
+    submission_rows = []
+    for idx, fb in enumerate(feedbacks, start=1):
+        sentiment = (fb.predicted_label or "-").title()
+        submission_rows.append(
+            [
+                str(idx),
+                str(fb.total_questionnaire_score or 0),
+                f"{fb.computed_rating:.2f}",
+                sentiment,
+                fb.created_at.strftime("%Y-%m-%d"),
+            ]
+        )
+
+    lines.extend(
+        _build_pdf_table_lines(
+            title="Per-Submission Results",
+            subtitle="",
+            headers=["#", "Score", "Rating", "Sentiment", "Date"],
+            rows=submission_rows,
+            column_widths=[4, 10, 10, 14, 14],
+        )
+    )
+
+    comment_rows = [
+        fb.text.strip()
+        for fb in feedbacks
+        if fb.text and fb.text.strip() and fb.text.strip().lower() != "no additional comments."
+    ][:8]
+    if comment_rows:
+        lines.append("")
+        lines.append("Sample Comments")
+        for idx, text in enumerate(comment_rows, start=1):
+            flattened = " ".join(text.split())
+            lines.append(f"{idx}. {flattened[:160]}")
+
+    pdf_content = _build_pdf_from_lines(lines)
+    response = HttpResponse(pdf_content, content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f"attachment; filename=\"{_report_filename('subject_report', period, 'pdf')}\""
+    )
+    return response
+
+
+@login_required
+def teacher_subject_report_export_excel(request, offering_id):
+    if not _can_access_teacher_panel(request.user):
+        return redirect("home")
+
+    period, selected_release, _, _ = _selected_released_report(request, request.user)
+    if not period or not selected_release:
+        messages.error(
+            request,
+            "No released evaluation report is available yet. Please wait for the secretary to send it.",
+        )
+        return redirect("teacher_ifer_report")
+
+    offering_qs = _filter_offerings_to_period_term(
+        CourseOffering.objects.filter(teacher=request.user),
+        period,
+    )
+    offering = get_object_or_404(offering_qs, id=offering_id)
+
+    feedbacks = Feedback.objects.filter(
+        teacher=request.user,
+        evaluator_role="student",
+        offering=offering,
+        period=period,
+    ).order_by("-created_at")
+
+    total_responses = feedbacks.count()
+    avg_rating = feedbacks.aggregate(avg=Avg("computed_rating"))["avg"] or 0.0
+    avg_score = feedbacks.aggregate(avg=Avg("total_questionnaire_score"))["avg"] or 0.0
+    positive_count = feedbacks.filter(predicted_label__iexact="positive").count()
+    negative_count = feedbacks.filter(predicted_label__iexact="negative").count()
+    other_count = max(total_responses - positive_count - negative_count, 0)
+
+    teacher_name = request.user.get_full_name() or request.user.username
+    subject_name = f"{offering.course_code} - {offering.course_name}"
+    semester_label = offering.get_semester_display()
+    period_label = _period_label(period)
+
+    export_rows = []
+    for idx, fb in enumerate(feedbacks, start=1):
+        sentiment = (fb.predicted_label or "-").title()
+        comment = " ".join((fb.text or "").split())
+        export_rows.append(
+            [
+                idx,
+                fb.total_questionnaire_score or 0,
+                round(fb.computed_rating or 0, 2),
+                sentiment,
+                fb.created_at.strftime("%Y-%m-%d"),
+                comment[:220],
+            ]
+        )
+
+    export_rows.extend(
+        [
+            [],
+            ["Summary"],
+            ["Total student responses", total_responses],
+            ["Average SET rating", round(avg_rating, 2)],
+            ["Average questionnaire score", round(avg_score, 2)],
+            ["Positive sentiment", positive_count],
+            ["Negative sentiment", negative_count],
+            ["Other sentiment", other_count],
+        ]
+    )
+
+    subtitle = (
+        f"{teacher_name} | {subject_name} | Semester: {semester_label} | Period: {period_label}"
+    )
+    excel_xml = _build_excel_xml(
+        sheet_name="Subject Report",
+        title="Per-Subject Evaluation Report",
+        subtitle=subtitle,
+        headers=["#", "Score", "Rating", "Sentiment", "Date", "Comment"],
+        rows=export_rows,
+    )
+
+    response = HttpResponse(
+        excel_xml,
+        content_type="application/vnd.ms-excel; charset=utf-8",
+    )
+    response["Content-Disposition"] = (
+        f"attachment; filename=\"{_report_filename('subject_report', period, 'xls')}\""
     )
     return response
 
@@ -6709,6 +7148,13 @@ def admin_faculty_reports(request):
             row["pending_sentiment"] = 0
             row["can_download_report"] = False
 
+    selected_teacher_can_download_report = False
+    if selected_teacher:
+        selected_teacher_can_download_report = any(
+            row["teacher"].id == selected_teacher.id and row.get("can_download_report")
+            for row in rows
+        )
+
     pagination = _paginate(request, rows, per_page=10)
     rows = pagination["rows"]
 
@@ -6748,6 +7194,7 @@ def admin_faculty_reports(request):
             "selected_teacher_releases": selected_teacher_releases,
             "selected_teacher_approval": selected_teacher_approval,
             "selected_teacher_requires_approval": selected_teacher_requires_approval,
+            "selected_teacher_can_download_report": selected_teacher_can_download_report,
         },
     )
 
@@ -6837,6 +7284,10 @@ def admin_faculty_reports_export_pdf(request):
     period = _selected_period_from_request(request)
     actor_college = _admin_actor_college(request.user)
     rows = _build_faculty_report_rows(period, actor_college=actor_college)
+    rows, export_error = _filter_faculty_report_rows_for_export(request, rows)
+    if export_error:
+        messages.error(request, export_error)
+        return redirect("admin_faculty_reports")
     teaching_user_ids = set(
         _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
             "teacher_id",
@@ -6852,6 +7303,20 @@ def admin_faculty_reports_export_pdf(request):
             "Report export is available only after sentiment analysis and required dean approvals are complete.",
         )
         return redirect("admin_faculty_reports")
+    if (request.GET.get("teacher") or "").strip() and len(rows) == 1:
+        teacher = rows[0]["teacher"]
+        ifer = _build_ifer_data(teacher, period, actor_college=actor_college) if period else {}
+        try:
+            pdf_content = _build_individual_faculty_report_styled_pdf(teacher, period, ifer)
+        except Exception:
+            lines = _build_individual_faculty_report_pdf_lines(teacher, period, ifer)
+            pdf_content = _build_pdf_from_lines(lines)
+        response = HttpResponse(pdf_content, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f"attachment; filename=\"{_report_filename('evaluation_report', period, 'pdf')}\""
+        )
+        return response
+
     subtitle = f"Period: {_period_label(period)}" if period else "Period: N/A"
 
     export_rows = []
@@ -6890,6 +7355,10 @@ def admin_faculty_reports_export_excel(request):
     period = _selected_period_from_request(request)
     actor_college = _admin_actor_college(request.user)
     rows = _build_faculty_report_rows(period, actor_college=actor_college)
+    rows, export_error = _filter_faculty_report_rows_for_export(request, rows)
+    if export_error:
+        messages.error(request, export_error)
+        return redirect("admin_faculty_reports")
     teaching_user_ids = set(
         _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
             "teacher_id",
@@ -6905,6 +7374,62 @@ def admin_faculty_reports_export_excel(request):
             "Report export is available only after sentiment analysis and required dean approvals are complete.",
         )
         return redirect("admin_faculty_reports")
+    if (request.GET.get("teacher") or "").strip() and len(rows) == 1:
+        teacher = rows[0]["teacher"]
+        ifer = _build_ifer_data(teacher, period, actor_college=actor_college) if period else None
+        subtitle = f"Semester/Term: {_period_label(period)}"
+        export_rows = []
+        if ifer:
+            for row in ifer["rows"]:
+                offering = row["offering"]
+                year_level = (getattr(offering, "year_level", "") or "").strip()
+                section = (getattr(offering, "section", "") or "").strip()
+                class_section = f"{year_level}{section}" if (year_level or section) else "-"
+                export_rows.append(
+                    [
+                        row["seq"],
+                        offering.course_code,
+                        class_section,
+                        row["num_students"],
+                        round(row["avg_set_rating"], 2),
+                        round(row["weighted_set_score"], 2),
+                    ]
+                )
+            export_rows.append(
+                [
+                    "TOTAL",
+                    "",
+                    "",
+                    ifer["total_students"],
+                    "",
+                    round(ifer["total_weighted_set_score"], 2),
+                ]
+            )
+            export_rows.append([])
+            export_rows.append(["Overall SET Rating", round(ifer["overall_set_rating"], 2)])
+            export_rows.append(["SEF Rating", round(ifer["sef_rating"], 2)])
+            _append_excel_sentiment_summary(export_rows, ifer.get("sentiment_summary"), title="Sentiment Summary")
+
+        excel_xml = _build_excel_xml(
+            sheet_name="Evaluation Report",
+            title="Annex C - Individual Faculty Evaluation Report",
+            subtitle=subtitle,
+            headers=[
+                "Seq",
+                "Course Code",
+                "Class Section",
+                "Students",
+                "Avg SET",
+                "Weighted SET",
+            ],
+            rows=export_rows,
+        )
+        response = HttpResponse(excel_xml, content_type="application/vnd.ms-excel; charset=utf-8")
+        response["Content-Disposition"] = (
+            f"attachment; filename=\"{_report_filename('evaluation_report', period, 'xls')}\""
+        )
+        return response
+
     subtitle = f"Period: {_period_label(period)}" if period else "Period: N/A"
 
     export_rows = []
@@ -6943,7 +7468,7 @@ def admin_teacher_subject_report_export_pdf(request, teacher_id, offering_id):
     actor_college = _admin_actor_college(request.user)
     faculty_qs = _faculty_report_teachers_qs(period=period, actor_college=actor_college)
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
-    offering_qs = _filter_offerings_to_actor_college(CourseOffering.objects.all(), actor_college)
+    offering_qs = _faculty_report_offerings_qs(period=period, actor_college=actor_college)
     offering = get_object_or_404(offering_qs, id=offering_id, teacher=teacher)
     teaching_user_ids = set(
         _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
@@ -7049,7 +7574,7 @@ def admin_teacher_subject_report_export_excel(request, teacher_id, offering_id):
     actor_college = _admin_actor_college(request.user)
     faculty_qs = _faculty_report_teachers_qs(period=period, actor_college=actor_college)
     teacher = get_object_or_404(faculty_qs, id=teacher_id)
-    offering_qs = _filter_offerings_to_actor_college(CourseOffering.objects.all(), actor_college)
+    offering_qs = _faculty_report_offerings_qs(period=period, actor_college=actor_college)
     offering = get_object_or_404(offering_qs, id=offering_id, teacher=teacher)
     teaching_user_ids = set(
         _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
@@ -7179,8 +7704,15 @@ def supervisor_evaluate_teacher(request, teacher_id):
     if role_of(request.user) != "supervisor":
         return redirect("home")
 
-    period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
+    period_id = ((request.POST.get("period_id") or "").strip() or (request.GET.get("period") or "").strip())
+    period = EvaluationPeriod.objects.filter(id=int(period_id)).first() if period_id.isdigit() else None
     if not period:
+        period_options = _sort_periods(EvaluationPeriod.objects.all())
+        period, _, _ = _select_period_from_list(period_options, request)
+    if not period:
+        messages.error(request, "Evaluation period is closed.")
+        return redirect("supervisor_dashboard")
+    if not period.is_open:
         messages.error(request, "Evaluation period is closed.")
         return redirect("supervisor_dashboard")
 
@@ -7208,23 +7740,25 @@ def supervisor_evaluate_teacher(request, teacher_id):
         messages.warning(request, "You already submitted a supervisor evaluation for this faculty member.")
         return redirect("supervisor_dashboard")
 
+    evaluate_url = f"{reverse('supervisor_evaluate_teacher', args=[teacher.id])}?period={period.id}"
+
     if request.method == "POST":
         questionnaire_answers = []
         for question in questions:
             raw_value = (request.POST.get(f"q_{question.id}") or "").strip()
             if not raw_value:
                 messages.error(request, f"Please answer question #{question.order}.")
-                return redirect("supervisor_evaluate_teacher", teacher_id=teacher.id)
+                return redirect(evaluate_url)
 
             try:
                 rating = int(raw_value)
             except ValueError:
                 messages.error(request, f"Invalid answer in question #{question.order}.")
-                return redirect("supervisor_evaluate_teacher", teacher_id=teacher.id)
+                return redirect(evaluate_url)
 
             if rating < 1 or rating > 5:
                 messages.error(request, f"Rating must be from 1 to 5 for question #{question.order}.")
-                return redirect("supervisor_evaluate_teacher", teacher_id=teacher.id)
+                return redirect(evaluate_url)
 
             questionnaire_answers.append((question, rating))
 
@@ -7245,6 +7779,7 @@ def supervisor_evaluate_teacher(request, teacher_id):
             predicted_label=SENTIMENT_PENDING_LABEL,
             confidence=0.0,
         )
+        _invalidate_finalized_report_for_new_feedback(teacher, period)
 
         if questionnaire_answers:
             QuestionnaireResponse.objects.bulk_create(
@@ -7488,16 +8023,35 @@ def student_evaluate_offering(request, offering_id):
         return redirect("home")
 
     offering = get_object_or_404(CourseOffering, id=offering_id)
-    period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
+    period_id = ((request.POST.get("period_id") or "").strip() or (request.GET.get("period") or "").strip())
+    enrollment_qs = StudentEnrollment.objects.filter(
+        student=request.user,
+        offering=offering,
+    ).select_related("period")
+    if period_id.isdigit():
+        enrollment_qs = enrollment_qs.filter(period_id=int(period_id))
+    else:
+        enrollment_qs = enrollment_qs.filter(is_submitted=False, period__is_open=True)
+    enrollment = enrollment_qs.order_by("-period__start_date", "-period__id", "-id").first()
+    period = enrollment.period if enrollment else None
     questions = QuestionnaireQuestion.objects.filter(
         evaluator_type="student",
         is_active=True,
     ).order_by("order", "id")
     max_score = questions.count() * 5
+    evaluate_url = (
+        f"{reverse('student_evaluate_offering', args=[offering.id])}?period={period.id}"
+        if period
+        else reverse("student_evaluate_offering", args=[offering.id])
+    )
 
     if not period:
+        messages.error(request, "Please enter the class code before evaluating this subject.")
+        return redirect("student_dashboard")
+
+    if not period.is_open:
         messages.error(request, "Evaluation period is closed.")
-        return redirect("student_enter_code")
+        return redirect("student_dashboard")
 
     valid = EvaluationCode.objects.filter(
         offering=offering,
@@ -7508,13 +8062,8 @@ def student_evaluate_offering(request, offering_id):
         messages.error(request, "This subject is not open for evaluation or code is inactive.")
         return redirect("student_enter_code")
 
-    enrollment = StudentEnrollment.objects.filter(
-        student=request.user,
-        offering=offering,
-        period=period,
-    ).first()
-    if not enrollment:
-        messages.error(request, "Please enter the class code before evaluating this subject.")
+    if enrollment.is_submitted:
+        messages.warning(request, "You already submitted evaluation for this subject in the selected period.")
         return redirect("student_dashboard")
 
     already = Feedback.objects.filter(
@@ -7525,7 +8074,7 @@ def student_evaluate_offering(request, offering_id):
         period=period,
     ).exists()
     if already and request.method == "GET":
-        messages.warning(request, "You already submitted evaluation for this subject in the current period.")
+        messages.warning(request, "You already submitted evaluation for this subject in the selected period.")
         return redirect("student_dashboard")
 
     success = False
@@ -7540,17 +8089,17 @@ def student_evaluate_offering(request, offering_id):
             raw_value = (request.POST.get(f"q_{question.id}") or "").strip()
             if not raw_value:
                 messages.error(request, f"Please answer question #{question.order}.")
-                return redirect("student_evaluate_offering", offering_id=offering.id)
+                return redirect(evaluate_url)
 
             try:
                 rating = int(raw_value)
             except ValueError:
                 messages.error(request, f"Invalid answer in question #{question.order}.")
-                return redirect("student_evaluate_offering", offering_id=offering.id)
+                return redirect(evaluate_url)
 
             if rating < 1 or rating > 5:
                 messages.error(request, f"Rating must be from 1 to 5 for question #{question.order}.")
-                return redirect("student_evaluate_offering", offering_id=offering.id)
+                return redirect(evaluate_url)
 
             questionnaire_answers.append((question, rating))
 
@@ -7558,7 +8107,7 @@ def student_evaluate_offering(request, offering_id):
 
         if not text:
             messages.error(request, "Feedback comment is required.")
-            return redirect("student_evaluate_offering", offering_id=offering.id)
+            return redirect(evaluate_url)
 
         feedback = Feedback.objects.create(
             student=request.user,
@@ -7572,6 +8121,7 @@ def student_evaluate_offering(request, offering_id):
             predicted_label=SENTIMENT_PENDING_LABEL,
             confidence=0.0,
         )
+        _invalidate_finalized_report_for_new_feedback(offering.teacher, period)
 
         if questionnaire_answers:
             QuestionnaireResponse.objects.bulk_create(
@@ -7600,6 +8150,7 @@ def student_evaluate_offering(request, offering_id):
             "active": "code",
             "offering": offering,
             "period": period,
+            "enrollment": enrollment,
             "grouped_questions": _group_questionnaire(questions),
             "max_score": max_score,
             "success": success,

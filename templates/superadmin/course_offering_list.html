@@ -70,6 +70,10 @@
     flex-wrap: wrap;
   }
 
+  .copy-visible-notices-btn {
+    min-height: 34px;
+  }
+
   .offering-select-all {
     display: inline-flex;
     align-items: center;
@@ -605,6 +609,9 @@
     >
       <i data-lucide="wand-sparkles"></i>
     </button>
+    <button class="btn btn-outline-primary copy-visible-notices-btn" id="copy-visible-notices" type="button">
+      Copy Visible Notices
+    </button>
   </div>
   {% endif %}
 
@@ -670,6 +677,19 @@
           <span class="btn secondary generate-code-disabled" title="A code already exists for this class in the open period.">
             Generate Code
           </span>
+          <button
+            type="button"
+            class="btn btn-outline-primary js-copy-eval-notice"
+            data-code="{{ row.current_period_code.code_value|escape }}"
+            data-subject-code="{{ row.course_code|escape }}"
+            data-subject-title="{{ row.course_name|escape }}"
+            data-teacher="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
+            data-period="{{ open_period.display_label|escape }}"
+            data-year-level="{{ row.year_level|default:''|escape }}"
+            data-section="{{ row.section|default:''|escape }}"
+          >
+            Copy Notice
+          </button>
           {% else %}
           <a
             class="btn btn-outline-primary js-generate-code"
@@ -998,6 +1018,8 @@
     const generateSelectedButton = document.getElementById("generate-selected-codes");
     const deleteButtons = Array.from(document.querySelectorAll(".js-open-delete-modal"));
     const generateButtons = Array.from(document.querySelectorAll(".js-generate-code"));
+    const copyNoticeButtons = Array.from(document.querySelectorAll(".js-copy-eval-notice"));
+    const copyVisibleNoticesButton = document.getElementById("copy-visible-notices");
     const generateToast = document.getElementById("offering-code-toast");
     const deleteForm = document.getElementById("course-offering-delete-form");
     const deleteName = document.getElementById("course-offering-delete-name");
@@ -1162,13 +1184,157 @@
       }, 2600);
     };
 
+    const fallbackCopyText = (value) => {
+      const input = document.createElement("textarea");
+      input.value = value;
+      input.setAttribute("readonly", "");
+      input.style.position = "absolute";
+      input.style.left = "-9999px";
+      document.body.appendChild(input);
+      input.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(input);
+      return copied;
+    };
+
+    const buildEvaluationNotice = (button) => {
+      const subject = [button.dataset.subjectCode, button.dataset.subjectTitle].filter(Boolean).join(" - ");
+      const classLabel = [button.dataset.yearLevel, button.dataset.section].filter(Boolean).join(" ");
+      return [
+        "Good day, students.",
+        "",
+        "Please use the evaluation code below to access your teacher evaluation form.",
+        "",
+        `Subject: ${subject || "-"}`,
+        `Instructor: ${button.dataset.teacher || "-"}`,
+        `Class/Section: ${classLabel || "-"}`,
+        `Period: ${button.dataset.period || "-"}`,
+        `Evaluation Code: ${button.dataset.code || "-"}`,
+        "",
+        "Please submit your evaluation within the official evaluation period.",
+        "Thank you.",
+      ].join("\n");
+    };
+
+    const buildVisibleEvaluationNotices = () => {
+      const notices = Array.from(document.querySelectorAll(".js-copy-eval-notice"))
+        .filter((button) => (button.dataset.code || "").trim());
+      if (!notices.length) return "";
+
+      const period = notices[0].dataset.period || "-";
+      const lines = [
+        "Good day, students.",
+        "",
+        `Please use the evaluation codes below to access your teacher evaluation forms for ${period}.`,
+        "",
+      ];
+
+      notices.forEach((button, index) => {
+        const subject = [button.dataset.subjectCode, button.dataset.subjectTitle].filter(Boolean).join(" - ");
+        const classLabel = [button.dataset.yearLevel, button.dataset.section].filter(Boolean).join(" ");
+        lines.push(`${index + 1}. ${subject || "-"}`);
+        lines.push(`Instructor: ${button.dataset.teacher || "-"}`);
+        lines.push(`Class/Section: ${classLabel || "-"}`);
+        lines.push(`Evaluation Code: ${button.dataset.code || "-"}`);
+        lines.push("");
+      });
+
+      lines.push("Please submit all evaluations within the official evaluation period.");
+      lines.push("Thank you.");
+      return lines.join("\n");
+    };
+
+    const copyTextToClipboard = async (text) => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      return fallbackCopyText(text);
+    };
+
+    copyNoticeButtons.forEach((button) => {
+      button.addEventListener("click", async function () {
+        const notice = buildEvaluationNotice(button);
+        try {
+          if (!(await copyTextToClipboard(notice))) {
+            throw new Error("copy failed");
+          }
+          showGenerateToast("Official evaluation code notice copied.", "success");
+        } catch (error) {
+          if (fallbackCopyText(notice)) {
+            showGenerateToast("Official evaluation code notice copied.", "success");
+          } else {
+            showGenerateToast("Unable to copy notice.", "error");
+          }
+        }
+      });
+    });
+
+    if (copyVisibleNoticesButton) {
+      copyVisibleNoticesButton.addEventListener("click", async function () {
+        const notice = buildVisibleEvaluationNotices();
+        if (!notice) {
+          showGenerateToast("No generated codes found in the visible list.", "info");
+          return;
+        }
+        try {
+          if (!(await copyTextToClipboard(notice))) {
+            throw new Error("copy failed");
+          }
+          showGenerateToast("Visible evaluation code notices copied.", "success");
+        } catch (error) {
+          if (fallbackCopyText(notice)) {
+            showGenerateToast("Visible evaluation code notices copied.", "success");
+          } else {
+            showGenerateToast("Unable to copy notices.", "error");
+          }
+        }
+      });
+    }
+
     const replaceGenerateButtonWithDisabled = (button, hintText) => {
-      if (!button || !button.parentNode) return;
+      if (!button || !button.parentNode) return null;
       const locked = document.createElement("span");
       locked.className = "btn secondary generate-code-disabled";
       locked.title = hintText || "A code already exists for this class in the open period.";
       locked.textContent = "Generate Code";
       button.parentNode.replaceChild(locked, button);
+      return locked;
+    };
+
+    const appendCopyNoticeButton = (anchorNode, codeValue, detailTrigger) => {
+      if (!anchorNode || !anchorNode.parentNode || !codeValue) return;
+      if (anchorNode.parentNode.querySelector(".js-copy-eval-notice")) return;
+
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.className = "btn btn-outline-primary js-copy-eval-notice";
+      copyButton.textContent = "Copy Notice";
+      copyButton.dataset.code = codeValue;
+      copyButton.dataset.subjectCode = detailTrigger?.dataset.courseCode || "";
+      copyButton.dataset.subjectTitle = detailTrigger?.dataset.courseName || "";
+      copyButton.dataset.teacher = detailTrigger?.dataset.teacher || "";
+      copyButton.dataset.period = detailTrigger?.dataset.periodLabel || "";
+      copyButton.dataset.yearLevel = detailTrigger?.dataset.yearLevel || "";
+      copyButton.dataset.section = detailTrigger?.dataset.section || "";
+      copyButton.addEventListener("click", async function () {
+        const notice = buildEvaluationNotice(copyButton);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(notice);
+          } else if (!fallbackCopyText(notice)) {
+            throw new Error("copy failed");
+          }
+          showGenerateToast("Official evaluation code notice copied.", "success");
+        } catch (error) {
+          if (fallbackCopyText(notice)) {
+            showGenerateToast("Official evaluation code notice copied.", "success");
+          } else {
+            showGenerateToast("Unable to copy notice.", "error");
+          }
+        }
+      });
+      anchorNode.insertAdjacentElement("afterend", copyButton);
     };
 
     const getEligibleSelections = () => offeringSelectBoxes.filter((checkbox) => !checkbox.disabled);
@@ -1723,10 +1889,11 @@
               setDetailValues(detailTrigger.dataset);
             }
           }
-          replaceGenerateButtonWithDisabled(
+          const lockedButton = replaceGenerateButtonWithDisabled(
             button,
             "A code already exists for this class in the open period.",
           );
+          appendCopyNoticeButton(lockedButton, payload.code_value, detailTrigger);
           disableSelectionForOffering(offeringId);
         } catch (error) {
           showGenerateToast(error.message || "Unable to generate code right now.", "error");
@@ -1812,16 +1979,27 @@
                   setDetailValues(detailTrigger.dataset);
                 }
               }
-            }
 
-            const generateButton = document.querySelector(
-              `.js-generate-code[data-offering-id="${resolvedOfferingId}"]`,
-            );
-            if (generateButton) {
-              replaceGenerateButtonWithDisabled(
-                generateButton,
-                "A code already exists for this class in the open period.",
+              const generateButton = document.querySelector(
+                `.js-generate-code[data-offering-id="${resolvedOfferingId}"]`,
               );
+              if (generateButton) {
+                const lockedButton = replaceGenerateButtonWithDisabled(
+                  generateButton,
+                  "A code already exists for this class in the open period.",
+                );
+                appendCopyNoticeButton(lockedButton, payload.code_value, detailTrigger);
+              }
+            } else {
+              const generateButton = document.querySelector(
+                `.js-generate-code[data-offering-id="${resolvedOfferingId}"]`,
+              );
+              if (generateButton) {
+                replaceGenerateButtonWithDisabled(
+                  generateButton,
+                  "A code already exists for this class in the open period.",
+                );
+              }
             }
             disableSelectionForOffering(resolvedOfferingId);
           } catch (error) {

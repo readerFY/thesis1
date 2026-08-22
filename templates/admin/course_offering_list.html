@@ -361,6 +361,41 @@
     border: 1px solid rgba(34, 197, 94, 0.26);
   }
 
+  .distribution-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1400;
+    display: none;
+    max-width: 360px;
+    border-radius: 12px;
+    border: 1px solid rgba(16, 185, 129, 0.24);
+    background: #fff;
+    box-shadow: 0 16px 30px rgba(15, 23, 42, 0.16);
+    color: #065f46;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 11px 13px;
+  }
+
+  .distribution-toast.show {
+    display: block;
+  }
+
+  .term-copy-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .term-copy-actions select {
+    width: auto;
+    min-width: 210px;
+  }
+
   .offering-assignment-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -376,6 +411,10 @@
   .term-table th,
   .term-table td {
     vertical-align: middle;
+  }
+
+  .term-table tr[id] {
+    scroll-margin-top: 96px;
   }
 
   .term-table th:nth-child(1),
@@ -598,6 +637,19 @@
 
     <div id="course-offering-term-{{ forloop.counter }}" class="collapse {% if forloop.first %}show{% endif %}">
       <div class="term-body">
+        <div class="term-copy-actions">
+          <select
+            class="form-select form-select-sm js-copy-group-eval-notice"
+            aria-label="Copy group notice by section"
+            data-group-label="Year {{ group.year_label }} | Semester {{ group.semester_label }}"
+          >
+            <option value="">Copy Notice...</option>
+            <option value="__all__">All Sections</option>
+            {% for section in group.sections %}
+            <option value="{{ section }}">{{ section }}</option>
+            {% endfor %}
+          </select>
+        </div>
         <div class="course-table-scroll table-responsive">
           <table class="term-table table table-hover align-middle">
             <thead>
@@ -614,7 +666,7 @@
               {% for row in group.rows %}
                 {% if row.offering_rows %}
                   {% for offering in row.offering_rows %}
-                  <tr>
+                  <tr id="subject-row-{{ row.id }}">
                     <td><b>{{ row.subject_code }}</b></td>
                     <td>{{ row.subject_title }}</td>
                     <td>{% if row.course.code %}{{ row.course.code }} - {% endif %}{{ row.course.name }}</td>
@@ -645,6 +697,21 @@
                         {% if selected_period and selected_period.is_open %}
                           {% if offering.current_period_code %}
                           <span class="offering-code-badge" title="Code for selected period">{{ offering.current_period_code.code_value }}</span>
+                          <button
+                            type="button"
+                            class="subject-inline-action js-copy-eval-notice"
+                            title="Copy Official Code Notice"
+                            aria-label="Copy Official Code Notice"
+                            data-code="{{ offering.current_period_code.code_value|escape }}"
+                            data-subject-code="{{ row.subject_code|escape }}"
+                            data-subject-title="{{ row.subject_title|escape }}"
+                            data-teacher="{{ offering.teacher.get_full_name|default:offering.teacher.username|escape }}"
+                            data-period="{{ selected_period.display_label|escape }}"
+                            data-year-level="{{ offering.year_level|default:''|escape }}"
+                            data-section="{{ offering.section|default:''|escape }}"
+                          >
+                            <i data-lucide="copy"></i>
+                          </button>
                           {% else %}
                           <a
                             class="subject-inline-action"
@@ -670,7 +737,7 @@
                   </tr>
                   {% endfor %}
                 {% else %}
-                <tr>
+                <tr id="subject-row-{{ row.id }}">
                   <td><b>{{ row.subject_code }}</b></td>
                   <td>{{ row.subject_title }}</td>
                   <td>{% if row.course.code %}{{ row.course.code }} - {% endif %}{{ row.course.name }}</td>
@@ -706,6 +773,8 @@
   <div class="text-secondary mt-3">No assigned subjects found for this evaluation period. Ask the superadmin to configure Curriculum Assignment first.</div>
   {% endfor %}
 </div>
+
+<div id="distribution-toast" class="distribution-toast" role="status" aria-live="polite"></div>
 
 {% for row in rows %}
   {% if row.has_assignable_semester %}
@@ -747,7 +816,7 @@
               <datalist id="teacher-options-add-{{ row.id }}">
                 {% for teacher in teachers %}
                 <option
-                  value="{{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})"
+                  value="{{ teacher.assignment_option_label }}"
                   data-teacher-id="{{ teacher.id }}"
                 ></option>
                 {% endfor %}
@@ -807,14 +876,14 @@
                   list="teacher-options-edit-{{ offering.id }}"
                   placeholder="Type to search teacher..."
                   autocomplete="off"
-                  value="{{ offering.teacher.get_full_name|default:offering.teacher.username }} ({{ offering.teacher.username }})"
+                  value="{{ offering.teacher.assignment_option_label }}"
                   required
                 />
                 <input type="hidden" class="js-teacher-hidden-input" name="teacher" value="{{ offering.teacher_id }}" />
                 <datalist id="teacher-options-edit-{{ offering.id }}">
                   {% for teacher in teachers %}
                   <option
-                    value="{{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})"
+                    value="{{ teacher.assignment_option_label }}"
                     data-teacher-id="{{ teacher.id }}"
                   ></option>
                   {% endfor %}
@@ -857,6 +926,7 @@
           <input type="hidden" name="period" value="{{ selected_period_id }}" />
           <input type="hidden" name="course_filter" value="{{ selected_course_id }}" />
           <input type="hidden" name="curriculum" value="{{ row.curriculum_id }}" />
+          <input type="hidden" name="subject" value="{{ row.id }}" />
           <input type="hidden" name="academic_year" value="{% if academic_year_filter %}{{ academic_year_filter }}{% else %}{{ offering.academic_year }}{% endif %}" />
           <div class="edit-actions">
             <button type="button" class="btn secondary js-modal-close">Cancel</button>
@@ -878,6 +948,9 @@
     const teacherComboboxes = Array.from(document.querySelectorAll(".js-teacher-combobox"));
     const termToggles = Array.from(document.querySelectorAll(".term-toggle[data-bs-toggle='collapse']"));
     const autoSubmitControls = Array.from(document.querySelectorAll(".js-auto-submit"));
+    const copyNoticeButtons = Array.from(document.querySelectorAll(".js-copy-eval-notice"));
+    const copyGroupNoticeButtons = Array.from(document.querySelectorAll(".js-copy-group-eval-notice"));
+    const distributionToast = document.getElementById("distribution-toast");
     const termStateStorageKey = [
       "courseOfferingTermCollapseState",
       window.location.pathname,
@@ -886,13 +959,16 @@
       new URLSearchParams(window.location.search).get("q") || "",
     ].join(":");
 
-    const saveScrollPosition = () => {
+    const saveScrollPosition = (form) => {
+      const subjectInput = form ? form.querySelector('input[name="subject"]') : null;
+      const targetId = subjectInput && subjectInput.value ? `subject-row-${subjectInput.value}` : "";
       try {
         sessionStorage.setItem(
           scrollStorageKey,
           JSON.stringify({
             path: window.location.pathname,
             y: window.scrollY || 0,
+            targetId,
             savedAt: Date.now(),
           }),
         );
@@ -912,21 +988,162 @@
 
       const age = Date.now() - Number(payload.savedAt || 0);
       const targetY = Number(payload.y);
+      const targetId = String(payload.targetId || "");
       try {
         sessionStorage.removeItem(scrollStorageKey);
       } catch (error) {
         // Ignore storage failures.
       }
 
-      if (!Number.isFinite(targetY) || targetY < 0) return;
       if (!Number.isFinite(age) || age > scrollMaxAgeMs) return;
 
-      const applyScroll = () => window.scrollTo(0, targetY);
+      const applyScroll = () => {
+        const target = targetId ? document.getElementById(targetId) : null;
+        if (target) {
+          target.scrollIntoView({ block: "center" });
+          return;
+        }
+        if (Number.isFinite(targetY) && targetY >= 0) {
+          window.scrollTo(0, targetY);
+        }
+      };
       applyScroll();
       window.requestAnimationFrame(applyScroll);
     };
 
-    restoreScrollPosition();
+    const showDistributionToast = (message) => {
+      if (!distributionToast) return;
+      distributionToast.textContent = message;
+      distributionToast.classList.add("show");
+      window.clearTimeout(distributionToast._hideTimer);
+      distributionToast._hideTimer = window.setTimeout(() => {
+        distributionToast.classList.remove("show");
+      }, 2200);
+    };
+
+    const fallbackCopyText = (value) => {
+      const input = document.createElement("textarea");
+      input.value = value;
+      input.setAttribute("readonly", "");
+      input.style.position = "absolute";
+      input.style.left = "-9999px";
+      document.body.appendChild(input);
+      input.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(input);
+      return copied;
+    };
+
+    const buildEvaluationNotice = (button) => {
+      const subject = [button.dataset.subjectCode, button.dataset.subjectTitle].filter(Boolean).join(" - ");
+      const classLabel = [button.dataset.yearLevel, button.dataset.section].filter(Boolean).join(" ");
+      return [
+        "Good day, students.",
+        "",
+        "Please use the evaluation code below to access your teacher evaluation form.",
+        "",
+        `Subject: ${subject || "-"}`,
+        `Instructor: ${button.dataset.teacher || "-"}`,
+        `Class/Section: ${classLabel || "-"}`,
+        `Period: ${button.dataset.period || "-"}`,
+        `Evaluation Code: ${button.dataset.code || "-"}`,
+        "",
+        "Please submit your evaluation within the official evaluation period.",
+        "Thank you.",
+      ].join("\n");
+    };
+
+    const buildGroupEvaluationNotice = (control) => {
+      const termBody = control.closest(".term-body");
+      const selectedSection = (control.value || "").trim();
+      if (!selectedSection) return "";
+      const notices = termBody ? Array.from(termBody.querySelectorAll(".js-copy-eval-notice")) : [];
+      const codedNotices = notices.filter((noticeButton) => {
+        const hasCode = (noticeButton.dataset.code || "").trim();
+        const noticeSection = (noticeButton.dataset.section || "").trim();
+        return hasCode && (selectedSection === "__all__" || noticeSection === selectedSection);
+      });
+      if (!codedNotices.length) return "";
+
+      const period = codedNotices[0].dataset.period || "-";
+      const groupLabel = selectedSection === "__all__"
+        ? control.dataset.groupLabel || "Evaluation Codes"
+        : `${control.dataset.groupLabel || "Evaluation Codes"} | Section ${selectedSection}`;
+      const lines = [
+        "Good day, students.",
+        "",
+        `Please use the evaluation codes below to access your teacher evaluation forms for ${period}.`,
+        "",
+        groupLabel,
+        "",
+      ];
+
+      codedNotices.forEach((noticeButton, index) => {
+        const subject = [noticeButton.dataset.subjectCode, noticeButton.dataset.subjectTitle].filter(Boolean).join(" - ");
+        const classLabel = [noticeButton.dataset.yearLevel, noticeButton.dataset.section].filter(Boolean).join(" ");
+        lines.push(`${index + 1}. ${subject || "-"}`);
+        lines.push(`Instructor: ${noticeButton.dataset.teacher || "-"}`);
+        lines.push(`Class/Section: ${classLabel || "-"}`);
+        lines.push(`Evaluation Code: ${noticeButton.dataset.code || "-"}`);
+        lines.push("");
+      });
+
+      lines.push("Please submit all evaluations within the official evaluation period.");
+      lines.push("Thank you.");
+      return lines.join("\n");
+    };
+
+    const copyTextToClipboard = async (text) => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      return fallbackCopyText(text);
+    };
+
+    copyNoticeButtons.forEach((button) => {
+      button.addEventListener("click", async function () {
+        const notice = buildEvaluationNotice(button);
+        try {
+          if (!(await copyTextToClipboard(notice))) {
+            throw new Error("copy failed");
+          }
+          showDistributionToast("Official evaluation code notice copied.");
+        } catch (error) {
+          if (fallbackCopyText(notice)) {
+            showDistributionToast("Official evaluation code notice copied.");
+          } else {
+            showDistributionToast("Unable to copy notice.");
+          }
+        }
+      });
+    });
+
+    copyGroupNoticeButtons.forEach((button) => {
+      button.addEventListener("change", async function () {
+        const notice = buildGroupEvaluationNotice(button);
+        const selectedSection = (button.value || "").trim();
+        if (!selectedSection) return;
+        if (!notice) {
+          showDistributionToast(selectedSection === "__all__" ? "No generated codes found in this group." : `No generated codes found for section ${selectedSection}.`);
+          button.value = "";
+          return;
+        }
+        try {
+          if (!(await copyTextToClipboard(notice))) {
+            throw new Error("copy failed");
+          }
+          showDistributionToast("Official group evaluation code notice copied.");
+        } catch (error) {
+          if (fallbackCopyText(notice)) {
+            showDistributionToast("Official group evaluation code notice copied.");
+          } else {
+            showDistributionToast("Unable to copy group notice.");
+          }
+        }
+        button.value = "";
+      });
+    });
 
     autoSubmitControls.forEach((control) => {
       control.addEventListener("change", function () {
@@ -976,6 +1193,7 @@
     };
 
     restoreTermCollapseState();
+    restoreScrollPosition();
 
     termToggles.forEach((toggle) => {
       const id = getTermCollapseId(toggle);
@@ -988,10 +1206,34 @@
     teacherComboboxes.forEach((combobox) => {
       const teacherInput = combobox.querySelector(".js-teacher-input");
       const hiddenInput = combobox.querySelector(".js-teacher-hidden-input");
+      const datalist = combobox.querySelector("datalist");
+      const datalistId = datalist ? datalist.id : "";
+      const teacherOptions = Array.from(combobox.querySelectorAll("datalist option")).map((option) => ({
+        value: option.value,
+        teacherId: option.dataset.teacherId || "",
+      }));
       const optionMap = new Map(
-        Array.from(combobox.querySelectorAll("datalist option")).map((option) => [option.value, option.dataset.teacherId || ""]),
+        teacherOptions.map((option) => [option.value, option.teacherId]),
       );
-      if (!teacherInput || !hiddenInput) return;
+      if (!teacherInput || !hiddenInput || !datalist) return;
+
+      const renderTeacherOptions = (allowSuggestions = false) => {
+        const typedValue = teacherInput.value.trim();
+        datalist.replaceChildren();
+        if (!typedValue || !allowSuggestions) {
+          teacherInput.removeAttribute("list");
+          return;
+        }
+
+        teacherInput.setAttribute("list", datalistId);
+
+        teacherOptions.forEach((teacherOption) => {
+          const option = document.createElement("option");
+          option.value = teacherOption.value;
+          option.dataset.teacherId = teacherOption.teacherId;
+          datalist.appendChild(option);
+        });
+      };
 
       const syncTeacherSelection = () => {
         const typedValue = teacherInput.value.trim();
@@ -1009,7 +1251,13 @@
         teacherInput.setCustomValidity("");
       };
 
-      teacherInput.addEventListener("input", syncTeacherSelection);
+      teacherInput.addEventListener("focus", function () {
+        renderTeacherOptions(false);
+      });
+      teacherInput.addEventListener("input", function () {
+        renderTeacherOptions(true);
+        syncTeacherSelection();
+      });
       teacherInput.addEventListener("change", syncTeacherSelection);
       teacherInput.addEventListener("blur", syncTeacherSelection);
 
@@ -1025,6 +1273,7 @@
         });
       }
 
+      renderTeacherOptions(false);
       syncTeacherSelection();
     });
 
@@ -1065,7 +1314,7 @@
 
     offeringForms.forEach((form) => {
       form.addEventListener("submit", function () {
-        saveScrollPosition();
+        saveScrollPosition(form);
         saveTermCollapseState();
       });
     });

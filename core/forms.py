@@ -52,6 +52,7 @@ class AllowedEmailAdminEditForm(forms.Form):
     PROVISIONABLE_ROLES = {"teacher", "admin", "supervisor", "superadmin"}
     ACADEMIC_ASSIGNABLE_ROLES = {"student", "teacher", "admin", "supervisor"}
     SUPERVISOR_TYPE_CHOICES = [("", "Select Supervisor Type")] + list(UserProfile.SUPERVISOR_TYPE_CHOICES)
+    FACULTY_RANK_CHOICES = [("", "Select Faculty Rank")] + list(UserProfile.FACULTY_RANK_CHOICES)
 
     email = forms.EmailField(
         required=True,
@@ -95,6 +96,10 @@ class AllowedEmailAdminEditForm(forms.Form):
         required=False,
         empty_label="Select Course",
     )
+    faculty_rank = forms.ChoiceField(
+        choices=FACULTY_RANK_CHOICES,
+        required=False,
+    )
 
     def __init__(
         self,
@@ -131,6 +136,7 @@ class AllowedEmailAdminEditForm(forms.Form):
             selected_department = profile.department
             selected_course = profile.course
             initial.setdefault("supervisor_type", (profile.supervisor_type or "").strip())
+            initial.setdefault("faculty_rank", (profile.faculty_rank or "").strip())
 
         if selected_college:
             initial.setdefault("college", selected_college)
@@ -180,6 +186,11 @@ class AllowedEmailAdminEditForm(forms.Form):
         if not can_assign_supervisor_type:
             self.fields["supervisor_type"].disabled = True
             self.fields["supervisor_type"].required = False
+
+        can_assign_faculty_rank = requested_role in {"teacher", "supervisor"}
+        if not can_assign_faculty_rank:
+            self.fields["faculty_rank"].disabled = True
+            self.fields["faculty_rank"].required = False
 
         can_assign_academic_fields = bool(self.user) or (requested_role in {"teacher", "admin", "supervisor"})
         if not can_assign_academic_fields:
@@ -290,6 +301,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                 profile, _ = UserProfile.objects.get_or_create(user=self.user)
                 selected_role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if selected_role == "supervisor" else ""
+                profile.faculty_rank = self.cleaned_data.get("faculty_rank", "") if selected_role in {"teacher", "supervisor"} else ""
                 set_user_roles(
                     self.user,
                     [selected_role],
@@ -307,7 +319,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                     profile.college = None
                     profile.department = None
                     profile.course = None
-                profile.save(update_fields=["supervisor_type", "college", "department", "course"])
+                profile.save(update_fields=["supervisor_type", "college", "department", "course", "faculty_rank"])
             else:
                 role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 if role in self.PROVISIONABLE_ROLES:
@@ -322,6 +334,7 @@ class AllowedEmailAdminEditForm(forms.Form):
 
                     profile, _ = UserProfile.objects.get_or_create(user=new_user)
                     profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if role == "supervisor" else ""
+                    profile.faculty_rank = self.cleaned_data.get("faculty_rank", "") if role in {"teacher", "supervisor"} else ""
                     set_user_roles(
                         new_user,
                         [role],
@@ -338,7 +351,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                         profile.college = None
                         profile.department = None
                         profile.course = None
-                    profile.save(update_fields=["supervisor_type", "college", "department", "course"])
+                    profile.save(update_fields=["supervisor_type", "college", "department", "course", "faculty_rank"])
 
                     self.allowed.is_registered = True
                     self.allowed.save(update_fields=["is_registered"])

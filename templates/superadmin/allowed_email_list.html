@@ -677,6 +677,10 @@ secretary@bisu.edu.ph,admin</pre>
         <div class="user-detail-value">{{ r.user_course|default:"-" }}</div>
       </div>
       <div class="user-detail-item">
+        <span class="edit-label">Faculty Rank</span>
+        <div class="user-detail-value">{{ r.user_faculty_rank|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
         <span class="edit-label">Supervisor Type</span>
         <div class="user-detail-value">{{ r.user_supervisor_type|default:"-" }}</div>
       </div>
@@ -771,6 +775,23 @@ secretary@bisu.edu.ph,admin</pre>
             value="{{ r.user_last_name }}"
             {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
           />
+        </div>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
+          <label class="edit-label" for="user-faculty-rank-{{ r.pk }}">Faculty Rank</label>
+          <select
+            id="user-faculty-rank-{{ r.pk }}"
+            class="form-select"
+            name="faculty_rank"
+            {% if r.allowed_type != "teacher" and r.allowed_type != "supervisor" %}disabled{% endif %}
+          >
+            <option value="">Select Faculty Rank</option>
+            {% for value, label in faculty_rank_choices %}
+            <option value="{{ value }}" {% if r.user_faculty_rank_value == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
         </div>
       </div>
 

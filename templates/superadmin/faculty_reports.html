@@ -132,6 +132,38 @@
     border-color: var(--border);
     color: #64748b;
   }
+  .subject-report-card {
+    width: 100%;
+    min-width: 0;
+  }
+  .subject-report-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .subject-report-row {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+  .subject-report-title {
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1.25;
+  }
+  .subject-report-meta {
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 3px;
+  }
   .period-mini {
     display: inline-flex;
     align-items: center;
@@ -186,6 +218,9 @@
     }
   }
   @media (max-width: 980px) {
+    .subject-report-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .faculty-name {
       font-size: 16px;
     }
@@ -365,6 +400,76 @@
       </div>
       {% include "includes/pagination_controls.html" %}
     </div>
+
+    {% if selected_teacher %}
+    <div class="card subject-report-card">
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <div>
+          <div class="text-secondary small fw-bold text-uppercase">
+            Per-Subject Reports
+          </div>
+          <div class="text-secondary">
+            {{ selected_teacher.get_full_name|default:selected_teacher.username }}
+          </div>
+        </div>
+        {% if period and selected_teacher_can_download_report %}
+        <span class="faculty-status-pill">Ready</span>
+        {% elif period %}
+        <span class="faculty-status-pill pending">Unavailable</span>
+        {% endif %}
+      </div>
+      <div class="subject-report-list">
+        {% for subject_row in subject_rows %}
+        <div class="subject-report-row">
+          <div>
+            <div class="subject-report-title">
+              {{ subject_row.offering.course_code }} - {{ subject_row.offering.course_name }}
+            </div>
+            <div class="subject-report-meta">
+              Section:
+              {% if subject_row.offering.year_level or subject_row.offering.section %}
+                {{ subject_row.offering.year_level }}{{ subject_row.offering.section }}
+              {% else %}
+                -
+              {% endif %}
+              · Respondents: {{ subject_row.set_respondents }}
+              · Avg SET: {{ subject_row.avg_set_rating|floatformat:2 }}
+            </div>
+          </div>
+          <div class="action-icons">
+            {% if period and selected_teacher_can_download_report %}
+            <a
+              class="report-icon-btn"
+              href="{% url 'admin_teacher_subject_report_export_pdf' selected_teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Download subject report PDF"
+              aria-label="Download subject report PDF"
+            >
+              <i data-lucide="file-text"></i>
+            </a>
+            <a
+              class="report-icon-btn"
+              href="{% url 'admin_teacher_subject_report_export_excel' selected_teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Download subject report Excel"
+              aria-label="Download subject report Excel"
+            >
+              <i data-lucide="table"></i>
+            </a>
+            {% else %}
+            <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
+              <i data-lucide="file-text"></i>
+            </button>
+            <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
+              <i data-lucide="table"></i>
+            </button>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <div class="text-secondary">No subjects found for this faculty member in the selected period.</div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

@@ -320,7 +320,7 @@
 
         <div class="teacher-action-row">
           {% if period and period.is_open %}
-          <a class="btn btn-primary" href="{% url 'supervisor_evaluate_teacher' row.teacher.id %}">Evaluate</a>
+          <a class="btn btn-primary" href="{% url 'supervisor_evaluate_teacher' row.teacher.id %}?period={{ period.id }}">Evaluate</a>
           {% else %}
           <span class="muted">Evaluation period is closed</span>
           {% endif %}

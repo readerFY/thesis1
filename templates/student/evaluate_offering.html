@@ -233,24 +233,112 @@
   }
 
   .success-card {
-    margin-top: 14px;
-    border-radius: 14px;
-    border: 1px solid rgba(16, 185, 129, 0.25);
-    background: linear-gradient(180deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0.06));
-    color: #065f46;
-    padding: 12px 13px;
-    font-weight: 700;
+    text-align: center;
   }
 
-  .formula-card {
-    margin-top: 10px;
-    border-radius: 14px;
-    border: 1px solid rgba(59, 130, 246, 0.22);
-    background: linear-gradient(180deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.06));
-    padding: 12px 13px;
-    color: #1e3a8a;
-    line-height: 1.45;
-    font-size: 13px;
+  .success-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(2px);
+  }
+
+  .success-modal-card {
+    position: relative;
+    overflow: hidden;
+    width: min(430px, 100%);
+    border-radius: 18px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(220px 130px at 100% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(180deg, #ffffff 0%, #fbf8ff 100%);
+    box-shadow: 0 26px 52px rgba(15, 23, 42, 0.28);
+    padding: 26px 22px 22px;
+    text-align: center;
+    animation: successModalIn 0.22s ease-out both;
+  }
+
+  .success-burst {
+    position: relative;
+    width: 92px;
+    height: 92px;
+    margin: 0 auto 12px;
+  }
+
+  .success-burst-dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--dot-color);
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-8px);
+    animation: successBurst 1.05s ease-out infinite;
+    animation-delay: var(--delay);
+  }
+
+  .success-check {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 999px;
+    border: 1px solid rgba(16, 185, 129, 0.26);
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+    font-size: 30px;
+    font-weight: 900;
+    transform: translate(-50%, -50%);
+  }
+
+  .success-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: 22px;
+    line-height: 1.18;
+  }
+
+  .success-modal-actions {
+    margin-top: 16px;
+  }
+
+  .success-modal-actions .btn {
+    min-width: 180px;
+  }
+
+  @keyframes successModalIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes successBurst {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-8px) scale(0.7);
+    }
+    22% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-44px) scale(1);
+    }
   }
 
   @media (max-width: 860px) {
@@ -293,18 +381,30 @@
   </section>
 
   {% if success %}
-  <div class="success-card alert alert-success mb-0">Evaluation submitted successfully.</div>
-  <div class="formula-card alert alert-primary mb-0">
-    <div>Total Score: <b>{{ submitted_total_score }}</b> / {{ max_score }}</div>
-    <div>Computed Rating: <b>{{ submitted_computed_rating|floatformat:2 }}</b></div>
-    <div>Formula: Rating = (Total Score / {{ max_score }}) x 100</div>
-  </div>
-  <div class="eval-actions">
-    <a class="btn btn-primary" href="{% url 'student_dashboard' %}">Back to Dashboard</a>
+  <div class="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-title">
+    <div class="success-modal-card success-card">
+      <div class="success-burst" aria-hidden="true">
+        <span class="success-burst-dot" style="--angle: 0deg; --delay: 0s; --dot-color: #f59e0b"></span>
+        <span class="success-burst-dot" style="--angle: 35deg; --delay: 0.05s; --dot-color: #81007b"></span>
+        <span class="success-burst-dot" style="--angle: 70deg; --delay: 0.1s; --dot-color: #10b981"></span>
+        <span class="success-burst-dot" style="--angle: 110deg; --delay: 0.02s; --dot-color: #3b82f6"></span>
+        <span class="success-burst-dot" style="--angle: 150deg; --delay: 0.08s; --dot-color: #f59e0b"></span>
+        <span class="success-burst-dot" style="--angle: 190deg; --delay: 0.12s; --dot-color: #81007b"></span>
+        <span class="success-burst-dot" style="--angle: 235deg; --delay: 0.06s; --dot-color: #10b981"></span>
+        <span class="success-burst-dot" style="--angle: 280deg; --delay: 0.14s; --dot-color: #3b82f6"></span>
+        <span class="success-burst-dot" style="--angle: 320deg; --delay: 0.03s; --dot-color: #f59e0b"></span>
+        <span class="success-check">✓</span>
+      </div>
+      <h3 class="success-title" id="success-title">Evaluation submitted successfully.</h3>
+      <div class="success-modal-actions">
+        <a class="btn btn-primary" href="{% url 'student_dashboard' %}" autofocus>Back to Dashboard</a>
+      </div>
+    </div>
   </div>
   {% else %}
   <form method="post" class="set-panel card shadow-sm">
     {% csrf_token %}
+    <input type="hidden" name="period_id" value="{{ period.id }}" />
 
     {% if grouped_questions %}
     <div class="set-head">

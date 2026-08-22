@@ -200,10 +200,101 @@
     color: #0f172a;
   }
 
+  .subject-period-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .subject-period-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .subject-period-status.open {
+    color: #047857;
+    border: 1px solid rgba(4, 120, 87, 0.22);
+    background: rgba(16, 185, 129, 0.1);
+  }
+
+  .subject-period-status.closed {
+    color: #b45309;
+    border: 1px solid rgba(180, 83, 9, 0.24);
+    background: rgba(245, 158, 11, 0.1);
+  }
+
   .subject-card .btn {
     width: 100%;
     text-align: center;
     padding: 10px 12px;
+  }
+
+  .closed-action-wrap {
+    position: relative;
+  }
+
+  .period-closed-btn {
+    width: 100%;
+    text-align: center;
+    padding: 10px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.34);
+    background: #f8fafc;
+    color: #64748b;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .period-closed-btn:hover {
+    border-color: rgba(180, 83, 9, 0.28);
+    background: rgba(245, 158, 11, 0.08);
+    color: #92400e;
+  }
+
+  .closed-period-note {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    z-index: 4;
+    width: min(280px, calc(100vw - 48px));
+    transform: translateX(-50%) translateY(4px);
+    opacity: 0;
+    pointer-events: none;
+    border-radius: 12px;
+    border: 1px solid rgba(129, 0, 123, 0.18);
+    background: #fff;
+    box-shadow: 0 16px 28px rgba(15, 23, 42, 0.16);
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 10px 11px;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+
+  .closed-period-note.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .closed-period-note::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 10px;
+    height: 10px;
+    transform: translate(-50%, -5px) rotate(45deg);
+    border-right: 1px solid rgba(129, 0, 123, 0.18);
+    border-bottom: 1px solid rgba(129, 0, 123, 0.18);
+    background: #fff;
   }
 
   .empty-state {
@@ -400,21 +491,87 @@
         <p class="subject-name">{{ e.offering.course_name }}</p>
         <div class="subject-meta small">
           <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
-          <div>Period: <b>{{ e.period.display_label }}</b></div>
+          <div class="subject-period-row">
+            <span>Period: <b>{{ e.period.display_label }}</b></span>
+            {% if e.period.is_open %}
+            <span class="subject-period-status open">Open</span>
+            {% else %}
+            <span class="subject-period-status closed">Closed</span>
+            {% endif %}
+          </div>
         </div>
-        <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}">Start Evaluation</a>
+        {% if e.period.is_open %}
+        <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}?period={{ e.period.id }}">Start Evaluation</a>
+        {% else %}
+        <div class="closed-action-wrap">
+          <button class="period-closed-btn js-period-closed-info" type="button" aria-describedby="closed-note-{{ e.id }}">Period Closed</button>
+          <div class="closed-period-note" id="closed-note-{{ e.id }}" role="status">
+            This evaluation period is closed. Please contact your instructor or admin if this needs to be reopened.
+          </div>
+        </div>
+        {% endif %}
       </article>
       {% endfor %}
     </div>
     {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_label="pending subject" pagination_aria_label="Pending subjects pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">
-      No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter a valid class code from your instructor.
+      No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter the official evaluation code from your admin/secretary.
     </div>
     {% endif %}
   </section>
 </div>
 {% endif %}
+
+<script>
+  (function () {
+    const buttons = Array.from(document.querySelectorAll(".js-period-closed-info"));
+    let activeNote = null;
+    let hideTimer = null;
+
+    const hideActiveNote = () => {
+      if (activeNote) {
+        activeNote.classList.remove("show");
+      }
+      activeNote = null;
+      if (hideTimer) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    };
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", function () {
+        const noteId = button.getAttribute("aria-describedby");
+        const note = noteId ? document.getElementById(noteId) : null;
+        if (!note) return;
+
+        if (activeNote && activeNote !== note) {
+          activeNote.classList.remove("show");
+        }
+        note.classList.add("show");
+        activeNote = note;
+
+        if (hideTimer) {
+          window.clearTimeout(hideTimer);
+        }
+        hideTimer = window.setTimeout(hideActiveNote, 4200);
+      });
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!activeNote) return;
+      if (event.target.closest(".closed-action-wrap")) return;
+      hideActiveNote();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        hideActiveNote();
+      }
+    });
+  })();
+</script>
 
 {% if request.GET.view == 'history' %}
 <div class="page-enter container-fluid px-0">
@@ -475,7 +632,7 @@
       <div class="modal-header border-0 pb-0">
         <div>
           <h3 class="enroll-title" id="enrollModalTitle">Add Subject</h3>
-          <div class="muted">Enter the evaluation code provided by your instructor.</div>
+          <div class="muted">Enter the official evaluation code provided by your admin/secretary.</div>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>

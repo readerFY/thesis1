@@ -175,7 +175,7 @@
   <section class="card join-card shadow-sm">
     <div class="join-head">
       <h2 class="join-title">Join an Evaluation Class</h2>
-      <div class="join-subtitle">Enter the code given by your instructor so the subject will appear in your evaluation list.</div>
+      <div class="join-subtitle">Enter the official evaluation code from your admin/secretary so the subject will appear in your evaluation list.</div>
 
       <form method="post" class="join-form">
         {% csrf_token %}
@@ -202,7 +202,7 @@
           <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
           <div>Period: <b>{{ e.period.display_label }}</b></div>
         </div>
-        <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}">Evaluate</a>
+        <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}?period={{ e.period.id }}">Evaluate</a>
       </article>
       {% endfor %}
     </div>

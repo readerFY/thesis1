@@ -306,6 +306,7 @@
 
   <form method="post" class="set-panel card shadow-sm">
     {% csrf_token %}
+    <input type="hidden" name="period_id" value="{{ period.id }}" />
 
     <div class="set-head">
       <h3 class="set-title">Questionnaire</h3>
