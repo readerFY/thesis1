@@ -363,7 +363,7 @@
         <select class="form-select" id="list-filter-role" name="role">
           <option value="all" {% if role_filter == "all" %}selected{% endif %}>All Roles</option>
           <option value="student" {% if role_filter == "student" %}selected{% endif %}>Student</option>
-          <option value="teacher" {% if role_filter == "teacher" %}selected{% endif %}>Teacher</option>
+          <option value="teacher" {% if role_filter == "teacher" %}selected{% endif %}>Instructor</option>
           <option value="supervisor" {% if role_filter == "supervisor" %}selected{% endif %}>Supervisor</option>
           <option value="admin" {% if role_filter == "admin" %}selected{% endif %}>Admin</option>
           <option value="superadmin" {% if role_filter == "superadmin" %}selected{% endif %}>Superadmin</option>
@@ -404,7 +404,6 @@
       </div>
     </div>
     <div class="filter-actions">
-      <button class="btn btn-primary" type="submit">Apply Filters</button>
       <a class="btn btn-outline-secondary" href="{% url 'allowed_email_list' %}">Clear</a>
     </div>
   </form>
@@ -655,6 +654,14 @@ secretary@bisu.edu.ph,admin</pre>
         <div class="user-detail-value">{{ r.email }}</div>
       </div>
       <div class="user-detail-item">
+        <span class="edit-label">Student ID</span>
+        <div class="user-detail-value">{{ r.user_student_id|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
+        <span class="edit-label">Faculty ID</span>
+        <div class="user-detail-value">{{ r.user_faculty_id|default:"-" }}</div>
+      </div>
+      <div class="user-detail-item">
         <span class="edit-label">Registered At</span>
         <div class="user-detail-value">
           {% if r.user_registered_at %}
@@ -780,6 +787,28 @@ secretary@bisu.edu.ph,admin</pre>
 
       <div class="row g-3 mt-1">
         <div class="col-md-4">
+          <label class="edit-label" for="user-student-id-{{ r.pk }}">Student ID</label>
+          <input
+            class="form-control"
+            id="user-student-id-{{ r.pk }}"
+            type="text"
+            name="student_id"
+            value="{{ r.user_student_id }}"
+            {% if r.allowed_type != "student" or not r.is_registered_live %}disabled{% endif %}
+          />
+        </div>
+        <div class="col-md-4">
+          <label class="edit-label" for="user-faculty-id-{{ r.pk }}">Faculty ID</label>
+          <input
+            class="form-control"
+            id="user-faculty-id-{{ r.pk }}"
+            type="text"
+            name="faculty_id"
+            value="{{ r.user_faculty_id }}"
+            {% if r.allowed_type != "teacher" and r.allowed_type != "supervisor" %}disabled{% endif %}
+          />
+        </div>
+        <div class="col-md-4">
           <label class="edit-label" for="user-faculty-rank-{{ r.pk }}">Faculty Rank</label>
           <select
             id="user-faculty-rank-{{ r.pk }}"
@@ -898,10 +927,24 @@ secretary@bisu.edu.ph,admin</pre>
       const courseSelect = listFilterForm.querySelector(".js-list-filter-course");
       if (!collegeSelect || !departmentSelect || !courseSelect) return;
 
+      const submitFilters = () => {
+        if (typeof listFilterForm.requestSubmit === "function") {
+          listFilterForm.requestSubmit();
+          return;
+        }
+        listFilterForm.submit();
+      };
+
+      const roleSelect = listFilterForm.querySelector('select[name="role"]');
+      if (roleSelect) {
+        roleSelect.addEventListener("change", submitFilters);
+      }
+
       collegeSelect.addEventListener("change", async function () {
         if (!collegeSelect.value) {
           setPlaceholder(departmentSelect, "All Departments");
           setPlaceholder(courseSelect, "All Courses");
+          submitFilters();
           return;
         }
 
@@ -921,11 +964,13 @@ secretary@bisu.edu.ph,admin</pre>
           setPlaceholder(departmentSelect, "All Departments");
           setPlaceholder(courseSelect, "All Courses");
         }
+        submitFilters();
       });
 
       departmentSelect.addEventListener("change", async function () {
         if (!departmentSelect.value) {
           setPlaceholder(courseSelect, "All Courses");
+          submitFilters();
           return;
         }
 
@@ -943,7 +988,10 @@ secretary@bisu.edu.ph,admin</pre>
         } catch (error) {
           setPlaceholder(courseSelect, "All Courses");
         }
+        submitFilters();
       });
+
+      courseSelect.addEventListener("change", submitFilters);
     };
 
     initializeListFilters();

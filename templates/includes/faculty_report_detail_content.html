@@ -1,0 +1,185 @@
+<style>
+  .report-detail-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .report-detail-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .report-status-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    border-radius: 999px;
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .report-status-pill.sent,
+  .report-status-pill.ready {
+    color: #065f46;
+    border-color: rgba(6, 95, 70, 0.24);
+    background: rgba(6, 95, 70, 0.08);
+  }
+  .report-status-pill.pending {
+    color: #b45309;
+    border-color: rgba(180, 83, 9, 0.24);
+    background: rgba(180, 83, 9, 0.08);
+  }
+  .subject-report-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .subject-report-row {
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    padding: 12px 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .subject-report-row:first-child {
+    border-top: 1px solid rgba(129, 0, 123, 0.14);
+  }
+  .subject-report-title {
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .subject-report-meta {
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  .report-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .report-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .report-icon-btn:hover {
+    background: rgba(129, 0, 123, 0.08);
+    color: var(--p);
+  }
+  .report-icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  @media (max-width: 760px) {
+    .subject-report-row {
+      grid-template-columns: 1fr;
+    }
+    .report-actions {
+      justify-content: flex-start;
+    }
+  }
+</style>
+
+<div class="report-detail-stack">
+  {% if show_per_subject_reports %}
+  <section class="card">
+    <div class="report-detail-header">
+      <div>
+        <a class="btn secondary" href="{% url 'admin_faculty_reports' %}{% if back_query %}?{{ back_query }}{% endif %}">
+          Back to Faculty List
+        </a>
+        <h2 style="margin: 14px 0 0; color: var(--p)">{{ teacher_name }}</h2>
+        {% if period %}
+        <div class="muted">Period: <b>{{ period.display_label }}</b></div>
+        {% else %}
+        <div class="muted"><b>No evaluation period selected.</b></div>
+        {% endif %}
+      </div>
+      <div>
+        {% if period and release %}
+        <span class="report-status-pill sent">Sent</span>
+        {% elif period and not is_sentiment_analyzed %}
+        <span class="report-status-pill pending">Pending Analysis</span>
+        {% elif period and requires_approval and not is_report_approved %}
+        <span class="report-status-pill pending" title="Approval is routed to {{ approval_scope_label }}">Awaiting Approval</span>
+        {% elif period %}
+        <span class="report-status-pill ready">Ready</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="report-detail-header">
+      <div>
+        <h3 class="section-title fs-5">Per-Subject Reports</h3>
+      </div>
+      {% include "includes/term_filter_pill.html" with term_filter_label="Period:" %}
+    </div>
+
+    <div class="subject-report-list">
+      {% for subject_row in subject_rows %}
+      <div class="subject-report-row">
+        <div>
+          <div class="subject-report-title">
+            {{ subject_row.offering.course_code }} - {{ subject_row.offering.course_name }}
+          </div>
+          <div class="subject-report-meta">
+            Section:
+            {% if subject_row.offering.year_level or subject_row.offering.section %}
+              {{ subject_row.offering.year_level }}{{ subject_row.offering.section }}
+            {% else %}
+              -
+            {% endif %}
+            &middot; Respondents: {{ subject_row.set_respondents }}
+            &middot; Avg SET: {{ subject_row.avg_set_rating|floatformat:2 }}
+          </div>
+        </div>
+        <div class="report-actions">
+          {% if period and can_download_report %}
+          <a
+            class="report-icon-btn"
+            href="{% url 'admin_teacher_subject_report_export_pdf' teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+            title="Download PDF"
+            aria-label="Download PDF"
+          >
+            <i data-lucide="file-text"></i>
+          </a>
+          <a
+            class="report-icon-btn"
+            href="{% url 'admin_teacher_subject_report_export_excel' teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+            title="Download Excel"
+            aria-label="Download Excel"
+          >
+            <i data-lucide="table"></i>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <div class="muted">No subjects found for this faculty member in the selected period.</div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>

@@ -1,5 +1,5 @@
 ﻿{% extends "superadmin/base_superadmin.html" %}
-{% block title %}College/Department/Course | BISU TES{% endblock %}
+{% block title %}Departments | BISU TES{% endblock %}
 {% block content %}
 <style>
   .edit-modal {
@@ -96,7 +96,7 @@
 <div class="card">
   <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 class="section-title">College/Department/Course</h2>
+      <h2 class="section-title">Departments</h2>
       <div class="muted">Manage hierarchical signup options: college, department, and course.</div>
     </div>
     {% if current_type == "college" %}
@@ -399,4 +399,3 @@
   })();
 </script>
 {% endblock %}
-

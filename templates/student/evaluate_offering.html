@@ -373,7 +373,7 @@
         <div class="eval-meta-grid">
           <div>Subject: <b>{{ offering.course_code }} - {{ offering.course_name }}</b></div>
           <div>Semester: <b>{{ offering.get_semester_display }}</b></div>
-          <div>Teacher: <b>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</b></div>
+          <div>Instructor: <b>{{ offering.instructor.get_full_name|default:offering.instructor.username }}</b></div>
           <div>Period: <b>{{ period.display_label }}</b></div>
         </div>
       </div>

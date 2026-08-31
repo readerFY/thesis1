@@ -1,14 +1,24 @@
 {% if page_obj %}
+{% with page_param=pagination_page_param|default:"page" %}
 <div class="list-pagination">
   <div class="muted">
-    Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_rows }} {{ pagination_label|default:"record" }}{{ total_rows|pluralize }}
+    Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_rows }}
+    {% if total_rows == 1 %}
+      {{ pagination_label|default:"record" }}
+    {% elif pagination_label == "class" %}
+      classes
+    {% elif pagination_label == "faculty" %}
+      faculties
+    {% else %}
+      {{ pagination_label|default:"record" }}{{ total_rows|pluralize }}
+    {% endif %}
   </div>
   {% if page_obj.paginator.num_pages > 1 %}
   <nav aria-label="{{ pagination_aria_label|default:'List pagination' }}">
     <ul class="pagination pagination-sm mb-0">
       <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
         {% if page_obj.has_previous %}
-        <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous page">&lsaquo;</a>
+        <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}{{ page_param }}={{ page_obj.previous_page_number }}" aria-label="Previous page">&lsaquo;</a>
         {% else %}
         <span class="page-link" aria-hidden="true">&lsaquo;</span>
         {% endif %}
@@ -19,14 +29,14 @@
         <li class="page-item active" aria-current="page"><span class="page-link">{{ page_number }}</span></li>
         {% elif page_number >= page_obj.number|add:"-2" and page_number <= page_obj.number|add:"2" %}
         <li class="page-item">
-          <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_number }}">{{ page_number }}</a>
+          <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}{{ page_param }}={{ page_number }}">{{ page_number }}</a>
         </li>
         {% endif %}
       {% endfor %}
 
       <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
         {% if page_obj.has_next %}
-        <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next page">&rsaquo;</a>
+        <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}{{ page_param }}={{ page_obj.next_page_number }}" aria-label="Next page">&rsaquo;</a>
         {% else %}
         <span class="page-link" aria-hidden="true">&rsaquo;</span>
         {% endif %}
@@ -35,4 +45,5 @@
   </nav>
   {% endif %}
 </div>
+{% endwith %}
 {% endif %}

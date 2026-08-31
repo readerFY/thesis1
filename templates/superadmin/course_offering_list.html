@@ -1,4 +1,4 @@
-﻿{% extends "superadmin/base_superadmin.html" %}
+{% extends "superadmin/base_superadmin.html" %}
 {% block title %}Course Offerings | BISU TES{% endblock %}
 {% block content %}
 <style>
@@ -523,7 +523,7 @@
   <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
       <h2 class="section-title">Course Offerings</h2>
-      <div class="muted">Assign courses and curriculum subjects to teachers.</div>
+      <div class="muted">Assign courses and curriculum subjects to instructors.</div>
       {% if not open_period %}
       <div class="muted"><b>No evaluation period is currently open.</b> Open one to generate class codes.</div>
       {% endif %}
@@ -542,24 +542,24 @@
           <input
             name="q"
             value="{{ q }}"
-            placeholder="Search curriculum subject, code, year, section, course, college, department, academic year, semester, or teacher..."
+            placeholder="Search curriculum subject, code, year, section, course, college, department, academic year, semester, or instructor..."
           />
         </div>
       </div>
       <div>
-        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Teacher</label>
+        <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Instructor</label>
         <div class="filter-teacher-combobox">
           <input
             id="filter-teacher-search"
             class="teacher-search-input"
             type="text"
-            placeholder="All Teachers"
+            placeholder="All Instructors"
             autocomplete="off"
           />
           <div class="teacher-search-results" id="filter-teacher-results"></div>
           <input id="filter-teacher-input" name="teacher" type="hidden" value="{{ teacher_filter }}" />
           <select id="filter-teacher-source" class="teacher-search-source">
-            <option value="">All Teachers</option>
+            <option value="">All Instructors</option>
             {% for teacher in teachers %}
             <option value="{{ teacher.id }}" {% if teacher.id|stringformat:"s" == teacher_filter %}selected{% endif %}>
               {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
@@ -663,7 +663,7 @@
           data-semester-value="{{ row.semester|default_if_none:''|escape }}"
           data-year-level="{{ row.year_level|default:'-'|escape }}"
           data-section="{{ row.section|default:'-'|escape }}"
-          data-teacher="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
+          data-teacher="{{ row.instructor.get_full_name|default:row.instructor.username|escape }}"
           data-responses="{{ row.feedback_count }}"
           data-period-label="{% if open_period %}{{ open_period.display_label|escape }}{% endif %}"
           data-period-code="{% if row.current_period_code %}{{ row.current_period_code.code_value|escape }}{% else %}No code generated yet.{% endif %}"
@@ -683,7 +683,7 @@
             data-code="{{ row.current_period_code.code_value|escape }}"
             data-subject-code="{{ row.course_code|escape }}"
             data-subject-title="{{ row.course_name|escape }}"
-            data-teacher="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
+            data-teacher="{{ row.instructor.get_full_name|default:row.instructor.username|escape }}"
             data-period="{{ open_period.display_label|escape }}"
             data-year-level="{{ row.year_level|default:''|escape }}"
             data-section="{{ row.section|default:''|escape }}"
@@ -781,18 +781,18 @@
           </select>
         </div>
         <div class="offering-detail-cell">
-          <span class="offering-detail-label">Assigned Teacher</span>
+          <span class="offering-detail-label">Assigned Instructor</span>
           <span class="offering-detail-value js-inline-value" id="detail-teacher">-</span>
           <input
             class="js-inline-control teacher-search-input"
             id="detail-edit-teacher-search"
             type="text"
-            placeholder="Search teacher..."
+            placeholder="Search instructor..."
             autocomplete="off"
           />
           <div class="teacher-search-results" id="detail-edit-teacher-results"></div>
           <select class="teacher-search-source" id="detail-edit-teacher" name="teacher" required>
-            <option value="">Select Teacher</option>
+            <option value="">Select Instructor</option>
             {% for teacher in teachers %}
             <option value="{{ teacher.id }}">
               {{ teacher.get_full_name|default:teacher.username }} ({{ teacher.username }})
@@ -886,17 +886,17 @@
       <h3 class="edit-modal-title" id="add-course-offering-title">Add Course Offering</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint">Assign a teacher, select course hierarchy, and choose a curriculum subject under that course.</p>
+    <p class="edit-modal-hint">Assign a instructor, select course hierarchy, and choose a curriculum subject under that course.</p>
 
     <form method="post" action="{% url 'course_offering_add' %}" class="js-course-offering-add-form">
       {% csrf_token %}
       <div class="edit-field">
-        <label class="edit-label" for="id_teacher_search">{{ add_form.teacher.label }}</label>
+        <label class="edit-label" for="id_teacher_search">{{ add_form.instructor.label }}</label>
         <input
           id="id_teacher_search"
           class="teacher-search-input"
           type="text"
-          placeholder="Search teacher..."
+          placeholder="Search instructor..."
           autocomplete="off"
         />
         <div class="teacher-search-results" id="id_teacher_results"></div>
@@ -1203,7 +1203,7 @@
       return [
         "Good day, students.",
         "",
-        "Please use the evaluation code below to access your teacher evaluation form.",
+        "Please use the evaluation code below to access your instructor evaluation form.",
         "",
         `Subject: ${subject || "-"}`,
         `Instructor: ${button.dataset.teacher || "-"}`,
@@ -1225,7 +1225,7 @@
       const lines = [
         "Good day, students.",
         "",
-        `Please use the evaluation codes below to access your teacher evaluation forms for ${period}.`,
+        `Please use the evaluation codes below to access your instructor evaluation forms for ${period}.`,
         "",
       ];
 
@@ -1633,7 +1633,7 @@
     const addCourseNameInput = addModal ? addModal.querySelector("#id_course_name") : null;
 
     const inlineTeacherSearch = createSelectSearch(
-      editFields.teacher,
+      editFields.instructor,
       editFields.teacherSearch,
       editFields.teacherResults,
     );
@@ -1776,7 +1776,7 @@
     const populateInlineForm = async (details) => {
       if (!detailForm) return;
       detailForm.action = details.editUrl || "";
-      setSelectValue(editFields.teacher, details.teacherId);
+      setSelectValue(editFields.instructor, details.teacherId);
       if (inlineTeacherSearch) {
         inlineTeacherSearch.syncFromSelect();
       }
@@ -1809,7 +1809,7 @@
       setText(detailNodes.courseName, details.courseName);
       setText(detailNodes.course, details.course);
       setText(detailNodes.subject, details.subject);
-      setText(detailNodes.teacher, details.teacher);
+      setText(detailNodes.instructor, details.teacher);
       setText(detailNodes.college, details.college);
       setText(detailNodes.department, details.department);
       setText(detailNodes.academicYear, details.academicYear);

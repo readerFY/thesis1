@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Teacher Invite Signup</title>
+    <title>Instructor Invite Signup</title>
     {% include "includes/bootstrap5_assets.html" %}
     <style>
       :root {
@@ -88,11 +88,11 @@
   </head>
   <body>
     <div class="card shadow-sm">
-      <h2>Teacher Sign Up (Invite)</h2>
+      <h2>Instructor Sign Up (Invite)</h2>
       <p class="muted">Invite token: {{ invite.token }}</p>
       <form method="post">
         {% csrf_token %} {{ form.as_p }}
-        <button class="btn btn-primary" type="submit">Create Teacher Account</button>
+        <button class="btn btn-primary" type="submit">Create Instructor Account</button>
       </form>
     </div>
   </body>

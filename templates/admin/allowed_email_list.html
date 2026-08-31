@@ -272,7 +272,7 @@
         <select id="list-filter-role" name="role">
           <option value="all" {% if role_filter == "all" %}selected{% endif %}>All Roles</option>
           <option value="student" {% if role_filter == "student" %}selected{% endif %}>Student</option>
-          <option value="teacher" {% if role_filter == "teacher" %}selected{% endif %}>Teacher</option>
+          <option value="teacher" {% if role_filter == "teacher" %}selected{% endif %}>Instructor</option>
           <option value="supervisor" {% if role_filter == "supervisor" %}selected{% endif %}>Supervisor</option>
         </select>
       </div>
@@ -590,6 +590,26 @@ secretary@bisu.edu.ph,admin</pre>
       </div>
 
       <div class="row" style="margin-top: 10px">
+        <div style="flex: 1; min-width: 250px">
+          <label class="edit-label" for="user-student-id-{{ r.pk }}">Student ID</label>
+          <input
+            id="user-student-id-{{ r.pk }}"
+            type="text"
+            name="student_id"
+            value="{{ r.user_student_id }}"
+            {% if r.allowed_type != "student" or not r.is_registered_live %}disabled{% endif %}
+          />
+        </div>
+        <div style="flex: 1; min-width: 250px">
+          <label class="edit-label" for="user-faculty-id-{{ r.pk }}">Faculty ID</label>
+          <input
+            id="user-faculty-id-{{ r.pk }}"
+            type="text"
+            name="faculty_id"
+            value="{{ r.user_faculty_id }}"
+            {% if r.allowed_type != "teacher" and r.allowed_type != "supervisor" %}disabled{% endif %}
+          />
+        </div>
         <div style="flex: 1; min-width: 250px">
           <label class="edit-label" for="user-faculty-rank-{{ r.pk }}">Faculty Rank</label>
           <select

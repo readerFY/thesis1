@@ -466,7 +466,7 @@ TES{% endblock %} {% block content %}
           </div>
           {% endfor %}
         </div>
-        {% include "includes/pagination_controls.html" with page_obj=college_completion_page_obj total_rows=college_completion_total_rows pagination_query=college_completion_pagination_query pagination_label="college" pagination_aria_label="College completion pagination" %}
+        {% include "includes/pagination_controls.html" with page_obj=college_completion_page_obj total_rows=college_completion_total_rows pagination_query=college_completion_pagination_query pagination_page_param=college_completion_pagination_page_param pagination_label="college" pagination_aria_label="College completion pagination" %}
       </div>
 
       <div class="completion-view js-completion-course-view" hidden>
@@ -517,7 +517,7 @@ TES{% endblock %} {% block content %}
             </tbody>
           </table>
         </div>
-        {% include "includes/pagination_controls.html" with page_obj=course_completion_page_obj total_rows=course_completion_total_rows pagination_query=course_completion_pagination_query pagination_label="course" pagination_aria_label="Course completion pagination" %}
+        {% include "includes/pagination_controls.html" with page_obj=course_completion_page_obj total_rows=course_completion_total_rows pagination_query=course_completion_pagination_query pagination_page_param=course_completion_pagination_page_param pagination_label="course" pagination_aria_label="Course completion pagination" %}
       </div>
       {% else %}
       <div class="muted alert alert-light mb-0 mt-3">

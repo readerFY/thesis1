@@ -670,7 +670,7 @@
                     <td><b>{{ row.subject_code }}</b></td>
                     <td>{{ row.subject_title }}</td>
                     <td>{% if row.course.code %}{{ row.course.code }} - {% endif %}{{ row.course.name }}</td>
-                    <td>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</td>
+                    <td>{{ offering.instructor.get_full_name|default:offering.instructor.username }}</td>
                     <td>{{ offering.section|default:"-" }}</td>
                     <td>
                       <div class="detail-icon-actions">
@@ -705,7 +705,7 @@
                             data-code="{{ offering.current_period_code.code_value|escape }}"
                             data-subject-code="{{ row.subject_code|escape }}"
                             data-subject-title="{{ row.subject_title|escape }}"
-                            data-teacher="{{ offering.teacher.get_full_name|default:offering.teacher.username|escape }}"
+                            data-teacher="{{ offering.instructor.get_full_name|default:offering.instructor.username|escape }}"
                             data-period="{{ selected_period.display_label|escape }}"
                             data-year-level="{{ offering.year_level|default:''|escape }}"
                             data-section="{{ offering.section|default:''|escape }}"
@@ -808,7 +808,7 @@
                 type="text"
                 class="js-teacher-input"
                 list="teacher-options-add-{{ row.id }}"
-                placeholder="Type to search teacher..."
+                placeholder="Type to search instructor..."
                 autocomplete="off"
                 required
               />
@@ -874,9 +874,9 @@
                   type="text"
                   class="js-teacher-input"
                   list="teacher-options-edit-{{ offering.id }}"
-                  placeholder="Type to search teacher..."
+                  placeholder="Type to search instructor..."
                   autocomplete="off"
-                  value="{{ offering.teacher.assignment_option_label }}"
+                  value="{{ offering.instructor.assignment_option_label }}"
                   required
                 />
                 <input type="hidden" class="js-teacher-hidden-input" name="teacher" value="{{ offering.teacher_id }}" />
@@ -917,7 +917,7 @@
         </div>
         <p class="edit-modal-hint">
           Delete assignment for <b>{{ row.subject_code }}</b> - {{ row.subject_title }}<br />
-          Instructor: <b>{{ offering.teacher.get_full_name|default:offering.teacher.username }}</b> | Section: <b>{{ offering.section }}</b>
+          Instructor: <b>{{ offering.instructor.get_full_name|default:offering.instructor.username }}</b> | Section: <b>{{ offering.section }}</b>
         </p>
 
         <form method="post" action="{% url 'course_offering_delete' offering.id %}" class="js-offering-form">
@@ -1040,7 +1040,7 @@
       return [
         "Good day, students.",
         "",
-        "Please use the evaluation code below to access your teacher evaluation form.",
+        "Please use the evaluation code below to access your instructor evaluation form.",
         "",
         `Subject: ${subject || "-"}`,
         `Instructor: ${button.dataset.teacher || "-"}`,
@@ -1072,7 +1072,7 @@
       const lines = [
         "Good day, students.",
         "",
-        `Please use the evaluation codes below to access your teacher evaluation forms for ${period}.`,
+        `Please use the evaluation codes below to access your instructor evaluation forms for ${period}.`,
         "",
         groupLabel,
         "",
@@ -1241,7 +1241,7 @@
         hiddenInput.value = teacherId;
 
         if (!typedValue) {
-          teacherInput.setCustomValidity("Please select a teacher.");
+          teacherInput.setCustomValidity("Please select a instructor.");
           return;
         }
         if (!hiddenInput.value) {

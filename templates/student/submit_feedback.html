@@ -56,7 +56,7 @@
     <main class="container py-4 py-md-5">
       <section class="card feedback-card mx-auto">
         <div class="card-body p-4">
-          <h1 class="h4 fw-bold text-primary mb-2">Submit Teacher Feedback</h1>
+          <h1 class="h4 fw-bold text-primary mb-2">Submit Instructor Feedback</h1>
 
           {% if success %}
           <div class="alert alert-success mb-3">Feedback submitted successfully.</div>
@@ -66,7 +66,7 @@
             {% csrf_token %}
 
             <div>
-              <label class="form-label text-uppercase small fw-bold text-secondary">Teacher</label>
+              <label class="form-label text-uppercase small fw-bold text-secondary">Instructor</label>
               {{ form.teacher }}
             </div>
 

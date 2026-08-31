@@ -8,7 +8,7 @@ from django.utils import timezone
 
 ROLE_NAME_CHOICES = (
     ("student", "Student"),
-    ("teacher", "Teacher"),
+    ("teacher", "Instructor"),
     ("admin", "Secretary/Admin"),
     ("supervisor", "Supervisor"),
     ("superadmin", "Superadmin"),
@@ -260,6 +260,14 @@ class CourseOffering(models.Model):
         return dict(self.SEMESTER_CHOICES).get(semester_value, semester_value)
 
     @property
+    def instructor(self):
+        return self.teacher
+
+    @instructor.setter
+    def instructor(self, value):
+        self.teacher = value
+
+    @property
     def course_code(self):
         if self.subject_id:
             return (self.subject.subject_code or "").strip()
@@ -352,6 +360,13 @@ class Feedback(models.Model):
         on_delete=models.SET_NULL,
         related_name="feedback_entries",
     )
+    evaluation_college = models.ForeignKey(
+        "AcademicCollege",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="feedback_entries",
+    )
     text = models.TextField()
     evaluator_role = models.CharField(max_length=20, choices=EVALUATOR_ROLE_CHOICES, default="student")
     total_questionnaire_score = models.PositiveIntegerField(default=0)
@@ -361,6 +376,14 @@ class Feedback(models.Model):
     confidence = models.FloatField()
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def instructor(self):
+        return self.teacher
+
+    @instructor.setter
+    def instructor(self, value):
+        self.teacher = value
 
     def __str__(self):
         return f"{self.student.username} -> {self.teacher.username} ({self.evaluator_role})"
@@ -466,6 +489,53 @@ class EvaluationReportApproval(models.Model):
     class Meta:
         unique_together = ("teacher", "period")
         ordering = ("-updated_at", "-id")
+
+    def __str__(self):
+        teacher_name = getattr(self.teacher, "username", "teacher")
+        period_name = getattr(self.period, "display_label", None) or getattr(self.period, "name", "period")
+        return f"{teacher_name} | {period_name} | {self.status}"
+
+
+class FacultyDevelopmentPlan(models.Model):
+    STATUS_CHOICES = (
+        ("draft", "Draft"),
+        ("submitted", "Submitted"),
+    )
+
+    plan_id = models.AutoField(primary_key=True)
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="development_plans_received",
+    )
+    period = models.ForeignKey(
+        "EvaluationPeriod",
+        on_delete=models.CASCADE,
+        related_name="faculty_development_plans",
+    )
+    chairperson = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="development_plans_created",
+    )
+    areas_for_improvement = models.TextField(blank=True, default="")
+    development_activities = models.TextField(blank=True, default="")
+    action_plan = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["teacher", "period"],
+                name="unique_development_plan_per_teacher_period",
+            ),
+        ]
+        ordering = ("-updated_at", "-plan_id")
 
     def __str__(self):
         teacher_name = getattr(self.teacher, "username", "teacher")
@@ -743,6 +813,8 @@ class UserProfile(models.Model):
         ("college_university_professor", "College/University Professor"),
     )
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    student_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
+    faculty_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     supervisor_type = models.CharField(
         max_length=20,
         choices=SUPERVISOR_TYPE_CHOICES,
@@ -880,7 +952,7 @@ def role_label(role_name):
 class AllowedEmail(models.Model):
     ROLE_CHOICES = (
         ("student", "Student"),
-        ("teacher", "Teacher"),
+        ("teacher", "Instructor"),
         ("admin", "Admin/Secretary"),
         ("supervisor", "Supervisor/Dean/Chair"),
         ("superadmin", "Superadmin"),

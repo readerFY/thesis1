@@ -1,4 +1,4 @@
-﻿{% extends "superadmin/base_superadmin.html" %}
+{% extends "superadmin/base_superadmin.html" %}
 {% block title %}{{ form_title }} | BISU TES{% endblock %}
 {% block content %}
 <div class="card mx-auto" style="max-width: 760px">
@@ -13,11 +13,11 @@
     {% csrf_token %}
 
     <div class="mb-3">
-      <label class="form-label text-uppercase small fw-bold text-secondary">Teacher</label>
+      <label class="form-label text-uppercase small fw-bold text-secondary">Instructor</label>
       <input
         id="id_teacher_search"
         type="text"
-        placeholder="Search teacher..."
+        placeholder="Search instructor..."
         autocomplete="off"
         class="form-control mb-2"
       />
@@ -25,8 +25,8 @@
       <div style="display: none">
         {{ form.teacher }}
       </div>
-      {% if form.teacher.errors %}
-      <div class="text-danger small mt-1">{{ form.teacher.errors }}</div>
+      {% if form.instructor.errors %}
+      <div class="text-danger small mt-1">{{ form.instructor.errors }}</div>
       {% endif %}
     </div>
 

@@ -288,7 +288,7 @@
             {% elif period and row.requires_approval and row.is_report_approved %}
             <span class="faculty-status-pill approved">Approved</span>
             {% elif period and row.requires_approval %}
-            <span class="faculty-status-pill pending">Awaiting Approval</span>
+            <span class="faculty-status-pill pending" title="Approval is routed to {{ row.approval_scope_label }}">Awaiting Approval</span>
             {% else %}
             <span class="faculty-status-pill">Ready</span>
             {% endif %}
@@ -354,8 +354,8 @@
                   class="report-icon-btn"
                   type="button"
                   disabled
-                  title="Awaiting Dean Approval"
-                  aria-label="Awaiting Dean Approval"
+                  title="Awaiting {{ row.approval_scope_label }} approval"
+                  aria-label="Awaiting {{ row.approval_scope_label }} approval"
                 >
                   <i data-lucide="alert-circle"></i>
                 </button>
@@ -401,7 +401,7 @@
       {% include "includes/pagination_controls.html" %}
     </div>
 
-    {% if selected_teacher %}
+    {% if selected_teacher and show_per_subject_reports %}
     <div class="card subject-report-card">
       <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
         <div>

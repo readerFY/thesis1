@@ -236,6 +236,24 @@
   }
   .preview-comments-list {
     margin: 10px 0 0;
+    padding-left: 0;
+  }
+  .preview-comment-group {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .preview-comment-title {
+    color: #0f172a;
+    font-weight: 800;
+  }
+  .preview-comment-meta {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .preview-comment-group ul {
+    margin: 8px 0 0;
     padding-left: 20px;
   }
   .preview-comments-list li {
@@ -280,7 +298,7 @@
     <div class="kpi card h-100">
       <div class="label">Report Approvals</div>
       <div class="value">{{ approval_count }}</div>
-      <div class="hint">Teachers awaiting dean approval this period.</div>
+      <div class="hint">Instructors awaiting dean approval this period.</div>
       {% if latest_approval %}
       <div class="hint">
         Last approved: {{ latest_approval.approved_at|date:"M d, Y h:i A" }}
@@ -316,6 +334,9 @@
           <div>College: <b>{{ row.college|default:"-" }}</b></div>
           <div>Department: <b>{{ row.department|default:"-" }}</b></div>
           <div>Course: <b>{{ row.course|default:"-" }}</b></div>
+          {% if row.evaluation_college %}
+          <div>Evaluation Scope: <b>{{ row.evaluation_college }}</b></div>
+          {% endif %}
         </div>
 
         <div class="teacher-action-row">
@@ -324,12 +345,19 @@
           {% else %}
           <span class="muted">Evaluation period is closed</span>
           {% endif %}
+          {% if row.can_create_development_plan %}
+          <a class="btn btn-outline-secondary" href="{% url 'supervisor_development_plan' row.teacher.id %}?period={{ period.id }}">
+            {% if row.development_plan_status == "submitted" %}Edit Annex D{% else %}Create Annex D{% endif %}
+          </a>
+          {% elif row.development_plan_status == "submitted" %}
+          <span class="pill badge rounded-pill">Annex D Submitted</span>
+          {% endif %}
         </div>
         </div>
       </div>
       {% endfor %}
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_label="faculty" pagination_aria_label="Faculty for evaluation pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_page_param=pending_pagination_page_param pagination_label="faculty" pagination_aria_label="Faculty for evaluation pagination" %}
     {% else %}
     <div class="muted alert alert-light mb-0 mt-3">
       No faculty members are currently pending in your panel for this period.
@@ -347,7 +375,7 @@
       <span class="pill badge rounded-pill">{{ approval_pending_count }} pending</span>
     </div>
     <div class="muted section-subtitle">
-      Review faculty report previews and approve them before secretary release.
+      Review home-college faculty report previews and approve them before secretary release.
     </div>
 
     {% if approval_rows %}
@@ -366,6 +394,15 @@
           <div>SET Rating: <b>{% if row.overall_set_rating != None %}{{ row.overall_set_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SEF Rating: <b>{% if row.sef_rating != None %}{{ row.sef_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SET Respondents: <b>{{ row.total_students }}</b></div>
+          <div>Collection: <b>{% if row.is_collection_complete %}Complete{% else %}Pending{% endif %}</b></div>
+          <div>SEF Evaluation: <b>{% if row.has_supervisor_evaluation %}Submitted{% else %}Pending{% endif %}</b></div>
+          <div>Annex D: <b>{% if row.has_development_plan %}Submitted{% else %}Pending{% endif %}</b></div>
+          {% if row.required_sef_colleges %}
+          <div>Required SEF Colleges: <b>{{ row.required_sef_colleges|join:", " }}</b></div>
+          {% endif %}
+          {% if row.missing_sef_colleges %}
+          <div>Missing SEF: <b>{{ row.missing_sef_colleges|join:", " }}</b></div>
+          {% endif %}
           <div>Sentiment Analysis: <b>{% if row.is_sentiment_analyzed %}Complete{% else %}Pending{% endif %}</b></div>
           <div>
             Report Preview:
@@ -388,7 +425,7 @@
         {% endif %}
 
         <div class="teacher-action-row">
-          {% if period and not period.is_open and row.is_sentiment_analyzed and not row.is_approved %}
+          {% if period and row.is_collection_complete and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and not row.is_approved %}
           <div class="d-flex gap-2 flex-wrap">
             <button
               type="button"
@@ -429,15 +466,15 @@
           </div>
           {% elif row.is_approved %}
           <span class="muted">Already approved</span>
-          {% elif period and not period.is_open and not row.is_sentiment_analyzed %}
+          {% elif period and not row.is_collection_complete %}
           <div class="d-flex gap-2 flex-wrap">
             <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
               <i data-lucide="eye"></i>
             </button>
             <button class="btn btn-primary" type="button" disabled>Approve Report</button>
           </div>
-          <div class="muted">Waiting for the secretary to run sentiment analysis.</div>
-          {% elif period and period.is_open %}
+          <div class="muted">Waiting for evaluation collection to complete.</div>
+          {% elif period and row.is_sentiment_analyzed and not row.has_supervisor_evaluation %}
           <div class="d-flex gap-2 flex-wrap">
             <button
               type="button"
@@ -452,7 +489,25 @@
             </button>
             <button class="btn btn-primary" type="button" disabled>Approve Report</button>
           </div>
-          <div class="muted">Approval is available after the evaluation period is closed.</div>
+          <div class="muted">
+            Waiting for chairperson SEF evaluation{% if row.missing_sef_colleges %} from {{ row.missing_sef_colleges|join:", " }}{% endif %}.
+          </div>
+          {% elif period and row.is_collection_complete and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
+              <i data-lucide="eye"></i>
+            </button>
+            <button class="btn btn-primary" type="button" disabled>Approve Report</button>
+          </div>
+          <div class="muted">Waiting for the chairperson to submit Annex D.</div>
+          {% elif period and not row.is_sentiment_analyzed %}
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
+              <i data-lucide="eye"></i>
+            </button>
+            <button class="btn btn-primary" type="button" disabled>Approve Report</button>
+          </div>
+          <div class="muted">Waiting for the secretary to run sentiment analysis.</div>
           {% else %}
           <span class="muted">No evaluation period selected</span>
           {% endif %}
@@ -461,7 +516,7 @@
       </div>
       {% endfor %}
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=approval_page_obj total_rows=approval_total_rows pagination_query=approval_pagination_query pagination_label="approval" pagination_aria_label="Report approval pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=approval_page_obj total_rows=approval_total_rows pagination_query=approval_pagination_query pagination_page_param=approval_pagination_page_param pagination_label="approval" pagination_aria_label="Report approval pagination" %}
     {% else %}
     <div class="muted alert alert-light mb-0 mt-3">No report approvals pending in your scope.</div>
     {% endif %}
@@ -502,7 +557,7 @@
       </tbody>
     </table>
   </div>
-  {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_label="submission" pagination_aria_label="Supervisor submission history pagination" %}
+  {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_page_param=history_pagination_page_param pagination_label="submission" pagination_aria_label="Supervisor submission history pagination" %}
   {% else %}
   <div class="muted alert alert-light mb-0 mt-3">No submissions yet.</div>
   {% endif %}
@@ -565,7 +620,6 @@
                 <th>Total</th>
                 <th>Positive</th>
                 <th>Negative</th>
-                <th>Other</th>
                 <th>Positivity Rate</th>
               </tr>
             </thead>
@@ -576,9 +630,15 @@
       </div>
 
       <div class="preview-report-section card">
-        <h4 class="preview-section-title">D. Anonymous Comments</h4>
-        <ul id="preview-comments-list" class="preview-comments-list is-hidden"></ul>
+        <h4 class="preview-section-title">D. Comments and Suggestions</h4>
+        <div id="preview-comments-list" class="preview-comments-list is-hidden"></div>
         <div id="preview-comments-empty" class="preview-hint">No comments available yet.</div>
+      </div>
+
+      <div class="preview-report-section card">
+        <h4 class="preview-section-title">Annex D. Faculty Evaluation and Development Plan</h4>
+        <div id="preview-development-plan" class="preview-comments-list is-hidden"></div>
+        <div id="preview-development-plan-empty" class="preview-hint">Annex D has not been submitted yet.</div>
       </div>
     </div>
 
@@ -611,6 +671,8 @@
     const sentimentConfidenceNode = document.getElementById("preview-sentiment-confidence");
     const commentsList = document.getElementById("preview-comments-list");
     const commentsEmpty = document.getElementById("preview-comments-empty");
+    const developmentPlanNode = document.getElementById("preview-development-plan");
+    const developmentPlanEmptyNode = document.getElementById("preview-development-plan-empty");
     const previewApproveForm = document.getElementById("preview-approve-form");
     const previewApprovePeriodInput = document.getElementById("preview-approve-period-id");
     const previewApprovedPill = document.getElementById("preview-approved-pill");
@@ -742,7 +804,6 @@
               <td>${escapeHtml(Number(row.total || 0))}</td>
               <td>${escapeHtml(Number(row.positive || 0))}</td>
               <td>${escapeHtml(Number(row.negative || 0))}</td>
-              <td>${escapeHtml(Number(row.other || 0))}</td>
               <td>${escapeHtml(Number(row.positive_rate || 0).toFixed(2))}%</td>
             </tr>
           `;
@@ -751,19 +812,62 @@
       sentimentConfidenceNode.textContent =
         `Average sentiment confidence: ${Number(overallSentiment.avg_confidence || 0).toFixed(2)}`;
 
-      const comments = Array.isArray(payload.anonymous_comments) ? payload.anonymous_comments : [];
-      if (!comments.length) {
+      const commentGroups = Array.isArray(payload.comments_by_subject) ? payload.comments_by_subject : [];
+      if (!commentGroups.length) {
         commentsList.innerHTML = "";
         commentsList.classList.add("is-hidden");
         commentsEmpty.classList.remove("is-hidden");
       } else {
-        commentsList.innerHTML = comments
-          .map(function (comment) {
-            return `<li>${escapeHtml(comment)}</li>`;
+        commentsList.innerHTML = commentGroups
+          .map(function (group) {
+            const comments = Array.isArray(group.comments) ? group.comments : [];
+            const items = comments
+              .map(function (comment) {
+                return `<li>${escapeHtml(comment)}</li>`;
+              })
+              .join("");
+            return `
+              <div class="preview-comment-group">
+                <div class="preview-comment-title">${escapeHtml(group.title || "Subject")}</div>
+                <div class="preview-comment-meta">${escapeHtml(group.subtitle || "")}</div>
+                <ul>${items}</ul>
+              </div>
+            `;
           })
           .join("");
         commentsList.classList.remove("is-hidden");
         commentsEmpty.classList.add("is-hidden");
+      }
+
+      const developmentPlan = payload.development_plan || null;
+      if (!developmentPlan || !payload.has_development_plan) {
+        developmentPlanNode.innerHTML = "";
+        developmentPlanNode.classList.add("is-hidden");
+        developmentPlanEmptyNode.classList.remove("is-hidden");
+      } else {
+        const planSections = [
+          ["Areas for Improvement", developmentPlan.areas_for_improvement || ""],
+          ["Proposed Learning and Development Activities", developmentPlan.development_activities || ""],
+          ["Action Plan", developmentPlan.action_plan || ""],
+        ];
+        const preparedBy = developmentPlan.chairperson
+          ? `Prepared by ${developmentPlan.chairperson}${developmentPlan.submitted_at ? ` on ${developmentPlan.submitted_at}` : ""}`
+          : "";
+        developmentPlanNode.innerHTML = `
+          ${planSections
+            .map(function (section) {
+              return `
+                <div class="preview-comment-group">
+                  <div class="preview-comment-title">${escapeHtml(section[0])}</div>
+                  <div class="preview-comment-meta">${escapeHtml(section[1])}</div>
+                </div>
+              `;
+            })
+            .join("")}
+          ${preparedBy ? `<div class="preview-hint">${escapeHtml(preparedBy)}</div>` : ""}
+        `;
+        developmentPlanNode.classList.remove("is-hidden");
+        developmentPlanEmptyNode.classList.add("is-hidden");
       }
 
       if (previewApproveForm && previewApprovePeriodInput && previewApprovedPill) {
@@ -835,3 +939,4 @@
   })();
 </script>
 {% endblock %}
+

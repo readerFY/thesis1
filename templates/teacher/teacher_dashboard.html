@@ -1,4 +1,4 @@
-{% extends "teacher/base_teacher.html" %} {% block title %}Teacher Dashboard |
+{% extends "teacher/base_teacher.html" %} {% block title %}Instructor Dashboard |
 BISU TES{% endblock %} {% block content %}
 <style>
   .teacher-shell {
@@ -146,20 +146,23 @@ BISU TES{% endblock %} {% block content %}
     grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
     gap: 14px;
     align-items: stretch;
+    max-height: 420px;
   }
   .section-chart-card {
     margin-top: 0;
     display: flex;
     flex-direction: column;
-    height: 100%;
+    min-height: 0;
+    height: 420px;
   }
   .section-chart-wrap {
     margin-top: 12px;
-    height: 280px;
+    height: 300px;
     flex: 1;
+    min-height: 0;
   }
   .section-chart-wrap.compact {
-    height: 220px;
+    height: 300px;
   }
   .section-chart-meta {
     margin-top: 10px;
@@ -174,9 +177,11 @@ BISU TES{% endblock %} {% block content %}
   }
   .comment-scroll-shell {
     margin-top: 12px;
-    height: 280px;
+    height: 300px;
     flex: 1;
+    min-height: 0;
     overflow: hidden;
+    overflow-x: hidden;
     position: relative;
     border: 1px solid rgba(129, 0, 123, 0.14);
     border-radius: 14px;
@@ -204,7 +209,7 @@ BISU TES{% endblock %} {% block content %}
     display: flex;
     flex-direction: column;
     gap: 12px;
-    animation: commentFeedScroll 22s linear infinite;
+    animation: commentFeedScroll 28s linear infinite;
     will-change: transform;
   }
   .comment-scroll-shell:hover .comment-scroll-track {
@@ -260,7 +265,7 @@ BISU TES{% endblock %} {% block content %}
   }
   .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
   }
   .kpi {
@@ -280,6 +285,11 @@ BISU TES{% endblock %} {% block content %}
   @media (max-width: 1100px) {
     .charts-grid {
       grid-template-columns: 1fr;
+      max-height: none;
+    }
+    .section-chart-card {
+      height: auto;
+      min-height: 360px;
     }
   }
   @media (max-width: 860px) {
@@ -294,7 +304,7 @@ BISU TES{% endblock %} {% block content %}
     <div>
       <h2 class="teacher-hero-title">Welcome, {{ request.user.username }}!</h2>
       <div class="teacher-hero-subtitle">
-        Track your evaluation status and assigned classes.
+        View your assigned classes and released evaluation reports.
       </div>
     </div>
     {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
@@ -303,12 +313,8 @@ BISU TES{% endblock %} {% block content %}
 
 <div class="kpi-grid">
   <div class="kpi card h-100">
-    <div class="label">My Subjects</div>
+    <div class="label">Assigned Classes</div>
     <div class="value">{{ total_offerings|default:"0" }}</div>
-  </div>
-  <div class="kpi card h-100">
-    <div class="label">My Students</div>
-    <div class="value">{{ total_joined_students|default:"0" }}</div>
   </div>
   <div class="kpi card h-100">
     <div class="label">Overall SET Rating</div>
@@ -352,7 +358,7 @@ BISU TES{% endblock %} {% block content %}
 
   <div class="card section-chart-card shadow-sm">
     <h3 class="section-title fs-5 mb-0">
-      Anonymous Comments
+      Comments and Suggestions
     </h3>
     <div class="muted section-subtitle">
       Recent anonymized student comments for the selected period.

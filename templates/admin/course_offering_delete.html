@@ -11,7 +11,7 @@
     <div><b>{{ offering.course_code }}</b> - {{ offering.course_name }}</div>
     <div class="muted">Year/Section: {{ offering.year_level|default:"-" }} {{ offering.section|default:"-" }}</div>
     <div class="muted">Semester: {{ offering.get_semester_display }}</div>
-    <div class="muted">Teacher: {{ offering.teacher.get_full_name|default:offering.teacher.username }}</div>
+    <div class="muted">Instructor: {{ offering.instructor.get_full_name|default:offering.instructor.username }}</div>
   </div>
 
   {% if not can_delete %}

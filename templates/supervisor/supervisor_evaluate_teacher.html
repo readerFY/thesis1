@@ -299,6 +299,9 @@
         <div class="eval-meta-grid">
           <div>Faculty: <b>{{ teacher.get_full_name|default:teacher.username }}</b></div>
           <div>Period: <b>{{ period.display_label }}</b></div>
+          {% if evaluation_college %}
+          <div>Evaluation Scope: <b>{{ evaluation_college.name }}</b></div>
+          {% endif %}
         </div>
       </div>
     </div>

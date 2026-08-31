@@ -12,6 +12,7 @@ from .models import (
     AcademicDepartment,
     AcademicSubject,
     EvaluationPeriod,
+    FacultyDevelopmentPlan,
     Feedback,
     AllowedEmail,
     CourseOffering,
@@ -81,6 +82,16 @@ class AllowedEmailAdminEditForm(forms.Form):
         max_length=150,
         widget=forms.TextInput(attrs={"placeholder": "Last name"}),
     )
+    student_id = forms.CharField(
+        required=False,
+        max_length=50,
+        widget=forms.TextInput(attrs={"placeholder": "Student ID"}),
+    )
+    faculty_id = forms.CharField(
+        required=False,
+        max_length=50,
+        widget=forms.TextInput(attrs={"placeholder": "Faculty ID"}),
+    )
     college = forms.ModelChoiceField(
         queryset=AcademicCollege.objects.none(),
         required=False,
@@ -135,6 +146,8 @@ class AllowedEmailAdminEditForm(forms.Form):
             selected_college = profile.college
             selected_department = profile.department
             selected_course = profile.course
+            initial.setdefault("student_id", (profile.student_id or "").strip())
+            initial.setdefault("faculty_id", (profile.faculty_id or "").strip())
             initial.setdefault("supervisor_type", (profile.supervisor_type or "").strip())
             initial.setdefault("faculty_rank", (profile.faculty_rank or "").strip())
 
@@ -191,6 +204,13 @@ class AllowedEmailAdminEditForm(forms.Form):
         if not can_assign_faculty_rank:
             self.fields["faculty_rank"].disabled = True
             self.fields["faculty_rank"].required = False
+            self.fields["faculty_id"].disabled = True
+            self.fields["faculty_id"].required = False
+
+        can_assign_student_id = bool(self.user) and requested_role == "student"
+        if not can_assign_student_id:
+            self.fields["student_id"].disabled = True
+            self.fields["student_id"].required = False
 
         can_assign_academic_fields = bool(self.user) or (requested_role in {"teacher", "admin", "supervisor"})
         if not can_assign_academic_fields:
@@ -242,6 +262,22 @@ class AllowedEmailAdminEditForm(forms.Form):
         if User.objects.exclude(id=self.user.id).filter(username__iexact=username).exists():
             raise ValidationError("This username is already used by another user.")
         return username
+
+    def clean_student_id(self):
+        student_id = (self.cleaned_data.get("student_id") or "").strip()
+        if not student_id or not self.user:
+            return student_id
+        if UserProfile.objects.exclude(user=self.user).filter(student_id__iexact=student_id).exists():
+            raise ValidationError("This student ID is already used by another user.")
+        return student_id
+
+    def clean_faculty_id(self):
+        faculty_id = (self.cleaned_data.get("faculty_id") or "").strip()
+        if not faculty_id or not self.user:
+            return faculty_id
+        if UserProfile.objects.exclude(user=self.user).filter(faculty_id__iexact=faculty_id).exists():
+            raise ValidationError("This faculty ID is already used by another user.")
+        return faculty_id
 
     def clean(self):
         cleaned_data = super().clean()
@@ -300,6 +336,8 @@ class AllowedEmailAdminEditForm(forms.Form):
 
                 profile, _ = UserProfile.objects.get_or_create(user=self.user)
                 selected_role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
+                profile.student_id = self.cleaned_data.get("student_id", "") if selected_role == "student" else None
+                profile.faculty_id = self.cleaned_data.get("faculty_id", "") if selected_role in {"teacher", "supervisor"} else None
                 profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if selected_role == "supervisor" else ""
                 profile.faculty_rank = self.cleaned_data.get("faculty_rank", "") if selected_role in {"teacher", "supervisor"} else ""
                 set_user_roles(
@@ -319,7 +357,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                     profile.college = None
                     profile.department = None
                     profile.course = None
-                profile.save(update_fields=["supervisor_type", "college", "department", "course", "faculty_rank"])
+                profile.save(update_fields=["student_id", "faculty_id", "supervisor_type", "college", "department", "course", "faculty_rank"])
             else:
                 role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 if role in self.PROVISIONABLE_ROLES:
@@ -333,6 +371,8 @@ class AllowedEmailAdminEditForm(forms.Form):
                     new_user.save(update_fields=["password"])
 
                     profile, _ = UserProfile.objects.get_or_create(user=new_user)
+                    profile.student_id = None
+                    profile.faculty_id = self.cleaned_data.get("faculty_id", "") if role in {"teacher", "supervisor"} else None
                     profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if role == "supervisor" else ""
                     profile.faculty_rank = self.cleaned_data.get("faculty_rank", "") if role in {"teacher", "supervisor"} else ""
                     set_user_roles(
@@ -351,7 +391,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                         profile.college = None
                         profile.department = None
                         profile.course = None
-                    profile.save(update_fields=["supervisor_type", "college", "department", "course", "faculty_rank"])
+                    profile.save(update_fields=["student_id", "faculty_id", "supervisor_type", "college", "department", "course", "faculty_rank"])
 
                     self.allowed.is_registered = True
                     self.allowed.save(update_fields=["is_registered"])
@@ -481,6 +521,18 @@ class SubjectCatalogUploadForm(forms.Form):
         return validate_csv_upload(self.cleaned_data["file"])
 
 
+class StudentEnrollmentUploadForm(forms.Form):
+    file = forms.FileField(
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv"}),
+        help_text=(
+            "CSV column: student_id. Students must already exist in User Management."
+        )
+    )
+
+    def clean_file(self):
+        return validate_csv_upload(self.cleaned_data["file"])
+
+
 class CourseOfferingForm(forms.ModelForm):
     YEAR_LEVEL_CHOICES = (
         ("1", "1"),
@@ -491,6 +543,9 @@ class CourseOfferingForm(forms.ModelForm):
     SECTION_CHOICES = (
         ("A", "A"),
         ("B", "B"),
+        ("C", "C"),
+        ("D", "D"),
+        ("E", "E"),
     )
 
     college = forms.ModelChoiceField(
@@ -544,6 +599,7 @@ class CourseOfferingForm(forms.ModelForm):
             "semester",
         )
         labels = {
+            "teacher": "Instructor",
             "course": "Course",
             "curriculum": "Curriculum",
             "subject": "Curriculum Subject",
@@ -726,7 +782,7 @@ class CourseOfferingForm(forms.ModelForm):
         if year_level and year_level not in dict(self.YEAR_LEVEL_CHOICES):
             self.add_error("year_level", "Year level must be 1, 2, 3, or 4.")
         if section and section not in dict(self.SECTION_CHOICES):
-            self.add_error("section", "Section must be A or B.")
+            self.add_error("section", "Section must be A, B, C, D, or E.")
         if semester and semester not in dict(CourseOffering.SEMESTER_CHOICES):
             self.add_error("semester", "Only 1st and 2nd semester offerings are allowed.")
 
@@ -988,7 +1044,7 @@ class QuestionnaireQuestionForm(forms.ModelForm):
             "text": forms.Textarea(
                 attrs={
                     "rows": 3,
-                    "placeholder": "Example: The teacher explained the lesson clearly.",
+                    "placeholder": "Example: The instructor explained the lesson clearly.",
                 }
             ),
             "verification_guide": forms.Textarea(
@@ -999,6 +1055,50 @@ class QuestionnaireQuestionForm(forms.ModelForm):
             ),
             "order": forms.NumberInput(attrs={"min": 1}),
         }
+
+
+class FacultyDevelopmentPlanForm(forms.ModelForm):
+    class Meta:
+        model = FacultyDevelopmentPlan
+        fields = (
+            "areas_for_improvement",
+            "development_activities",
+            "action_plan",
+        )
+        labels = {
+            "areas_for_improvement": "Areas for Improvement",
+            "development_activities": "Proposed Learning and Development Activities",
+            "action_plan": "Action Plan",
+        }
+        widgets = {
+            "areas_for_improvement": forms.Textarea(
+                attrs={
+                    "rows": 5,
+                    "placeholder": "Describe the faculty member's priority areas for improvement.",
+                }
+            ),
+            "development_activities": forms.Textarea(
+                attrs={
+                    "rows": 5,
+                    "placeholder": "List recommended learning and development activities.",
+                }
+            ),
+            "action_plan": forms.Textarea(
+                attrs={
+                    "rows": 5,
+                    "placeholder": "State the action plan, target support, and follow-up activities.",
+                }
+            ),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        for field_name in ("areas_for_improvement", "development_activities", "action_plan"):
+            value = (cleaned_data.get(field_name) or "").strip()
+            if not value:
+                self.add_error(field_name, "This field is required before submitting Annex D.")
+            cleaned_data[field_name] = value
+        return cleaned_data
 
 
 class FeedbackForm(forms.Form):
@@ -1124,7 +1224,7 @@ class SignUpForm(forms.ModelForm):
             for field_name, label in required_teacher_fields:
                 value = cleaned_data.get(field_name)
                 if not value:
-                    self.add_error(field_name, f"{label} is required for teacher signup.")
+                    self.add_error(field_name, f"{label} is required for instructor signup.")
 
         if college and department and department.college_id != college.id:
             self.add_error("department", "Selected department is not under the chosen college.")

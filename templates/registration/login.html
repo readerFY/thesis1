@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Login | Teacher Evaluation System</title>
+    <title>Login | Instructor Evaluation System</title>
     {% include "includes/bootstrap5_assets.html" %}
 
     <style>
@@ -89,7 +89,7 @@
             <div class="card-body p-4 p-sm-5">
               <div class="text-center mb-4">
                 <img class="brand-logo mb-3" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Teacher Evaluation System</h1>
+                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Instructor Evaluation System</h1>
                 <p class="text-secondary small mb-3">
                   Bohol Island State University - Candijay Campus
                 </p>
@@ -97,6 +97,14 @@
               </div>
 
               <h2 class="h4 fw-bold text-center mb-3">Login</h2>
+
+              {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} py-2 small" role="alert">
+                  {{ message }}
+                </div>
+                {% endfor %}
+              {% endif %}
 
               {% if form.errors %}
               <div class="alert alert-danger py-2 small" role="alert">
@@ -147,7 +155,7 @@
               </div>
 
               <p class="text-center text-secondary small mt-4 mb-0">
-                Integrated Feedback &amp; Sentiment Analysis for Teacher Performance Evaluation
+                Integrated Feedback &amp; Sentiment Analysis for Instructor Performance Evaluation
               </p>
             </div>
           </div>

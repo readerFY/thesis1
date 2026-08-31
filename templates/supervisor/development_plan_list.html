@@ -1,0 +1,124 @@
+{% extends "supervisor/base_supervisor.html" %}
+{% block title %}Annex D | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .annex-list-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .annex-list-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+  .annex-list-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .annex-list-title {
+    margin: 0;
+    color: var(--bisu-purple-dark);
+    font-weight: 800;
+  }
+  .annex-list-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .annex-plan-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .annex-plan-card .card-body {
+    padding: 1rem;
+  }
+  .annex-plan-card h4 {
+    margin: 0 0 0.75rem;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 900;
+  }
+  .annex-meta {
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+  .annex-action-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+</style>
+
+<div class="annex-list-shell">
+  <section class="annex-list-hero shadow-sm">
+    <div class="annex-list-head">
+      <div>
+        <h2 class="annex-list-title">Annex D Development Plans</h2>
+        {% if period %}
+        <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
+        {% else %}
+        <div class="muted section-subtitle">Select a period to view development plan tasks.</div>
+        {% endif %}
+      </div>
+      {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
+    </div>
+  </section>
+
+  <section class="card shadow-sm">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+      <h3 class="section-title fs-5 mb-0">Faculty Development Plan Queue</h3>
+      <span class="pill badge rounded-pill">{{ plan_total_rows }} faculty</span>
+    </div>
+
+    {% if development_plan_rows %}
+    <div class="annex-list-grid">
+      {% for row in development_plan_rows %}
+      <div class="annex-plan-card card h-100">
+        <div class="card-body">
+          <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+          <div class="annex-meta">
+            <div>College: <b>{{ row.college|default:"-" }}</b></div>
+            <div>Department: <b>{{ row.department|default:"-" }}</b></div>
+            <div>Course: <b>{{ row.course|default:"-" }}</b></div>
+            <div>Collection: <b>{% if row.is_collection_complete %}Complete{% else %}Pending{% endif %}</b></div>
+            <div>SEF Evaluation: <b>{% if row.has_supervisor_evaluation %}Submitted{% else %}Pending{% endif %}</b></div>
+            <div>Sentiment Analysis: <b>{% if row.is_sentiment_analyzed %}Complete{% else %}Pending{% endif %}</b></div>
+            <div>Annex D: <b>{% if row.is_submitted %}Submitted{% else %}Pending{% endif %}</b></div>
+          </div>
+
+          <div class="annex-action-row">
+            {% if row.can_create %}
+            <a class="btn btn-primary" href="{% url 'supervisor_development_plan' row.teacher.id %}?period={{ period.id }}">
+              {% if row.is_submitted %}Edit Annex D{% else %}Create Annex D{% endif %}
+            </a>
+            {% else %}
+            <button class="btn btn-primary" type="button" disabled>Create Annex D</button>
+            {% endif %}
+          </div>
+          <div class="muted mt-2">{{ row.status_note }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% include "includes/pagination_controls.html" with page_obj=plan_page_obj total_rows=plan_total_rows pagination_query=plan_pagination_query pagination_page_param=plan_pagination_page_param pagination_label="faculty" pagination_aria_label="Annex D faculty pagination" %}
+    {% else %}
+    <div class="muted alert alert-light mb-0 mt-3">No faculty members are available for Annex D in your scope.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -426,7 +426,7 @@
 
         <a class="navbar-brand d-flex align-items-center gap-2 me-auto ms-2 ms-lg-0" href="{% url 'superadmin_dashboard' %}">
           <img class="brand-logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-          <span class="brand-text">BISU Teacher Evaluation System</span>
+          <span class="brand-text">BISU Instructor Evaluation System</span>
         </a>
 
         <form method="post" action="{% url 'logout' %}" class="logout-form d-none d-sm-inline-flex m-0">
@@ -468,7 +468,7 @@
           </a>
           <a href="{% url 'academic_structure_list' %}" class="nav-link {% if active == 'academic' %}active{% endif %}">
             <i data-lucide="graduation-cap" class="nav-icon"></i>
-            <span class="nav-label">College/Department/Course</span>
+            <span class="nav-label">Departments</span>
           </a>
           <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
             <i data-lucide="book-marked" class="nav-icon"></i>
@@ -536,7 +536,7 @@
           </a>
           <a href="{% url 'academic_structure_list' %}" class="nav-link {% if active == 'academic' %}active{% endif %}">
             <i data-lucide="graduation-cap" class="nav-icon"></i>
-            <span>College/Department/Course</span>
+            <span>Departments</span>
           </a>
           <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
             <i data-lucide="book-marked" class="nav-icon"></i>

@@ -303,10 +303,10 @@
           <span>Actions</span>
         </div>
         {% for row in rows %}
-        <div class="faculty-row {% if selected_teacher and selected_teacher.id == row.teacher.id %}active{% endif %}">
+        <div class="faculty-row">
           <a
             class="faculty-main"
-            href="{% url 'admin_faculty_reports' %}?teacher={{ row.teacher.id }}{% if period_query %}&{{ period_query }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+            href="{% url 'admin_faculty_report_detail' row.teacher.id %}{% if period_query or q %}?{% if period_query %}{{ period_query }}{% endif %}{% if period_query and q %}&{% endif %}{% if q %}q={{ q|urlencode }}{% endif %}{% endif %}"
             title="View {{ row.list_display_name }}"
           >
             <span class="faculty-name">{{ row.list_display_name }}</span>
@@ -318,7 +318,9 @@
             {% elif period and not row.is_sentiment_analyzed %}
             <span class="faculty-status-pill pending">Pending Analysis</span>
             {% elif period and row.requires_approval and not row.is_report_approved %}
-            <span class="faculty-status-pill pending">Awaiting Approval</span>
+            <span class="faculty-status-pill pending" title="Approval is routed to {{ row.approval_scope_label }}">
+              Awaiting Approval
+            </span>
             {% else %}
             <span class="faculty-status-pill">Ready</span>
             {% endif %}
@@ -350,30 +352,10 @@
                 </a>
               </div>
             </div>
-            {% else %}
-            <button
-              class="report-icon-btn"
-              type="button"
-              disabled
-              title="{% if not period %}Select a period first{% elif not row.is_sentiment_analyzed %}Run sentiment analysis first{% else %}Awaiting Dean Approval{% endif %}"
-              aria-label="{% if not period %}Select a period first{% elif not row.is_sentiment_analyzed %}Run sentiment analysis first{% else %}Awaiting Dean Approval{% endif %}"
-            >
-              <i data-lucide="download"></i>
-            </button>
             {% endif %}
 
             {% if period %}
-              {% if not row.is_sentiment_analyzed %}
-              <button
-                class="report-icon-btn"
-                type="button"
-                disabled
-                title="Run sentiment analysis first"
-                aria-label="Run sentiment analysis first"
-              >
-                <i data-lucide="activity"></i>
-              </button>
-              {% elif row.requires_approval %}
+              {% if row.is_sentiment_analyzed and row.requires_approval %}
                 {% if row.is_report_approved %}
                 <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
                   {% csrf_token %}
@@ -388,18 +370,8 @@
                     <i data-lucide="send"></i>
                   </button>
                 </form>
-                {% else %}
-                <button
-                  class="report-icon-btn"
-                  type="button"
-                  disabled
-                  title="Awaiting Dean Approval"
-                  aria-label="Awaiting Dean Approval"
-                >
-                  <i data-lucide="alert-circle"></i>
-                </button>
                 {% endif %}
-              {% else %}
+              {% elif row.is_sentiment_analyzed %}
               <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
                 {% csrf_token %}
                 <input type="hidden" name="period_id" value="{{ period.id }}" />
@@ -414,16 +386,6 @@
                 </button>
               </form>
               {% endif %}
-            {% else %}
-            <button
-              class="report-icon-btn"
-              type="button"
-              disabled
-              title="Select a period first"
-              aria-label="Select a period first"
-            >
-              <i data-lucide="calendar"></i>
-            </button>
             {% endif %}
           </div>
         </div>
@@ -439,76 +401,6 @@
       </div>
       {% include "includes/pagination_controls.html" %}
     </div>
-
-    {% if selected_teacher %}
-    <div class="card subject-report-card">
-      <div class="row" style="justify-content: space-between; align-items: center">
-        <div>
-          <div class="muted" style="font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em">
-            Per-Subject Reports
-          </div>
-          <div class="muted">
-            {{ selected_teacher.get_full_name|default:selected_teacher.username }}
-          </div>
-        </div>
-        {% if period and selected_teacher_can_download_report %}
-        <span class="faculty-status-pill">Ready</span>
-        {% elif period %}
-        <span class="faculty-status-pill pending">Unavailable</span>
-        {% endif %}
-      </div>
-      <div class="subject-report-list">
-        {% for subject_row in subject_rows %}
-        <div class="subject-report-row">
-          <div>
-            <div class="subject-report-title">
-              {{ subject_row.offering.course_code }} - {{ subject_row.offering.course_name }}
-            </div>
-            <div class="subject-report-meta">
-              Section:
-              {% if subject_row.offering.year_level or subject_row.offering.section %}
-                {{ subject_row.offering.year_level }}{{ subject_row.offering.section }}
-              {% else %}
-                -
-              {% endif %}
-              · Respondents: {{ subject_row.set_respondents }}
-              · Avg SET: {{ subject_row.avg_set_rating|floatformat:2 }}
-            </div>
-          </div>
-          <div class="action-icons">
-            {% if period and selected_teacher_can_download_report %}
-            <a
-              class="report-icon-btn"
-              href="{% url 'admin_teacher_subject_report_export_pdf' selected_teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              title="Download subject report PDF"
-              aria-label="Download subject report PDF"
-            >
-              <i data-lucide="file-text"></i>
-            </a>
-            <a
-              class="report-icon-btn"
-              href="{% url 'admin_teacher_subject_report_export_excel' selected_teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              title="Download subject report Excel"
-              aria-label="Download subject report Excel"
-            >
-              <i data-lucide="table"></i>
-            </a>
-            {% else %}
-            <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
-              <i data-lucide="file-text"></i>
-            </button>
-            <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
-              <i data-lucide="table"></i>
-            </button>
-            {% endif %}
-          </div>
-        </div>
-        {% empty %}
-        <div class="muted">No subjects found for this faculty member in the selected period.</div>
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
   </div>
 </div>
 <script>

@@ -2,20 +2,15 @@
 {% block title %}Evaluation Report | BISU TES{% endblock %}
 {% block content %}
 <style>
-  .comment-filter-group {
-    margin-top: 10px;
+  .comment-subject-groups {
+    margin-top: 0.9rem;
     display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 0.9rem;
   }
-  .comment-filter-btn {
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 800;
-    padding: 6px 10px;
-  }
-  .comment-bucket[hidden] {
-    display: none;
+  .comment-subject-group {
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
   }
   .teacher-report-page {
     display: flex;
@@ -183,7 +178,6 @@
           <th>Total</th>
           <th>Positive</th>
           <th>Negative</th>
-          <th>Other</th>
           <th>Positive %</th>
           <th>Negative %</th>
         </tr>
@@ -194,7 +188,6 @@
           <td>{{ ifer.sentiment_summary.student.total }}</td>
           <td>{{ ifer.sentiment_summary.student.positive }}</td>
           <td>{{ ifer.sentiment_summary.student.negative }}</td>
-          <td>{{ ifer.sentiment_summary.student.other }}</td>
           <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
           <td>{{ ifer.sentiment_summary.student.negative_rate|floatformat:2 }}%</td>
         </tr>
@@ -203,7 +196,6 @@
           <td>{{ ifer.sentiment_summary.supervisor.total }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
-          <td>{{ ifer.sentiment_summary.supervisor.other }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
           <td>{{ ifer.sentiment_summary.supervisor.negative_rate|floatformat:2 }}%</td>
         </tr>
@@ -212,7 +204,6 @@
           <td><b>{{ ifer.sentiment_summary.overall.total }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.other }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.negative_rate|floatformat:2 }}%</b></td>
         </tr>
@@ -225,72 +216,20 @@
 </div>
 
 <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">D. Anonymous Comments</h3>
-  {% if ifer.anonymous_comment_groups %}
-  <div class="comment-filter-group" data-comment-filters>
-    <button
-      type="button"
-      class="comment-filter-btn btn btn-outline-primary"
-      data-bucket="positive"
-      data-count="{{ ifer.anonymous_comment_groups.positive_count }}"
-    >
-      Positive ({{ ifer.anonymous_comment_groups.positive_count }})
-    </button>
-    <button
-      type="button"
-      class="comment-filter-btn btn btn-outline-primary"
-      data-bucket="negative"
-      data-count="{{ ifer.anonymous_comment_groups.negative_count }}"
-    >
-      Negative ({{ ifer.anonymous_comment_groups.negative_count }})
-    </button>
-    <button
-      type="button"
-      class="comment-filter-btn btn btn-outline-primary"
-      data-bucket="other"
-      data-count="{{ ifer.anonymous_comment_groups.other_count }}"
-    >
-      Mixed/Other ({{ ifer.anonymous_comment_groups.other_count }})
-    </button>
-  </div>
-
-  <div class="comment-bucket mt-2" data-bucket-panel="positive">
-    {% if ifer.anonymous_comment_groups.positive_comments %}
-    <ul class="list-group list-group-flush mt-2">
-      {% for comment in ifer.anonymous_comment_groups.positive_comments %}
-      <li class="list-group-item px-0">{{ comment }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <div class="muted mt-2">No positive comments available.</div>
-    {% endif %}
-  </div>
-
-  <div class="comment-bucket mt-2" data-bucket-panel="negative" hidden>
-    {% if ifer.anonymous_comment_groups.negative_comments %}
-    <ul class="list-group list-group-flush mt-2">
-      {% for comment in ifer.anonymous_comment_groups.negative_comments %}
-      <li class="list-group-item px-0">{{ comment }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <div class="muted mt-2">No negative comments available.</div>
-    {% endif %}
-  </div>
-
-  <div class="comment-bucket mt-2" data-bucket-panel="other" hidden>
-    {% if ifer.anonymous_comment_groups.other_comments %}
-    <ul class="list-group list-group-flush mt-2">
-      {% for comment in ifer.anonymous_comment_groups.other_comments %}
-      <li class="list-group-item px-0">{{ comment }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <div class="muted mt-2">No mixed/other comments available.</div>
-    {% endif %}
-    <div class="muted mt-2">
-      Mixed/Other includes low-confidence or unclear polarity comments.
+  <h3 class="section-title fs-5 mb-0">D. Comments and Suggestions</h3>
+  {% if ifer.comments_by_subject %}
+  <div class="comment-subject-groups">
+    {% for group in ifer.comments_by_subject %}
+    <div class="comment-subject-group">
+      <div class="subject-report-title">{{ group.title }}</div>
+      <div class="subject-report-meta">{{ group.subtitle }}</div>
+      <ul class="list-group list-group-flush mt-2">
+        {% for comment in group.comments %}
+        <li class="list-group-item px-0">{{ comment }}</li>
+        {% endfor %}
+      </ul>
     </div>
+    {% endfor %}
   </div>
   {% else %}
   <div class="muted mt-2">No comments available yet.</div>
@@ -298,75 +237,35 @@
 </div>
 
 <div class="card shadow-sm">
-  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
-    <div>
-      <h3 class="section-title fs-5 mb-0">Per-Subject Reports</h3>
-      <div class="muted section-subtitle">Download a separate report for each subject or section.</div>
+  <h3 class="section-title fs-5 mb-0">Annex D. Faculty Evaluation and Development Plan</h3>
+  {% if development_plan and development_plan.status == "submitted" %}
+  <div class="comment-subject-groups">
+    <div class="comment-subject-group">
+      <div class="subject-report-title">Areas for Improvement</div>
+      <div class="mt-2">{{ development_plan.areas_for_improvement|linebreaksbr }}</div>
     </div>
-    <span class="badge rounded-pill text-bg-primary">{{ subject_rows|length }} Subject{{ subject_rows|length|pluralize }}</span>
-  </div>
-  <div class="subject-report-list">
-    {% for subject_row in subject_rows %}
-    <div class="subject-report-row">
-      <div>
-        <div class="subject-report-title">
-          {{ subject_row.offering.course_code }} - {{ subject_row.offering.course_name }}
-        </div>
-        <div class="subject-report-meta">
-          Section:
-          {% if subject_row.offering.year_level or subject_row.offering.section %}
-            {{ subject_row.offering.year_level }}{{ subject_row.offering.section }}
-          {% else %}
-            -
-          {% endif %}
-          | Respondents: {{ subject_row.set_respondents }}
-          | Avg SET: {{ subject_row.avg_set_rating|floatformat:2 }}
-        </div>
-      </div>
-      <div class="subject-report-actions">
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'teacher_subject_report_export_pdf' subject_row.offering.id %}?period={{ period.id }}">
-          PDF
-        </a>
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'teacher_subject_report_export_excel' subject_row.offering.id %}?period={{ period.id }}">
-          Excel
-        </a>
-      </div>
+    <div class="comment-subject-group">
+      <div class="subject-report-title">Proposed Learning and Development Activities</div>
+      <div class="mt-2">{{ development_plan.development_activities|linebreaksbr }}</div>
     </div>
-    {% empty %}
-    <div class="muted">No subject reports are available for this released period.</div>
-    {% endfor %}
+    <div class="comment-subject-group">
+      <div class="subject-report-title">Action Plan</div>
+      <div class="mt-2">{{ development_plan.action_plan|linebreaksbr }}</div>
+    </div>
   </div>
+  <div class="muted mt-2">
+    Prepared by
+    {% if development_plan.chairperson %}
+      {{ development_plan.chairperson.get_full_name|default:development_plan.chairperson.username }}
+    {% else %}
+      Chairperson
+    {% endif %}
+    {% if development_plan.submitted_at %}on {{ development_plan.submitted_at|date:"M d, Y h:i A" }}{% endif %}
+  </div>
+  {% else %}
+  <div class="muted mt-2">No Annex D development plan has been released for this period.</div>
+  {% endif %}
 </div>
 {% endif %}
 </div>
-<script>
-  (function () {
-    const groups = document.querySelectorAll("[data-comment-filters]");
-    groups.forEach((group) => {
-      const buttons = Array.from(group.querySelectorAll("[data-bucket]"));
-      const host = group.parentElement;
-      const panels = Array.from(host.querySelectorAll("[data-bucket-panel]"));
-      if (!buttons.length || !panels.length) return;
-
-      const activate = (bucket) => {
-        buttons.forEach((btn) => {
-          const isActive = btn.dataset.bucket === bucket;
-          btn.classList.toggle("active", isActive);
-          btn.classList.toggle("btn-primary", isActive);
-          btn.classList.toggle("btn-outline-primary", !isActive);
-        });
-        panels.forEach((panel) => {
-          panel.hidden = panel.dataset.bucketPanel !== bucket;
-        });
-      };
-
-      buttons.forEach((btn) => {
-        btn.addEventListener("click", () => activate(btn.dataset.bucket));
-      });
-
-      const firstWithData = buttons.find((btn) => Number(btn.dataset.count || "0") > 0);
-      activate((firstWithData || buttons[0]).dataset.bucket);
-    });
-  })();
-</script>
 {% endblock %}

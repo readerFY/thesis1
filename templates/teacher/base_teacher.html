@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% block title %}Teacher | BISU TES{% endblock %}</title>
+    <title>{% block title %}Instructor | BISU TES{% endblock %}</title>
 
     <link
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap"
@@ -482,7 +482,7 @@
 
         <a class="navbar-brand d-flex align-items-center gap-2 me-auto ms-2 ms-lg-0" href="{% url 'teacher_dashboard' %}">
           <img class="brand-logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-          <span class="brand-text">BISU Teacher Evaluation System</span>
+          <span class="brand-text">BISU Instructor Evaluation System</span>
         </a>
 
         <div class="d-flex align-items-center gap-2">
@@ -512,10 +512,10 @@
       </div>
     </nav>
 
-    <div class="app-shell" id="teacherAppShell" data-sidebar-storage-key="bisu.teacher.sidebar.collapsed">
+    <div class="app-shell" id="teacherAppShell" data-sidebar-storage-key="bisu.instructor.sidebar.collapsed">
       <aside class="app-sidebar p-3">
         <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-          <div class="sidebar-title fw-bold text-uppercase">Teacher Panel</div>
+          <div class="sidebar-title fw-bold text-uppercase">Instructor Panel</div>
           <button
             class="sidebar-toggle btn btn-outline-primary d-none d-lg-inline-flex align-items-center justify-content-center"
             type="button"
@@ -534,7 +534,7 @@
           </a>
           <a href="{% url 'teacher_codes' %}" class="nav-link {% if active == 'codes' %}active{% endif %}">
             <i data-lucide="key-round" class="nav-icon"></i>
-            <span class="nav-label">My Subjects</span>
+            <span class="nav-label">Assigned Classes</span>
           </a>
           <a href="{% url 'teacher_ifer_report' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
             <i data-lucide="file-text" class="nav-icon"></i>
@@ -579,7 +579,7 @@
 
     <div class="offcanvas offcanvas-start" tabindex="-1" id="teacherNav" aria-labelledby="teacherNavLabel">
       <div class="offcanvas-header">
-        <h5 class="offcanvas-title text-primary fw-bold" id="teacherNavLabel">Teacher Panel</h5>
+        <h5 class="offcanvas-title text-primary fw-bold" id="teacherNavLabel">Instructor Panel</h5>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
       </div>
       <div class="offcanvas-body">
@@ -590,7 +590,7 @@
           </a>
           <a href="{% url 'teacher_codes' %}" class="nav-link {% if active == 'codes' %}active{% endif %}">
             <i data-lucide="key-round" class="nav-icon"></i>
-            <span>My Subjects</span>
+            <span>Assigned Classes</span>
           </a>
           <a href="{% url 'teacher_ifer_report' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
             <i data-lucide="file-text" class="nav-icon"></i>

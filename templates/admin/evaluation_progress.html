@@ -9,7 +9,7 @@
   }
   .progress-kpis {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.75rem;
   }
   .progress-kpi {
@@ -51,14 +51,21 @@
     white-space: nowrap;
   }
   .progress-status.ready,
+  .progress-status.ready_sef,
   .progress-status.ready_send,
   .progress-status.sent {
     color: #065f46;
     border-color: rgba(6, 95, 70, 0.24);
     background: rgba(6, 95, 70, 0.08);
   }
+  .progress-status.analyzed {
+    color: #1e40af;
+    border-color: rgba(37, 99, 235, 0.24);
+    background: rgba(37, 99, 235, 0.08);
+  }
   .progress-status.collecting,
   .progress-status.pending_analysis,
+  .progress-status.waiting_sef,
   .progress-status.waiting_dean {
     color: #92400e;
     border-color: rgba(146, 64, 14, 0.24);
@@ -121,19 +128,15 @@
 
   <section class="progress-kpis">
     <div class="progress-kpi">
-      <div class="progress-kpi-label">Overall Completion</div>
-      <div class="progress-kpi-value">{{ overall_percentage|floatformat:2 }}%</div>
+      <div class="progress-kpi-label">Submitted Responses</div>
+      <div class="progress-kpi-value">{{ overall_submitted }}</div>
     </div>
     <div class="progress-kpi">
-      <div class="progress-kpi-label">Submitted</div>
-      <div class="progress-kpi-value">{{ overall_submitted }} / {{ overall_total }}</div>
+      <div class="progress-kpi-label">Joined by Code</div>
+      <div class="progress-kpi-value">{{ overall_total }}</div>
     </div>
     <div class="progress-kpi">
-      <div class="progress-kpi-label">Pending Students</div>
-      <div class="progress-kpi-value">{{ overall_pending }}</div>
-    </div>
-    <div class="progress-kpi">
-      <div class="progress-kpi-label">Analyzed Feedback</div>
+      <div class="progress-kpi-label">Analyzed</div>
       <div class="progress-kpi-value">{{ analysis_analyzed }} / {{ analysis_total }}</div>
     </div>
   </section>
@@ -142,11 +145,8 @@
     <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
       <div>
         <h3 class="section-title fs-5">Subject Monitoring</h3>
-        <div class="muted section-subtitle">
-          Active model: <b>{{ sentiment_backend_name }}</b>. Results stay hidden until dean approval.
-        </div>
       </div>
-      {% if period %}
+      {% if period and can_run_sentiment_analysis %}
       <form method="post" action="{% url 'admin_run_sentiment_analysis' %}" class="m-0">
         {% csrf_token %}
         <input type="hidden" name="period_id" value="{{ period.id }}" />
@@ -155,17 +155,10 @@
         <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
         <input type="hidden" name="section" value="{{ section_filter }}" />
         <input type="hidden" name="status" value="{{ status_filter }}" />
-        {% if can_run_sentiment_analysis %}
         <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
           <i data-lucide="play"></i>
           <span>Run All Ready</span>
         </button>
-        {% else %}
-        <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" disabled>
-          <i data-lucide="play"></i>
-          <span>Run All Ready</span>
-        </button>
-        {% endif %}
       </form>
       {% endif %}
     </div>
@@ -218,7 +211,10 @@
           <option value="all" {% if status_filter == "all" %}selected{% endif %}>All</option>
           <option value="collecting" {% if status_filter == "collecting" %}selected{% endif %}>Collecting</option>
           <option value="ready" {% if status_filter == "ready" %}selected{% endif %}>Ready to Analyze</option>
+          <option value="ready_sef" {% if status_filter == "ready_sef" %}selected{% endif %}>Ready to Analyze SEF</option>
+          <option value="analyzed" {% if status_filter == "analyzed" %}selected{% endif %}>Analyzed</option>
           <option value="pending_analysis" {% if status_filter == "pending_analysis" %}selected{% endif %}>Pending Analysis</option>
+          <option value="waiting_sef" {% if status_filter == "waiting_sef" %}selected{% endif %}>Waiting for SEF</option>
           <option value="waiting_dean" {% if status_filter == "waiting_dean" %}selected{% endif %}>Waiting for Dean</option>
           <option value="ready_send" {% if status_filter == "ready_send" %}selected{% endif %}>Ready to Send</option>
           <option value="sent" {% if status_filter == "sent" %}selected{% endif %}>Sent</option>
@@ -235,7 +231,7 @@
             <th>Subject</th>
             <th>Instructor</th>
             <th>Class</th>
-            <th>Submitted</th>
+            <th class="text-center">Submitted</th>
             <th>Status</th>
             <th class="text-end">Action</th>
           </tr>
@@ -249,17 +245,8 @@
             </td>
             <td>{{ row.teacher_name }}</td>
             <td>{{ row.year_level|default:"-" }} {{ row.section|default:"" }}</td>
-            <td style="min-width: 210px">
-              <div class="d-flex justify-content-between gap-2">
-                <span>{{ row.submitted }} / {{ row.total }}</span>
-                <span class="muted">{{ row.percentage|floatformat:2 }}%</span>
-              </div>
-              <div class="progress-bar-shell mt-1">
-                <div class="progress-bar-fill js-progress-bar-fill" data-progress="{{ row.percentage|floatformat:2 }}"></div>
-              </div>
-              {% if row.pending_students %}
-              <div class="subject-subtitle">{{ row.pending_students }} pending</div>
-              {% endif %}
+            <td class="text-center">
+              <span>{{ row.submitted }}</span>
             </td>
             <td>
               <span class="progress-status {{ row.status }}">{{ row.status_label }}</span>
@@ -269,18 +256,20 @@
               <form method="post" action="{% url 'admin_run_sentiment_analysis' %}" class="m-0 d-inline-flex">
                 {% csrf_token %}
                 <input type="hidden" name="period_id" value="{{ period.id }}" />
+                {% if row.analysis_target == "sef" %}
+                <input type="hidden" name="analysis_teacher_id" value="{{ row.offering.teacher.id }}" />
+                {% else %}
                 <input type="hidden" name="offering_id" value="{{ row.offering.id }}" />
+                {% endif %}
                 <input type="hidden" name="q" value="{{ q }}" />
                 <input type="hidden" name="teacher" value="{{ teacher_filter }}" />
                 <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
                 <input type="hidden" name="section" value="{{ section_filter }}" />
                 <input type="hidden" name="status" value="{{ status_filter }}" />
-                <button type="submit" class="btn btn-sm btn-primary">Analyze</button>
+                <button type="submit" class="btn btn-sm btn-primary">
+                  Analyze
+                </button>
               </form>
-              {% else %}
-              <button type="button" class="btn btn-sm btn-outline-secondary" disabled>
-                {% if row.status == "sent" %}Sent{% elif row.status == "waiting_dean" %}Dean{% elif row.status == "ready_send" %}Ready{% else %}Analyze{% endif %}
-              </button>
               {% endif %}
             </td>
           </tr>
@@ -288,7 +277,7 @@
         </tbody>
       </table>
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=subject_page_obj total_rows=subject_total_rows pagination_query=subject_pagination_query pagination_label="subject" pagination_aria_label="Subject monitoring pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=subject_page_obj total_rows=subject_total_rows pagination_query=subject_pagination_query pagination_page_param="subject_page" pagination_label="subject" pagination_aria_label="Subject monitoring pagination" %}
     {% else %}
     <div class="muted alert alert-light mb-0 mt-3">No subject offerings match the selected filters.</div>
     {% endif %}

@@ -19,6 +19,16 @@ urlpatterns = [
     path("superadmin-dashboard/curriculum-assignments/", views.curriculum_assignment_list, name="curriculum_assignment_list"),
     path("supervisor/evaluate/<int:teacher_id>/", views.supervisor_evaluate_teacher, name="supervisor_evaluate_teacher"),
     path(
+        "supervisor/development-plans/",
+        views.supervisor_development_plan_list,
+        name="supervisor_development_plan_list",
+    ),
+    path(
+        "supervisor/development-plan/<int:teacher_id>/",
+        views.supervisor_development_plan,
+        name="supervisor_development_plan",
+    ),
+    path(
         "supervisor/reports/<int:teacher_id>/view/",
         views.supervisor_view_evaluation_report,
         name="supervisor_view_evaluation_report",
@@ -73,6 +83,11 @@ urlpatterns = [
     path("admin-dashboard/questionnaire/<int:pk>/delete/", views.questionnaire_delete, name="questionnaire_delete"),
     path("admin-dashboard/reports/faculty/", views.admin_faculty_reports, name="admin_faculty_reports"),
     path(
+        "admin-dashboard/reports/faculty/<int:teacher_id>/",
+        views.admin_faculty_report_detail,
+        name="admin_faculty_report_detail",
+    ),
+    path(
         "admin-dashboard/reports/faculty/export/pdf/",
         views.admin_faculty_reports_export_pdf,
         name="admin_faculty_reports_export_pdf",
@@ -113,6 +128,7 @@ urlpatterns = [
     ),
     path("teacher/codes/<int:offering_id>/generate/", views.teacher_generate_code, name="teacher_generate_code"),
     path("teacher/codes/<int:code_id>/disable/", views.teacher_disable_code, name="teacher_disable_code"),
+    path("teacher/classes/<int:offering_id>/import-students/", views.teacher_import_students, name="teacher_import_students"),
     path("student/enter-code/", views.student_enter_code, name="student_enter_code"),
     path("student/evaluate/<int:offering_id>/", views.student_evaluate_offering, name="student_evaluate_offering"),
 ]

@@ -199,7 +199,7 @@
         <h4 class="subject-code">{{ e.offering.course_code }}</h4>
         <p class="subject-name">{{ e.offering.course_name }}</p>
         <div class="subject-meta small">
-          <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
+          <div>Instructor: <b>{{ e.offering.instructor.get_full_name|default:e.offering.instructor.username }}</b></div>
           <div>Period: <b>{{ e.period.display_label }}</b></div>
         </div>
         <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}?period={{ e.period.id }}">Evaluate</a>

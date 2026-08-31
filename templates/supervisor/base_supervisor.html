@@ -475,7 +475,7 @@
 
         <a class="navbar-brand d-flex align-items-center gap-2 me-auto ms-2 ms-lg-0" href="{% url 'supervisor_dashboard' %}">
           <img class="brand-logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-          <span class="brand-text">BISU Teacher Evaluation System</span>
+          <span class="brand-text">BISU Instructor Evaluation System</span>
         </a>
 
         <div class="d-flex align-items-center gap-2">
@@ -483,8 +483,8 @@
           <a
             href="{% url 'teacher_dashboard' %}"
             class="panel-switch-btn btn btn-outline-light d-inline-flex align-items-center justify-content-center"
-            title="Switch to Teacher Panel"
-            aria-label="Switch to Teacher Panel"
+            title="Switch to Instructor Panel"
+            aria-label="Switch to Instructor Panel"
           >
             <i data-lucide="graduation-cap"></i>
           </a>
@@ -539,6 +539,17 @@
             <i data-lucide="history" class="nav-icon"></i>
             <span class="nav-label">My Submissions</span>
           </a>
+          {% for assignment in request.user.role_assignments.all %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" %}
+          <a
+            href="{% url 'supervisor_development_plan_list' %}"
+            class="nav-link {% if active == 'annex_d' %}active{% endif %}"
+          >
+            <i data-lucide="clipboard-list" class="nav-icon"></i>
+            <span class="nav-label">Annex D</span>
+          </a>
+          {% endif %}
+          {% endfor %}
         </nav>
 
         <div class="border-top mt-3 pt-3">
@@ -597,6 +608,17 @@
             <i data-lucide="history" class="nav-icon"></i>
             <span>My Submissions</span>
           </a>
+          {% for assignment in request.user.role_assignments.all %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" %}
+          <a
+            href="{% url 'supervisor_development_plan_list' %}"
+            class="nav-link {% if active == 'annex_d' %}active{% endif %}"
+          >
+            <i data-lucide="clipboard-list" class="nav-icon"></i>
+            <span>Annex D</span>
+          </a>
+          {% endif %}
+          {% endfor %}
           <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
             <i data-lucide="user" class="nav-icon"></i>
             <span>My Profile</span>

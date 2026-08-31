@@ -490,7 +490,7 @@
         </div>
         <p class="subject-name">{{ e.offering.course_name }}</p>
         <div class="subject-meta small">
-          <div>Teacher: <b>{{ e.offering.teacher.get_full_name|default:e.offering.teacher.username }}</b></div>
+          <div>Instructor: <b>{{ e.offering.instructor.get_full_name|default:e.offering.instructor.username }}</b></div>
           <div class="subject-period-row">
             <span>Period: <b>{{ e.period.display_label }}</b></span>
             {% if e.period.is_open %}
@@ -513,7 +513,7 @@
       </article>
       {% endfor %}
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_label="pending subject" pagination_aria_label="Pending subjects pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_page_param=pending_pagination_page_param pagination_label="pending subject" pagination_aria_label="Pending subjects pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">
       No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter the official evaluation code from your admin/secretary.
@@ -587,7 +587,7 @@
         <thead>
           <tr>
             <th>Subject</th>
-            <th>Teacher</th>
+            <th>Instructor</th>
             <th>Period</th>
             <th>Rating</th>
             <th>Submitted At</th>
@@ -603,7 +603,7 @@
               General Feedback
               {% endif %}
             </td>
-            <td>{{ item.teacher.get_full_name|default:item.teacher.username }}</td>
+            <td>{{ item.instructor.get_full_name|default:item.instructor.username }}</td>
             <td class="history-muted">{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
             <td>
               {% if item.computed_rating %}
@@ -618,7 +618,7 @@
         </tbody>
       </table>
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_label="submission" pagination_aria_label="Submission history pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_page_param=history_pagination_page_param pagination_label="submission" pagination_aria_label="Submission history pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">No submissions yet. Start by adding a subject with an evaluation code.</div>
     {% endif %}

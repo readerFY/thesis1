@@ -101,31 +101,20 @@ WSGI_APPLICATION = 'teacher_eval.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
-#
-# Default: MySQL (XAMPP). Set USE_SQLITE=1 to temporarily fall back to sqlite.
-USE_SQLITE = os.getenv('USE_SQLITE', '').strip() == '1'
 
-if USE_SQLITE:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
+DATABASES = {
+    'default': {
+        'ENGINE': os.getenv('MYSQL_ENGINE', 'teacher_eval.mysql_compat'),
+        'NAME': os.getenv('MYSQL_DATABASE', 'eval_system_db'),
+        'USER': os.getenv('MYSQL_USER', 'root'),
+        'PASSWORD': os.getenv('MYSQL_PASSWORD', ''),
+        'HOST': os.getenv('MYSQL_HOST', '127.0.0.1'),
+        'PORT': os.getenv('MYSQL_PORT', '3306'),
+        'OPTIONS': {
+            'charset': 'utf8mb4',
+        },
     }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': os.getenv('MYSQL_ENGINE', 'teacher_eval.mysql_compat'),
-            'NAME': os.getenv('MYSQL_DATABASE', 'eval_system_db'),
-            'USER': os.getenv('MYSQL_USER', 'root'),
-            'PASSWORD': os.getenv('MYSQL_PASSWORD', ''),
-            'HOST': os.getenv('MYSQL_HOST', '127.0.0.1'),
-            'PORT': os.getenv('MYSQL_PORT', '3306'),
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-            },
-        }
-    }
+}
 
 
 # Password validation

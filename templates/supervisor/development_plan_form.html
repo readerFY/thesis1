@@ -1,0 +1,305 @@
+{% extends "supervisor/base_supervisor.html" %}
+{% block title %}Annex D Development Plan | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .annex-d-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .annex-d-page > .card {
+    margin: 0;
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+  }
+  .summary-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem;
+    background: #fff;
+  }
+  .summary-label {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .summary-value {
+    color: #0f172a;
+    font-weight: 800;
+    margin-top: 0.2rem;
+  }
+  .annex-d-form textarea {
+    min-height: 130px;
+    resize: vertical;
+  }
+  .annex-reference {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .annex-reference-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+  }
+  .annex-reference-toggle .toggle-icon {
+    transition: transform 0.16s ease;
+  }
+  .annex-reference-toggle[aria-expanded="true"] .toggle-icon {
+    transform: rotate(180deg);
+  }
+  .reference-subsection {
+    border-top: 1px solid var(--border);
+    padding-top: 0.85rem;
+  }
+  .comment-group {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem;
+    background: #fff;
+  }
+  .comment-title {
+    color: #0f172a;
+    font-weight: 900;
+  }
+  .comment-meta {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-top: 0.15rem;
+  }
+  .field-error {
+    color: #b91c1c;
+    font-size: 0.82rem;
+    margin-top: 0.3rem;
+  }
+</style>
+
+<div class="annex-d-page">
+  <div class="card shadow-sm">
+    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+      <div>
+        <h2 class="section-title">Annex D Development Plan</h2>
+        <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
+      </div>
+      <a class="btn btn-outline-secondary" href="{% url 'supervisor_development_plan_list' %}?period={{ period.id }}">Back</a>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-item">
+        <div class="summary-label">Faculty</div>
+        <div class="summary-value">{{ teacher.get_full_name|default:teacher.username }}</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">SET Rating</div>
+        <div class="summary-value">{{ ifer.overall_set_rating|floatformat:2 }}</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">SEF Rating</div>
+        <div class="summary-value">{{ ifer.sef_rating|floatformat:2 }}</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Status</div>
+        <div class="summary-value">{{ plan.get_status_display }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm annex-reference">
+    <button
+      class="annex-reference-toggle"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#annexCReference"
+      aria-expanded="false"
+      aria-controls="annexCReference"
+    >
+      <span>
+        <span class="section-title fs-5 mb-0 d-block">Annex C Reference</span>
+        <span class="muted section-subtitle d-block">Computed evaluation summary and anonymized comments for preparing Annex D.</span>
+      </span>
+      <i data-lucide="chevron-down" class="toggle-icon"></i>
+    </button>
+
+    <div class="collapse" id="annexCReference">
+      <div class="reference-subsection">
+        <h4 class="section-title fs-6 mb-2">Summary of Average SET Rating</h4>
+        <div class="table-wrap table-responsive">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>Seq</th>
+                <th>Course Code</th>
+                <th>Class Section</th>
+                <th>No. of Students</th>
+                <th>Average SET Rating</th>
+                <th>Weighted SET Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in ifer.rows %}
+              <tr>
+                <td>{{ row.seq }}</td>
+                <td>{{ row.offering.course_code }}</td>
+                <td>{% if row.offering.year_level or row.offering.section %}{{ row.offering.year_level }}{{ row.offering.section }}{% else %}-{% endif %}</td>
+                <td>{{ row.num_students }}</td>
+                <td>{{ row.avg_set_rating|floatformat:2 }}</td>
+                <td>{{ row.weighted_set_score|floatformat:2 }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="muted">No SET submissions yet.</td>
+              </tr>
+              {% endfor %}
+              <tr>
+                <td colspan="3"><b>TOTAL</b></td>
+                <td><b>{{ ifer.total_students }}</b></td>
+                <td><b>--</b></td>
+                <td><b>{{ ifer.total_weighted_set_score|floatformat:2 }}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="reference-subsection">
+        <h4 class="section-title fs-6 mb-2">SET and SEF Ratings</h4>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <div class="summary-label">Overall SET Rating</div>
+            <div class="summary-value">{{ ifer.overall_set_rating|floatformat:2 }}</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">SEF Rating</div>
+            <div class="summary-value">{{ ifer.sef_rating|floatformat:2 }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reference-subsection">
+        <h4 class="section-title fs-6 mb-2">Sentiment Summary</h4>
+        <div class="table-wrap table-responsive">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Total</th>
+                <th>Positive</th>
+                <th>Negative</th>
+                <th>Positive %</th>
+                <th>Negative %</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Student (SET)</td>
+                <td>{{ ifer.sentiment_summary.student.total }}</td>
+                <td>{{ ifer.sentiment_summary.student.positive }}</td>
+                <td>{{ ifer.sentiment_summary.student.negative }}</td>
+                <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
+                <td>{{ ifer.sentiment_summary.student.negative_rate|floatformat:2 }}%</td>
+              </tr>
+              <tr>
+                <td>Supervisor (SEF)</td>
+                <td>{{ ifer.sentiment_summary.supervisor.total }}</td>
+                <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
+                <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
+                <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
+                <td>{{ ifer.sentiment_summary.supervisor.negative_rate|floatformat:2 }}%</td>
+              </tr>
+              <tr>
+                <td><b>Overall</b></td>
+                <td><b>{{ ifer.sentiment_summary.overall.total }}</b></td>
+                <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
+                <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
+                <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
+                <td><b>{{ ifer.sentiment_summary.overall.negative_rate|floatformat:2 }}%</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="reference-subsection">
+        <h4 class="section-title fs-6 mb-2">Qualitative Comments and Suggestions</h4>
+        {% if ifer.comments_by_subject %}
+        <div class="d-flex flex-column gap-2">
+          {% for group in ifer.comments_by_subject %}
+          <div class="comment-group">
+            <div class="comment-title">{{ group.title }}</div>
+            <div class="comment-meta">{{ group.subtitle }}</div>
+            <ul class="list-group list-group-flush mt-2">
+              {% for comment in group.comments %}
+              <li class="list-group-item px-0">{{ comment }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="muted mt-2">No comments available yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <form method="post" class="annex-d-form card shadow-sm">
+    {% csrf_token %}
+    <input type="hidden" name="period_id" value="{{ period.id }}" />
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <h3 class="section-title fs-5 mb-0">C. Development Plan</h3>
+    <div class="muted section-subtitle">To be jointly accomplished by the supervisor and faculty.</div>
+
+    <div class="mt-3">
+      <label class="form-label fw-bold" for="{{ form.areas_for_improvement.id_for_label }}">{{ form.areas_for_improvement.label }}</label>
+      {{ form.areas_for_improvement }}
+      {% for error in form.areas_for_improvement.errors %}
+      <div class="field-error">{{ error }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="mt-3">
+      <label class="form-label fw-bold" for="{{ form.development_activities.id_for_label }}">{{ form.development_activities.label }}</label>
+      {{ form.development_activities }}
+      {% for error in form.development_activities.errors %}
+      <div class="field-error">{{ error }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="mt-3">
+      <label class="form-label fw-bold" for="{{ form.action_plan.id_for_label }}">{{ form.action_plan.label }}</label>
+      {{ form.action_plan }}
+      {% for error in form.action_plan.errors %}
+      <div class="field-error">{{ error }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 flex-wrap mt-4">
+      <a class="btn btn-outline-secondary" href="{% url 'supervisor_development_plan_list' %}?period={{ period.id }}">Cancel</a>
+      <button class="btn btn-primary" type="submit">Submit Annex D</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".annex-d-form textarea").forEach(function (textarea) {
+      textarea.classList.add("form-control");
+    });
+  });
+</script>
+{% endblock %}
