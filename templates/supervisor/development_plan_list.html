@@ -1,5 +1,5 @@
 {% extends "supervisor/base_supervisor.html" %}
-{% block title %}Annex D | BISU TES{% endblock %}
+{% block title %}Faculty Evaluation and Development Plans | BISU TES{% endblock %}
 {% block content %}
 <style>
   .annex-list-shell {
@@ -68,7 +68,7 @@
   <section class="annex-list-hero shadow-sm">
     <div class="annex-list-head">
       <div>
-        <h2 class="annex-list-title">Annex D Development Plans</h2>
+        <h2 class="annex-list-title">Faculty Evaluation and Development Plans</h2>
         {% if period %}
         <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
         {% else %}
@@ -96,18 +96,19 @@
             <div>Department: <b>{{ row.department|default:"-" }}</b></div>
             <div>Course: <b>{{ row.course|default:"-" }}</b></div>
             <div>Collection: <b>{% if row.is_collection_complete %}Complete{% else %}Pending{% endif %}</b></div>
+            <div>SET Analysis: <b>{% if row.is_set_ready %}Ready{% else %}Pending{% endif %}</b></div>
             <div>SEF Evaluation: <b>{% if row.has_supervisor_evaluation %}Submitted{% else %}Pending{% endif %}</b></div>
             <div>Sentiment Analysis: <b>{% if row.is_sentiment_analyzed %}Complete{% else %}Pending{% endif %}</b></div>
-            <div>Annex D: <b>{% if row.is_submitted %}Submitted{% else %}Pending{% endif %}</b></div>
+            <div>Development Plan: <b>{% if row.is_submitted %}Submitted{% else %}Pending{% endif %}</b></div>
           </div>
 
           <div class="annex-action-row">
             {% if row.can_create %}
             <a class="btn btn-primary" href="{% url 'supervisor_development_plan' row.teacher.id %}?period={{ period.id }}">
-              {% if row.is_submitted %}Edit Annex D{% else %}Create Annex D{% endif %}
+              {% if row.is_submitted %}Edit Plan{% else %}Create Plan{% endif %}
             </a>
             {% else %}
-            <button class="btn btn-primary" type="button" disabled>Create Annex D</button>
+            <button class="btn btn-primary" type="button" disabled>Create Plan</button>
             {% endif %}
           </div>
           <div class="muted mt-2">{{ row.status_note }}</div>
@@ -115,9 +116,9 @@
       </div>
       {% endfor %}
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=plan_page_obj total_rows=plan_total_rows pagination_query=plan_pagination_query pagination_page_param=plan_pagination_page_param pagination_label="faculty" pagination_aria_label="Annex D faculty pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=plan_page_obj total_rows=plan_total_rows pagination_query=plan_pagination_query pagination_page_param=plan_pagination_page_param pagination_label="faculty" pagination_aria_label="faculty development plan pagination" %}
     {% else %}
-    <div class="muted alert alert-light mb-0 mt-3">No faculty members are available for Annex D in your scope.</div>
+    <div class="muted alert alert-light mb-0 mt-3">No faculty members are available for development planning in your scope.</div>
     {% endif %}
   </section>
 </div>

@@ -160,7 +160,7 @@
     border-color: #fbbf24;
   }
 
-  .switch-card.security a {
+  .switch-card.security button {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -173,6 +173,93 @@
     border-radius: 999px;
     padding: 8px 12px;
     background: #fff;
+  }
+
+  .password-modal .modal-content {
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  }
+
+  .password-modal .modal-header {
+    border-bottom: 1px solid rgba(129, 0, 123, 0.12);
+    background:
+      radial-gradient(320px 150px at 0% 0%, rgba(129, 0, 123, 0.12), transparent 68%),
+      linear-gradient(135deg, #fff 0%, #f8fafc 100%);
+  }
+
+  .password-modal .modal-title {
+    color: #81007b;
+    font-weight: 900;
+  }
+
+  .password-modal .form-control,
+  .password-modal input[type="password"] {
+    width: 100%;
+    border: 1px solid #d6dde8;
+    border-radius: 12px;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+  }
+
+  .password-modal .password-input-wrap {
+    position: relative;
+  }
+
+  .password-modal .password-input-wrap input {
+    padding-right: 3rem;
+  }
+
+  .password-modal .password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.6rem;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .password-modal .password-toggle:hover,
+  .password-modal .password-toggle:focus {
+    background: rgba(129, 0, 123, 0.08);
+    color: #81007b;
+    outline: 0;
+  }
+
+  .password-modal .password-toggle i,
+  .password-modal .password-toggle svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .password-modal .form-control:focus,
+  .password-modal input[type="password"]:focus {
+    border-color: rgba(129, 0, 123, 0.45);
+    box-shadow: 0 0 0 0.22rem rgba(129, 0, 123, 0.12);
+    outline: 0;
+  }
+
+  .password-modal .helptext {
+    display: block;
+    margin-top: 0.35rem;
+    color: #64748b;
+    font-size: 0.78rem;
+  }
+
+  .password-modal .errorlist {
+    margin: 0.35rem 0 0;
+    padding-left: 1rem;
+    color: #b91c1c;
+    font-size: 0.82rem;
   }
 
   .profile-panel {
@@ -343,10 +430,10 @@
         <strong>Security</strong>
         <span>Change your account password</span>
       </div>
-      <a class="btn btn-light" href="{% url 'password_change' %}">
+      <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#passwordChangeModal">
         <i data-lucide="key-round"></i>
         Password
-      </a>
+      </button>
     </article>
   </section>
 
@@ -359,6 +446,7 @@
     <div class="panel-body">
       <form method="post">
         {% csrf_token %}
+        <input type="hidden" name="action" value="update_profile">
 
         {% if form.non_field_errors %}
         <div class="field-error alert alert-danger py-2 px-3" style="margin-bottom: 10px">{{ form.non_field_errors }}</div>
@@ -392,12 +480,22 @@
           <div class="field-wrap">
             <label for="{{ form.username.id_for_label }}">Username</label>
             {{ form.username }}
+            {% if form.username.errors %}
+            <div class="field-error">{{ form.username.errors }}</div>
+            {% endif %}
           </div>
 
           <div class="field-wrap">
             <label for="{{ form.role.id_for_label }}">Role</label>
             {{ form.role }}
           </div>
+
+          {% if profile_student_id %}
+          <div class="field-wrap">
+            <label>Student ID</label>
+            <div class="readonly-box">{{ profile_student_id }}</div>
+          </div>
+          {% endif %}
 
           <div class="field-wrap">
             <label>College</label>
@@ -424,10 +522,22 @@
 
         <div class="actions">
           <button class="btn btn-primary" type="submit">Save Changes</button>
-          <a class="btn secondary btn-outline-secondary" href="{% url 'password_change' %}">Change Password</a>
+          <button class="btn secondary btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#passwordChangeModal">Change Password</button>
         </div>
       </form>
     </div>
   </section>
 </div>
+{% include "profile/includes/password_change_modal.html" %}
+
+{% if show_password_modal %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const modalElement = document.getElementById("passwordChangeModal");
+    if (modalElement && window.bootstrap) {
+      window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+    }
+  });
+</script>
+{% endif %}
 {% endblock %}

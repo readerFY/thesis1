@@ -410,6 +410,16 @@
   {% if not selected_curriculum %}
   <form method="get" class="catalog-search-form js-curriculum-filter-form">
     <div class="catalog-filter-grid">
+      <div class="filter-search">
+        <label class="edit-label" for="curriculum-search">Search</label>
+        <input
+          class="form-control"
+          id="curriculum-search"
+          name="q"
+          value="{{ q }}"
+          placeholder="Search curriculum or subject..."
+        />
+      </div>
       <div>
         <label class="edit-label" for="curriculum-college-filter">College</label>
         <select class="form-select js-curriculum-filter-control" id="curriculum-college-filter" name="college" data-clears="department,course">
@@ -442,16 +452,6 @@
           </option>
           {% endfor %}
         </select>
-      </div>
-      <div class="filter-search">
-        <label class="edit-label" for="curriculum-search">Search</label>
-        <input
-          class="form-control"
-          id="curriculum-search"
-          name="q"
-          value="{{ q }}"
-          placeholder="Search curriculum or subject..."
-        />
       </div>
     </div>
   </form>
@@ -701,6 +701,7 @@
     <p class="edit-modal-hint">
       CSV columns: <b>curriculum_name</b> (or curriculum_id), <b>course_code</b> (or course_id), <b>year_level</b>, <b>semester</b>,
       <b>subject_code</b>, <b>subject_title</b>.
+      <a class="text-decoration-underline fw-semibold" href="{% url 'csv_template_download' 'subject-catalog' %}">Download CSV template</a>
     </p>
     <form method="post" enctype="multipart/form-data" action="{% url 'subject_catalog_import' %}">
       {% csrf_token %}

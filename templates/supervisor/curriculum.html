@@ -1,0 +1,640 @@
+{% extends "supervisor/base_supervisor.html" %}
+{% block title %}Curriculum | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .edit-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+    z-index: 1300;
+  }
+
+  .edit-modal.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .edit-modal-card {
+    width: min(760px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    padding: 16px;
+  }
+
+  .edit-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .edit-modal-title {
+    margin: 0;
+    color: var(--p);
+    font-size: 19px;
+  }
+
+  .edit-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #475569;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .edit-modal-hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .edit-field {
+    margin-bottom: 10px;
+  }
+
+  .edit-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+
+  .delete-modal-card {
+    border-color: #fecaca;
+    border-radius: 0;
+    width: min(420px, 100%);
+    text-align: center;
+    padding: 14px 16px 16px;
+  }
+
+  .delete-modal-top {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 2px;
+  }
+
+  .delete-alert-icon {
+    width: 60px;
+    height: 60px;
+    margin: 2px auto 10px;
+    border-radius: 999px;
+    border: 1px solid #fecaca;
+    background: linear-gradient(180deg, #fff5f5 0%, #ffe4e6 100%);
+    color: #b91c1c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .term-block {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    padding: 10px;
+  }
+
+  .term-head,
+  .catalog-top-row,
+  .detail-title-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .term-heading {
+    margin: 0;
+    color: #111827;
+    font-size: 17px;
+  }
+
+  .back-icon-link,
+  .detail-icon-btn,
+  .subject-inline-action {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .back-icon-link {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .detail-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    border-color: #d9c3ea;
+  }
+
+  .subject-inline-action {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .detail-icon-btn i,
+  .subject-inline-action i,
+  .back-icon-link i {
+    width: 15px;
+    height: 15px;
+  }
+
+  .subject-inline-action.delete-action {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fff7f7;
+  }
+
+  .inline-action-group,
+  .catalog-actions,
+  .detail-icon-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .term-subject-table th.action-col,
+  .term-subject-table td.action-col,
+  .curriculum-table th.action-col,
+  .curriculum-table td.action-col {
+    width: 102px;
+    text-align: right;
+  }
+
+  .curriculum-detail-header-card {
+    margin-bottom: 12px;
+    background: linear-gradient(120deg, #fff7f3 0%, #f5f0ff 55%, #edf6ff 100%);
+    border-color: #e8d9f6;
+  }
+
+  .curriculum-row {
+    transition: background 0.18s ease;
+  }
+
+  .curriculum-row:hover {
+    background: #faf5ff;
+  }
+
+  .curriculum-link {
+    display: inline-block;
+    color: #1f2937;
+    font-weight: 700;
+    text-decoration: none !important;
+    transition: color 0.18s ease, transform 0.18s ease;
+  }
+
+  .curriculum-row:hover .curriculum-link,
+  .curriculum-link:hover {
+    color: var(--p);
+    transform: translateX(2px);
+  }
+
+  .catalog-search-form {
+    margin-top: 12px;
+    width: min(100%, 420px);
+  }
+</style>
+
+{% if not selected_curriculum %}
+<div class="card">
+  <div class="catalog-top-row">
+    <div>
+      <h2 class="section-title">Curriculum</h2>
+      <div class="muted">Manage curriculum records for {% if course_scope.code %}{{ course_scope.code }} - {% endif %}{{ course_scope.name }}.</div>
+    </div>
+    <div class="catalog-actions">
+      <button type="button" class="detail-icon-btn js-open-modal" data-modal-target="curriculum-add-modal" title="Add Curriculum" aria-label="Add Curriculum">
+        <i data-lucide="plus"></i>
+      </button>
+    </div>
+  </div>
+
+  <form method="get" class="catalog-search-form">
+    <label class="edit-label" for="curriculum-search">Search</label>
+    <input class="form-control" id="curriculum-search" name="q" value="{{ q }}" placeholder="Search curriculum or subject..." />
+  </form>
+
+  <div class="table-responsive mt-3">
+    <table class="curriculum-table table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Curriculum Name</th>
+          <th>College</th>
+          <th>Department</th>
+          <th>Course</th>
+          <th class="action-col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for curriculum in curricula %}
+        <tr class="curriculum-row">
+          <td>
+            <a class="curriculum-link" href="{% url 'supervisor_curriculum' %}?curriculum={{ curriculum.id }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+              {{ curriculum.curriculum_name }}
+            </a>
+          </td>
+          <td>{{ curriculum.course.department.college.name }}</td>
+          <td>{{ curriculum.course.department.name }}</td>
+          <td>{% if curriculum.course.code %}{{ curriculum.course.code }} - {% endif %}{{ curriculum.course.name }}</td>
+          <td class="action-col">
+            <div class="inline-action-group">
+              <button type="button" class="subject-inline-action js-open-modal" data-modal-target="curriculum-edit-{{ curriculum.id }}" title="Edit Curriculum" aria-label="Edit Curriculum">
+                <i data-lucide="pencil"></i>
+              </button>
+              <button type="button" class="subject-inline-action delete-action js-open-modal" data-modal-target="curriculum-delete-{{ curriculum.id }}" title="Delete Curriculum" aria-label="Delete Curriculum">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" class="text-secondary">No curriculum records found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination_controls.html" %}
+</div>
+{% else %}
+<div class="card curriculum-detail-header-card">
+  <div class="d-flex align-items-center gap-2">
+    <a class="back-icon-link" href="{{ back_to_list_url }}" aria-label="Back to curriculum list" title="Back">
+      <i data-lucide="arrow-left"></i>
+    </a>
+    <div class="detail-title-wrap">
+      <h3 class="section-title">{{ selected_curriculum.curriculum_name }}</h3>
+      <div class="detail-icon-actions">
+        <button type="button" class="detail-icon-btn js-open-modal" data-modal-target="subject-add-modal" data-subject-curriculum="{{ selected_curriculum.id }}" title="Add Subject" aria-label="Add Subject">
+          <i data-lucide="plus"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for group in term_groups %}
+<section class="term-block">
+  <div class="term-head">
+    <h4 class="term-heading">Year {{ group.year_label }} | Semester {{ group.semester_label }}</h4>
+    <button type="button" class="detail-icon-btn js-open-modal" data-modal-target="subject-add-modal" data-subject-curriculum="{{ selected_curriculum.id }}" data-subject-year="{{ group.year_label }}" data-subject-semester="{{ group.semester_label }}" title="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}" aria-label="Add Subject to Year {{ group.year_label }} Semester {{ group.semester_label }}">
+      <i data-lucide="plus"></i>
+    </button>
+  </div>
+
+  <div class="table-responsive mt-2">
+    <table class="term-subject-table table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Subject Code</th>
+          <th>Subject Title</th>
+          <th class="action-col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in group.rows %}
+        <tr>
+          <td><b>{{ row.subject_code }}</b></td>
+          <td>{{ row.subject_title }}</td>
+          <td class="action-col">
+            <div class="inline-action-group">
+              <button type="button" class="subject-inline-action js-open-modal" data-modal-target="subject-edit-{{ row.pk }}" title="Edit Subject" aria-label="Edit Subject">
+                <i data-lucide="pencil"></i>
+              </button>
+              <button type="button" class="subject-inline-action delete-action js-open-modal" data-modal-target="subject-delete-{{ row.pk }}" title="Delete Subject" aria-label="Delete Subject">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% empty %}
+<div class="card">
+  <div class="text-secondary">No subjects yet in this curriculum.</div>
+</div>
+{% endfor %}
+{% include "includes/pagination_controls.html" %}
+{% endif %}
+
+<div class="edit-modal" id="curriculum-add-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-add-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="curriculum-add-title">Add Curriculum</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Create a curriculum label like "{{ course_scope.name }} 2026 Curriculum".</p>
+    <form method="post" action="{% url 'supervisor_curriculum_add' %}">
+      {% csrf_token %}
+      <input type="hidden" name="course" value="{{ course_scope.id }}">
+      <div class="edit-field">
+        <label class="edit-label">Course</label>
+        <input class="form-control" type="text" value="{% if course_scope.code %}{{ course_scope.code }} - {% endif %}{{ course_scope.name }}" disabled>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label">Curriculum Name</label>
+        <input class="form-control" type="text" name="curriculum_name" required placeholder="e.g. {{ course_scope.name }} 2026 Curriculum">
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="edit-modal" id="subject-add-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="subject-add-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="subject-add-title">Add Curriculum Subject</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Add a subject under a curriculum with year, semester, code, and title.</p>
+    <form method="post" action="{% url 'supervisor_curriculum_subject_add' %}" class="js-subject-form">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label">Curriculum</label>
+        <select class="form-select" name="curriculum" required>
+          <option value="">Select Curriculum</option>
+          {% for curriculum in all_curricula %}
+          <option value="{{ curriculum.id }}" {% if selected_curriculum and selected_curriculum.id == curriculum.id %}selected{% endif %}>
+            {{ curriculum.curriculum_name }} ({{ curriculum.course.name }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="edit-label">Year Level</label>
+          <select class="form-select" name="year_level" required>
+            <option value="">Select Year</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="edit-label">Semester</label>
+          <select class="form-select" name="semester" required>
+            <option value="">Select Semester</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="summer">Summer</option>
+          </select>
+        </div>
+      </div>
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
+          <label class="edit-label">Subject Code</label>
+          <input class="form-control" type="text" name="subject_code" required>
+        </div>
+        <div class="col-md-8">
+          <label class="edit-label">Description</label>
+          <input class="form-control" type="text" name="subject_title" required>
+        </div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% for curriculum in all_curricula %}
+<div class="edit-modal" id="curriculum-edit-{{ curriculum.id }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-edit-title-{{ curriculum.id }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="curriculum-edit-title-{{ curriculum.id }}">Edit Curriculum</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <form method="post" action="{% url 'supervisor_curriculum_edit' curriculum.id %}">
+      {% csrf_token %}
+      <input type="hidden" name="course" value="{{ course_scope.id }}">
+      <div class="edit-field">
+        <label class="edit-label">Course</label>
+        <input class="form-control" type="text" value="{% if course_scope.code %}{{ course_scope.code }} - {% endif %}{{ course_scope.name }}" disabled>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label">Curriculum Name</label>
+        <input class="form-control" type="text" name="curriculum_name" value="{{ curriculum.curriculum_name }}" required>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="edit-modal" id="curriculum-delete-{{ curriculum.id }}" aria-hidden="true">
+  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-label="Delete confirmation">
+    <div class="delete-modal-top">
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="delete-alert-icon" aria-hidden="true">!</div>
+    <p class="edit-modal-hint"><b>{{ curriculum.curriculum_name }}</b></p>
+    {% if curriculum.subjects_count > 0 %}
+    <div class="alert alert-warning mb-0">
+      <div class="fw-bold">Cannot delete because it still has {{ curriculum.subjects_count }} subject{{ curriculum.subjects_count|pluralize }}.</div>
+    </div>
+    {% endif %}
+    <form method="post" action="{% url 'supervisor_curriculum_delete' curriculum.id %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">No</button>
+        {% if curriculum.subjects_count == 0 %}
+        <button class="btn btn-danger" type="submit">Yes</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% for row in rows %}
+<div class="edit-modal" id="subject-edit-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="subject-edit-title-{{ row.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="subject-edit-title-{{ row.pk }}">Edit Curriculum Subject</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <form method="post" action="{% url 'supervisor_curriculum_subject_edit' row.pk %}" class="js-subject-form">
+      {% csrf_token %}
+      <div class="edit-field">
+        <label class="edit-label">Curriculum</label>
+        <select class="form-select" name="curriculum" required>
+          {% for curriculum in all_curricula %}
+          <option value="{{ curriculum.id }}" {% if row.curriculum_id == curriculum.id %}selected{% endif %}>
+            {{ curriculum.curriculum_name }} ({{ curriculum.course.name }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="edit-label">Year Level</label>
+          <select class="form-select" name="year_level" required>
+            {% if row.year_level and row.year_level != '1' and row.year_level != '2' and row.year_level != '3' and row.year_level != '4' %}
+            <option value="{{ row.year_level }}" selected>{{ row.year_level }}</option>
+            {% endif %}
+            <option value="1" {% if row.year_level == '1' %}selected{% endif %}>1</option>
+            <option value="2" {% if row.year_level == '2' %}selected{% endif %}>2</option>
+            <option value="3" {% if row.year_level == '3' %}selected{% endif %}>3</option>
+            <option value="4" {% if row.year_level == '4' %}selected{% endif %}>4</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="edit-label">Semester</label>
+          <select class="form-select" name="semester" required>
+            {% if row.semester and row.semester != '1' and row.semester != '2' and row.semester != 'summer' %}
+            <option value="{{ row.semester }}" selected>{{ row.semester }}</option>
+            {% endif %}
+            <option value="1" {% if row.semester == '1' %}selected{% endif %}>1</option>
+            <option value="2" {% if row.semester == '2' %}selected{% endif %}>2</option>
+            <option value="summer" {% if row.semester == 'summer' %}selected{% endif %}>Summer</option>
+          </select>
+        </div>
+      </div>
+      <div class="row g-3 mt-1">
+        <div class="col-md-4">
+          <label class="edit-label">Subject Code</label>
+          <input class="form-control" type="text" name="subject_code" value="{{ row.subject_code }}" required>
+        </div>
+        <div class="col-md-8">
+          <label class="edit-label">Description</label>
+          <input class="form-control" type="text" name="subject_title" value="{{ row.subject_title }}" required>
+        </div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="edit-modal" id="subject-delete-{{ row.pk }}" aria-hidden="true">
+  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-label="Delete confirmation">
+    <div class="delete-modal-top">
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="delete-alert-icon" aria-hidden="true">!</div>
+    <p class="edit-modal-hint"><b>{{ row.subject_code }}</b> - {{ row.subject_title }}</p>
+    {% if row.offerings_count > 0 %}
+    <div class="alert alert-warning mb-0">
+      <div class="fw-bold">Cannot delete because it is used by {{ row.offerings_count }} offering{{ row.offerings_count|pluralize }}.</div>
+    </div>
+    {% endif %}
+    <form method="post" action="{% url 'supervisor_curriculum_subject_delete' row.pk %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">No</button>
+        {% if row.offerings_count == 0 %}
+        <button class="btn btn-danger" type="submit">Yes</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  (function () {
+    const modals = Array.from(document.querySelectorAll(".edit-modal"));
+    const subjectAddModal = document.getElementById("subject-add-modal");
+    const subjectAddForm = subjectAddModal ? subjectAddModal.querySelector("form.js-subject-form") : null;
+    const subjectAddCurriculum = subjectAddForm ? subjectAddForm.querySelector('select[name="curriculum"]') : null;
+    const subjectAddYear = subjectAddForm ? subjectAddForm.querySelector('select[name="year_level"]') : null;
+    const subjectAddSemester = subjectAddForm ? subjectAddForm.querySelector('select[name="semester"]') : null;
+
+    const closeModal = (modal) => {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    const setSelectValue = (select, nextValue) => {
+      if (!select || !nextValue) return;
+      const option = Array.from(select.options).find((item) => item.value === nextValue);
+      if (option) select.value = option.value;
+    };
+
+    document.querySelectorAll(".js-open-modal").forEach((button) => {
+      button.addEventListener("click", function () {
+        const modal = document.getElementById(button.dataset.modalTarget);
+        if (!modal) return;
+        if (button.dataset.modalTarget === "subject-add-modal") {
+          setSelectValue(subjectAddCurriculum, button.dataset.subjectCurriculum);
+          setSelectValue(subjectAddYear, button.dataset.subjectYear);
+          setSelectValue(subjectAddSemester, button.dataset.subjectSemester);
+        }
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+      });
+    });
+
+    modals.forEach((modal) => {
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) closeModal(modal);
+      });
+      modal.querySelectorAll(".js-modal-close").forEach((button) => {
+        button.addEventListener("click", () => closeModal(modal));
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      modals.forEach((modal) => {
+        if (modal.classList.contains("show")) closeModal(modal);
+      });
+    });
+  })();
+</script>
+{% endblock %}

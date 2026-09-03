@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Register | Instructor Evaluation System</title>
     {% include "includes/bootstrap5_assets.html" %}
+    {% include "includes/password_toggle_assets.html" %}
 
     <style>
       :root {
@@ -196,12 +197,25 @@
                   {{ form.course.errors }}
                 </div>
 
+                <div id="signup-student-id-wrap">
+                  <label class="form-label small fw-bold text-uppercase text-secondary" for="{{ form.student_id.id_for_label }}">
+                    Student ID
+                  </label>
+                  {{ form.student_id }}
+                  {{ form.student_id.errors }}
+                </div>
+
                 <div class="row g-3">
                   <div class="col-12 col-md-6">
                     <label class="form-label small fw-bold text-uppercase text-secondary" for="{{ form.password1.id_for_label }}">
                       Password
                     </label>
-                    {{ form.password1 }}
+                    <div class="password-input-wrap">
+                      {{ form.password1 }}
+                      <button class="password-toggle" type="button" data-password-toggle="{{ form.password1.id_for_label }}" aria-label="Show password">
+                        <i data-lucide="eye"></i>
+                      </button>
+                    </div>
                     {{ form.password1.errors }}
                   </div>
 
@@ -209,7 +223,12 @@
                     <label class="form-label small fw-bold text-uppercase text-secondary" for="{{ form.password2.id_for_label }}">
                       Confirm Password
                     </label>
-                    {{ form.password2 }}
+                    <div class="password-input-wrap">
+                      {{ form.password2 }}
+                      <button class="password-toggle" type="button" data-password-toggle="{{ form.password2.id_for_label }}" aria-label="Show confirmed password">
+                        <i data-lucide="eye"></i>
+                      </button>
+                    </div>
                     {{ form.password2.errors }}
                   </div>
                 </div>
@@ -266,6 +285,7 @@
         setAttrs("id_last_name", { placeholder: "Enter last name", autocomplete: "family-name" });
         setAttrs("id_username", { placeholder: "Choose a username", autocomplete: "username" });
         setAttrs("id_email", { placeholder: "Enter your BISU email", autocomplete: "email" });
+        setAttrs("id_student_id", { placeholder: "Enter your student ID", autocomplete: "off" });
         setAttrs("id_password1", { placeholder: "Create password", autocomplete: "new-password" });
         setAttrs("id_password2", { placeholder: "Confirm password", autocomplete: "new-password" });
 
@@ -274,6 +294,8 @@
         const departmentSelect = document.getElementById("id_department");
         const courseSelect = document.getElementById("id_course");
         const courseWrap = document.getElementById("signup-course-wrap");
+        const studentIdInput = document.getElementById("id_student_id");
+        const studentIdWrap = document.getElementById("signup-student-id-wrap");
         const roleHint = document.getElementById("signup-role-hint");
         if (
           !emailInput ||
@@ -281,6 +303,8 @@
           !departmentSelect ||
           !courseSelect ||
           !courseWrap ||
+          !studentIdInput ||
+          !studentIdWrap ||
           !roleHint
         ) {
           return;
@@ -294,17 +318,23 @@
           supervisor: "supervisor",
           superadmin: "superadmin",
         };
-
         const setAcademicFieldsByRole = (role) => {
           const normalized = String(role || "").toLowerCase();
           const showCourse = normalized === "student" || normalized === "teacher" || !normalized;
+          const showStudentId = normalized === "student";
 
           courseWrap.style.display = showCourse ? "" : "none";
+          studentIdWrap.style.display = showStudentId ? "" : "none";
 
           courseSelect.disabled = !showCourse;
+          studentIdInput.disabled = !showStudentId;
+          studentIdInput.required = showStudentId;
 
           if (!showCourse) {
             courseSelect.value = "";
+          }
+          if (!showStudentId) {
+            studentIdInput.value = "";
           }
         };
 
@@ -333,6 +363,8 @@
                 roleHint.textContent = "Authorized role detected: instructor. College, department, and course are required.";
               } else if (["admin", "supervisor", "superadmin"].includes(role)) {
                 roleHint.textContent = `Authorized role detected: ${roleLabels[role]}. Course is not required.`;
+              } else if (role === "student") {
+                roleHint.textContent = "Authorized role detected: student. Student ID, college, department, and course are required.";
               } else {
                 roleHint.textContent = defaultHint;
               }

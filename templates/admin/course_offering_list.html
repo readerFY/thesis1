@@ -7,6 +7,66 @@
     overflow: hidden;
   }
 
+  .course-offering-page .card {
+    overflow: hidden;
+  }
+
+  .course-list-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .faculty-result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  .faculty-result-card {
+    display: block;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+
+  .faculty-result-card:hover {
+    transform: translateY(-1px);
+    border-color: rgba(129, 0, 123, 0.32);
+  }
+
+  .faculty-result-name {
+    color: #111827;
+    font-weight: 900;
+  }
+
+  .faculty-result-meta {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .workload-table {
+    min-width: 760px;
+  }
+
+  .workload-upload-note {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .workload-error-list {
+    margin: 0;
+    padding-left: 18px;
+  }
+
   .course-table-scroll {
     max-width: 100%;
     overflow-x: auto;
@@ -563,7 +623,8 @@
   }
 </style>
 
-<div class="card course-offering-page">
+<div class="course-offering-page">
+  <section class="card">
   <div class="row" style="justify-content: space-between; align-items: flex-end">
     <div>
       <h2 style="margin: 0 0 12px; color: var(--p)">Course Offerings</h2>
@@ -582,12 +643,12 @@
   <form method="get" class="mt-3">
     <div class="row g-3 align-items-end">
       <div class="col-12 col-lg">
-        <label class="edit-label">Search</label>
+        <label class="edit-label">Search Faculty</label>
         <input
           class="form-control"
           name="q"
           value="{{ q }}"
-          placeholder="Search subject code, title, course, year, or semester..."
+          placeholder="Search faculty name, username, email, or ID..."
         />
       </div>
       <div class="academic-year-filter-wrap">
@@ -613,6 +674,91 @@
       </div>
     </div>
   </form>
+  </section>
+
+  <section class="card mt-3">
+    <div class="course-list-head">
+      <div>
+        {% if selected_workload_teacher %}
+        <h3 class="term-heading">{{ selected_workload_teacher.get_full_name|default:selected_workload_teacher.username }}</h3>
+        <div class="muted">Faculty workload for {% if selected_period %}<b>{{ selected_period.display_label }}</b>{% else %}the selected period{% endif %}</div>
+        {% else %}
+        <h3 class="term-heading">Assigned Subjects</h3>
+        <div class="muted">{% if q %}Faculty search results{% else %}Subject offerings and instructor assignments{% endif %}</div>
+        {% endif %}
+      </div>
+      {% if selected_workload_teacher %}
+      <button
+        type="button"
+        class="btn btn-primary d-inline-flex align-items-center gap-2{% if selected_period and selected_period.is_open %} js-open-modal{% endif %}"
+        data-modal-target="workload-upload-modal"
+        {% if not selected_period or not selected_period.is_open %}disabled aria-disabled="true" title="Workload upload is unavailable because this evaluation period is closed."{% endif %}
+      >
+        <i data-lucide="upload"></i>
+        <span>Upload</span>
+      </button>
+      {% endif %}
+    </div>
+
+  {% if selected_workload_teacher %}
+    {% if import_errors %}
+    <div class="alert alert-warning">
+      <ul class="workload-error-list">
+        {% for error in import_errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if workload_rows %}
+    <div class="course-table-scroll table-responsive">
+      <table class="table workload-table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Course/Program</th>
+            <th>Year</th>
+            <th>Section</th>
+            <th>Semester</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for offering in workload_rows %}
+          <tr>
+            <td>
+              <b>{{ offering.subject.subject_code }}</b>
+              <div class="faculty-result-meta">{{ offering.subject.subject_title }}</div>
+            </td>
+            <td>{{ offering.course.name|default:"-" }}</td>
+            <td>{{ offering.year_level|default:"-" }}</td>
+            <td>{{ offering.section|default:"-" }}</td>
+            <td>{{ offering.get_semester_display }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-secondary mt-3">No assigned subjects found for this faculty member in the selected period.</div>
+    {% endif %}
+  {% elif q %}
+    {% if faculty_matches %}
+    <div class="faculty-result-grid">
+      {% for teacher in faculty_matches %}
+      <a
+        class="faculty-result-card"
+        href="{% url 'course_offering_list' %}?q={{ q|urlencode }}&workload_teacher={{ teacher.id }}{% if selected_period_id %}&period={{ selected_period_id }}{% endif %}{% if selected_course_id %}&course={{ selected_course_id }}{% endif %}"
+      >
+        <div class="faculty-result-name">{{ teacher.get_full_name|default:teacher.username }}</div>
+        <div class="faculty-result-meta">{{ teacher.userprofile.course.name|default:"No course assigned" }}</div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-secondary mt-3">No faculty found for this search.</div>
+    {% endif %}
+  {% else %}
 
   {% for group in term_groups %}
   <section class="term-block is-collapsible">
@@ -772,7 +918,48 @@
   {% empty %}
   <div class="text-secondary mt-3">No assigned subjects found for this evaluation period. Ask the superadmin to configure Curriculum Assignment first.</div>
   {% endfor %}
+  {% endif %}
+  </section>
 </div>
+
+{% if selected_workload_teacher %}
+<div class="edit-modal" id="workload-upload-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="workload-upload-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="workload-upload-title">Upload Faculty Workload</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint"><b>{{ selected_workload_teacher.get_full_name|default:selected_workload_teacher.username }}</b>{% if selected_period %} | {{ selected_period.display_label }}{% endif %}</p>
+
+    {% if selected_period and not selected_period.is_open %}
+    <div class="alert alert-warning py-2">
+      Workload upload is unavailable because this evaluation period is closed.
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="workload_upload" value="1" />
+      <input type="hidden" name="workload_teacher" value="{{ selected_workload_teacher.id }}" />
+      <input type="hidden" name="q" value="{{ q }}" />
+      <input type="hidden" name="period" value="{{ selected_period_id }}" />
+      <input type="hidden" name="course_filter" value="{{ selected_course_id }}" />
+      <div class="edit-field">
+        <label class="edit-label" for="{{ workload_upload_form.file.id_for_label }}">Workload CSV</label>
+        {{ workload_upload_form.file }}
+        <div class="workload-upload-note">
+          Required columns: subject_code, course, year_level, section.
+          <a class="text-decoration-underline fw-semibold" href="{% url 'csv_template_download' 'faculty-workload' %}">Download CSV template</a>
+        </div>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn secondary js-modal-close">Cancel</button>
+        <button type="submit" class="btn btn-primary" {% if not selected_period or not selected_period.is_open %}disabled{% endif %}>Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 
 <div id="distribution-toast" class="distribution-toast" role="status" aria-live="polite"></div>
 

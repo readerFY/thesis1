@@ -1,0 +1,227 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Faculty Workload | BISU TES{% endblock %}
+{% block content %}
+<style>
+  .workload-page {
+    display: grid;
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .workload-panel {
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 0.75rem;
+    background: #fff;
+  }
+  .workload-panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .workload-title {
+    margin: 0;
+    color: var(--bisu-purple);
+    font-size: 1.2rem;
+    font-weight: 900;
+  }
+  .workload-subtitle {
+    margin-top: 0.2rem;
+    color: #64748b;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .workload-teacher-list {
+    max-height: calc(100vh - 260px);
+    overflow: auto;
+    padding: 0.65rem;
+  }
+  .workload-teacher-link {
+    display: block;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    color: #0f172a;
+    text-decoration: none;
+  }
+  .workload-teacher-link:hover,
+  .workload-teacher-link.active {
+    border-color: rgba(129, 0, 123, 0.2);
+    background: rgba(129, 0, 123, 0.08);
+  }
+  .workload-teacher-name {
+    font-weight: 900;
+  }
+  .workload-teacher-meta {
+    margin-top: 0.2rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .workload-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .workload-upload-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: end;
+  }
+  .workload-table th {
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+  .workload-empty {
+    padding: 1rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .workload-error-list {
+    margin: 0;
+    padding-left: 1rem;
+  }
+  .workload-error-list li {
+    margin: 0.2rem 0;
+  }
+  @media (max-width: 991.98px) {
+    .workload-page {
+      grid-template-columns: 1fr;
+    }
+    .workload-teacher-list {
+      max-height: none;
+    }
+    .workload-upload-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="workload-page">
+  <section class="workload-panel shadow-sm">
+    <div class="workload-panel-header">
+      <div>
+        <h2 class="workload-title">Faculty Workload</h2>
+        <div class="workload-subtitle">{{ actor_college.name }}</div>
+      </div>
+    </div>
+    <div class="workload-teacher-list">
+      {% for teacher in teachers %}
+      <a
+        class="workload-teacher-link {% if selected_teacher and selected_teacher.id == teacher.id %}active{% endif %}"
+        href="{% url 'faculty_workload_detail' teacher.id %}{% if selected_period_id %}?period={{ selected_period_id }}{% endif %}"
+      >
+        <div class="workload-teacher-name">{{ teacher.get_full_name|default:teacher.username }}</div>
+        <div class="workload-teacher-meta">
+          {{ teacher.userprofile.course.name|default:"No course assigned" }}
+        </div>
+      </a>
+      {% empty %}
+      <div class="workload-empty">No faculty members found.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="workload-content">
+    <section class="workload-panel shadow-sm">
+      <div class="workload-panel-header">
+        <div>
+          {% if selected_teacher %}
+          <h3 class="workload-title">{{ selected_teacher.get_full_name|default:selected_teacher.username }}</h3>
+          <div class="workload-subtitle">
+            {% if period %}{{ period.display_label }}{% else %}No period selected{% endif %}
+          </div>
+          {% else %}
+          <h3 class="workload-title">Select Faculty</h3>
+          <div class="workload-subtitle">Choose a faculty member from the list.</div>
+          {% endif %}
+        </div>
+        {% include "includes/term_filter_pill.html" with term_filter_label="Period:" %}
+      </div>
+
+      {% if selected_teacher %}
+      <div class="p-3">
+        <form method="post" enctype="multipart/form-data" class="workload-upload-grid">
+          {% csrf_token %}
+          <div>
+            <label class="form-label small fw-bold text-muted" for="{{ form.file.id_for_label }}">Workload CSV</label>
+            {{ form.file }}
+            <div class="form-text">
+              subject_code, course/program, year_level, section.
+              <a class="text-decoration-underline fw-semibold" href="{% url 'csv_template_download' 'faculty-workload' %}">Download CSV template</a>
+            </div>
+          </div>
+          <button class="btn btn-primary d-inline-flex align-items-center justify-content-center gap-2" type="submit">
+            <i data-lucide="upload"></i>
+            <span>Upload</span>
+          </button>
+        </form>
+
+        {% if import_errors %}
+        <div class="alert alert-warning mt-3 mb-0">
+          <ul class="workload-error-list">
+            {% for error in import_errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="workload-panel shadow-sm">
+      <div class="workload-panel-header">
+        <div>
+          <h3 class="workload-title">Assigned Subjects</h3>
+          <div class="workload-subtitle">
+            {% if workload_rows %}{{ workload_rows|length }} assignment{{ workload_rows|length|pluralize }}{% else %}No assignments{% endif %}
+          </div>
+        </div>
+        <a class="btn secondary d-inline-flex align-items-center gap-2" href="{% url 'course_offering_list' %}{% if selected_period_id %}?period={{ selected_period_id }}{% endif %}">
+          <i data-lucide="book-open-check"></i>
+          <span>Course Offerings</span>
+        </a>
+      </div>
+
+      {% if selected_teacher and workload_rows %}
+      <div class="table-responsive p-3">
+        <table class="table workload-table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Course/Program</th>
+              <th>Year</th>
+              <th>Section</th>
+              <th>Semester</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for offering in workload_rows %}
+            <tr>
+              <td>
+                <b>{{ offering.subject.subject_code }}</b>
+                <div class="workload-teacher-meta">{{ offering.subject.subject_title }}</div>
+              </td>
+              <td>{{ offering.course.name|default:"-" }}</td>
+              <td>{{ offering.year_level|default:"-" }}</td>
+              <td>{{ offering.section|default:"-" }}</td>
+              <td>{{ offering.get_semester_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% elif selected_teacher %}
+      <div class="workload-empty">No assigned subjects for the selected period.</div>
+      {% else %}
+      <div class="workload-empty">Select a faculty member to view workload.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

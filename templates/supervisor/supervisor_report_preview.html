@@ -74,6 +74,33 @@
     border-top: 1px solid var(--border);
     padding-top: 10px;
   }
+  .comment-subject-groups.is-flat .comment-subject-group {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .preview-comments-card {
+    max-height: 430px;
+    overflow: hidden;
+  }
+  .preview-comments-scroll {
+    max-height: 345px;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+  .preview-comments-scroll .comment-subject-groups {
+    margin-top: 0;
+  }
+  .preview-comments-scroll::-webkit-scrollbar {
+    width: 8px;
+  }
+  .preview-comments-scroll::-webkit-scrollbar-track {
+    background: #f6eef8;
+    border-radius: 999px;
+  }
+  .preview-comments-scroll::-webkit-scrollbar-thumb {
+    background: rgba(128, 0, 128, 0.35);
+    border-radius: 999px;
+  }
   .subject-report-title {
     color: #0f172a;
     font-size: 0.95rem;
@@ -202,21 +229,19 @@
   </div>
 </div>
 
-<div class="card shadow-sm">
+<div class="card shadow-sm preview-comments-card">
   <h3 class="section-title fs-5 mb-0">D. Comments and Suggestions</h3>
-  {% if ifer.comments_by_subject %}
-  <div class="comment-subject-groups">
-    {% for group in ifer.comments_by_subject %}
-    <div class="comment-subject-group">
-      <div class="subject-report-title">{{ group.title }}</div>
-      <div class="subject-report-meta">{{ group.subtitle }}</div>
-      <ul class="list-group list-group-flush mt-2">
-        {% for comment in group.comments %}
-        <li class="list-group-item px-0">{{ comment }}</li>
-        {% endfor %}
-      </ul>
+  {% if ifer.anonymous_comments %}
+  <div class="preview-comments-scroll mt-3">
+    <div class="comment-subject-groups is-flat">
+      <div class="comment-subject-group">
+        <ul class="list-group list-group-flush">
+          {% for comment in ifer.anonymous_comments %}
+          <li class="list-group-item px-0">{{ comment }}</li>
+          {% endfor %}
+        </ul>
+      </div>
     </div>
-    {% endfor %}
   </div>
   {% else %}
   <div class="muted mt-2">No comments available yet.</div>
@@ -224,7 +249,7 @@
 </div>
 
 <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">Annex D. Faculty Evaluation and Development Plan</h3>
+  <h3 class="section-title fs-5 mb-0">Faculty Evaluation and Development Plan</h3>
   {% if has_development_plan and development_plan %}
   <div class="comment-subject-groups">
     <div class="comment-subject-group">
@@ -250,7 +275,7 @@
     {% if development_plan.submitted_at %}on {{ development_plan.submitted_at|date:"M d, Y h:i A" }}{% endif %}
   </div>
   {% else %}
-  <div class="muted mt-2">Annex D has not been submitted yet.</div>
+  <div class="muted mt-2">Faculty evaluation and development plan has not been submitted yet.</div>
   {% endif %}
 </div>
 
@@ -267,12 +292,12 @@
       <input type="hidden" name="period_id" value="{{ period.id }}" />
       <button class="btn btn-primary" type="submit">Approve Report</button>
     </form>
-    {% elif not is_collection_complete %}
-    <span class="muted">Approval is available after evaluation collection is complete.</span>
+    {% elif not is_set_ready %}
+    <span class="muted">Approval is available after the secretary runs sentiment analysis.</span>
     {% elif not has_supervisor_evaluation %}
     <span class="muted">Approval is available after the chairperson submits the SEF evaluation.</span>
     {% elif not has_development_plan %}
-    <span class="muted">Approval is available after the chairperson submits Annex D.</span>
+    <span class="muted">Approval is available after the chairperson submits the faculty evaluation and development plan.</span>
     {% else %}
     <span class="muted">{{ approval_block_reason|default:"Approval is not available yet." }}</span>
     {% endif %}

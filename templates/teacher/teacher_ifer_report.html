@@ -12,6 +12,10 @@
     border-top: 1px solid var(--border);
     padding-top: 0.75rem;
   }
+  .comment-subject-groups.is-flat .comment-subject-group {
+    border-top: 0;
+    padding-top: 0;
+  }
   .teacher-report-page {
     display: flex;
     flex-direction: column;
@@ -61,6 +65,50 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
+  .report-export-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+  .report-export-btn {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .report-export-btn svg {
+    width: 19px;
+    height: 19px;
+    stroke-width: 2.4;
+  }
+  .teacher-comments-card {
+    max-height: 430px;
+    overflow: hidden;
+  }
+  .teacher-comments-scroll {
+    max-height: 345px;
+    overflow-y: auto;
+    padding-right: 0.35rem;
+  }
+  .teacher-comments-scroll .comment-subject-groups {
+    margin-top: 0;
+  }
+  .teacher-comments-scroll::-webkit-scrollbar {
+    width: 8px;
+  }
+  .teacher-comments-scroll::-webkit-scrollbar-track {
+    background: #f6eef8;
+    border-radius: 999px;
+  }
+  .teacher-comments-scroll::-webkit-scrollbar-thumb {
+    background: rgba(128, 0, 128, 0.35);
+    border-radius: 999px;
+  }
   @media (max-width: 575.98px) {
     .teacher-report-page {
       gap: 0.85rem;
@@ -100,12 +148,18 @@
     </div>
 
     {% if period and ifer %}
-    <div class="d-flex justify-content-end gap-2 flex-wrap mt-3">
-      <a class="btn btn-outline-secondary" href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}">
-        Export PDF
+    <div class="report-export-actions">
+      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_docx' 'c' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export Annex C Word" title="Export Annex C Word">
+        <i data-lucide="file-text"></i>
       </a>
-      <a class="btn btn-outline-secondary" href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}">
-        Export Excel
+      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_docx' 'd' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export Development Plan Word" title="Export Development Plan Word">
+        <i data-lucide="clipboard-check"></i>
+      </a>
+      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export PDF" title="Export PDF">
+        <i data-lucide="file-down"></i>
+      </a>
+      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export Excel" title="Export Excel">
+        <i data-lucide="table"></i>
       </a>
     </div>
     {% endif %}
@@ -215,21 +269,19 @@
   </div>
 </div>
 
-<div class="card shadow-sm">
+<div class="card shadow-sm teacher-comments-card">
   <h3 class="section-title fs-5 mb-0">D. Comments and Suggestions</h3>
-  {% if ifer.comments_by_subject %}
-  <div class="comment-subject-groups">
-    {% for group in ifer.comments_by_subject %}
-    <div class="comment-subject-group">
-      <div class="subject-report-title">{{ group.title }}</div>
-      <div class="subject-report-meta">{{ group.subtitle }}</div>
-      <ul class="list-group list-group-flush mt-2">
-        {% for comment in group.comments %}
-        <li class="list-group-item px-0">{{ comment }}</li>
-        {% endfor %}
-      </ul>
+  {% if ifer.anonymous_comments %}
+  <div class="teacher-comments-scroll mt-3">
+    <div class="comment-subject-groups is-flat">
+      <div class="comment-subject-group">
+        <ul class="list-group list-group-flush">
+          {% for comment in ifer.anonymous_comments %}
+          <li class="list-group-item px-0">{{ comment }}</li>
+          {% endfor %}
+        </ul>
+      </div>
     </div>
-    {% endfor %}
   </div>
   {% else %}
   <div class="muted mt-2">No comments available yet.</div>
@@ -237,7 +289,7 @@
 </div>
 
 <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">Annex D. Faculty Evaluation and Development Plan</h3>
+  <h3 class="section-title fs-5 mb-0">Faculty Evaluation and Development Plan</h3>
   {% if development_plan and development_plan.status == "submitted" %}
   <div class="comment-subject-groups">
     <div class="comment-subject-group">
@@ -263,7 +315,7 @@
     {% if development_plan.submitted_at %}on {{ development_plan.submitted_at|date:"M d, Y h:i A" }}{% endif %}
   </div>
   {% else %}
-  <div class="muted mt-2">No Annex D development plan has been released for this period.</div>
+  <div class="muted mt-2">No faculty evaluation and development plan has been released for this period.</div>
   {% endif %}
 </div>
 {% endif %}

@@ -298,6 +298,22 @@
             {% if period %}
             <a
               class="report-icon-btn"
+              href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Export Annex C Word"
+              aria-label="Export Annex C Word"
+            >
+              <i data-lucide="file-type-2"></i>
+            </a>
+            <a
+              class="report-icon-btn"
+              href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Export Development Plan Word"
+              aria-label="Export Development Plan Word"
+            >
+              <i data-lucide="file-type"></i>
+            </a>
+            <a
+              class="report-icon-btn"
               href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
               title="Export Faculty Report (PDF)"
               aria-label="Export Faculty Report (PDF)"

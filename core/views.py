@@ -13,8 +13,10 @@ import re
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages import get_messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.views import LoginView
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
@@ -48,6 +50,7 @@ from .forms import (
     CourseOfferingForm,
     EvaluationPeriodForm,
     FacultyDevelopmentPlanForm,
+    FacultyWorkloadUploadForm,
     FeedbackForm,
     QuestionnaireQuestionForm,
     SignUpForm,
@@ -84,6 +87,7 @@ from .models import (
     set_user_roles,
     user_has_role,
 )
+from .report_docx_exports import build_annex_docx_context, render_annex_docx
 
 
 # Temporary toggle: keep this False while keyword/aspect extraction is disabled.
@@ -187,6 +191,17 @@ def access_required(check_func):
     return decorator
 
 
+class RoleAwareLoginView(LoginView):
+    template_name = "registration/login.html"
+    redirect_authenticated_user = True
+
+    def get_success_url(self):
+        redirect_to = self.get_redirect_url()
+        if redirect_to:
+            return redirect_to
+        return reverse("home")
+
+
 def _base_template_for_role(role):
     mapping = {
         "student": "student/base_student.html",
@@ -238,6 +253,13 @@ def _person_display_name(user):
         return ""
     full_name = (user.get_full_name() or "").strip()
     return full_name or (user.username or "").strip()
+
+
+def _form_error_summary(form, limit=4):
+    errors = []
+    for field_errors in form.errors.values():
+        errors.extend(str(error) for error in field_errors)
+    return " | ".join(errors[:limit]) if errors else "Please check the form values."
 
 
 def _is_admin_role(user):
@@ -558,7 +580,15 @@ def _supervisor_assigned_teachers(supervisor_user, period=None):
             id__in=teaching_user_ids,
         )
     else:
-        scoped_offerings = _faculty_report_offerings_qs(period=period, actor_college=profile.college)
+        scoped_offerings = _filter_offerings_to_period_term(CourseOffering.objects.all(), period)
+        if profile.course_id:
+            scoped_offerings = scoped_offerings.filter(course_id=profile.course_id)
+        elif profile.department_id:
+            scoped_offerings = scoped_offerings.filter(course__department_id=profile.department_id)
+        elif profile.college_id:
+            scoped_offerings = scoped_offerings.filter(course__department__college_id=profile.college_id)
+        else:
+            scoped_offerings = scoped_offerings.none()
         scoped_teacher_ids = scoped_offerings.values_list("teacher_id", flat=True).distinct()
         teachers = users_qs.filter(
             Q(role_assignments__role__role_name="teacher")
@@ -570,7 +600,7 @@ def _supervisor_assigned_teachers(supervisor_user, period=None):
         ).filter(
             id__in=teaching_user_ids,
         ).filter(
-            Q(userprofile__college=profile.college) | Q(id__in=scoped_teacher_ids)
+            Q(id__in=scoped_teacher_ids)
         )
 
     teachers = teachers.order_by("last_name", "first_name", "username")
@@ -629,10 +659,34 @@ def _filter_offerings_to_actor_college(offerings_qs, actor_college):
     return offerings_qs.filter(course__department__college=actor_college)
 
 
-def _college_for_offering(offering):
-    course = getattr(offering, "course", None)
-    department = getattr(course, "department", None)
-    return getattr(department, "college", None)
+def _course_for_offering(offering):
+    return getattr(offering, "course", None)
+
+
+def _supervisor_evaluation_course_for_teacher(supervisor_user, teacher, period):
+    profile, _ = UserProfile.objects.get_or_create(user=supervisor_user)
+    if profile.course_id:
+        return profile.course
+
+    scoped_offerings = _filter_offerings_to_period_term(
+        CourseOffering.objects.filter(teacher=teacher),
+        period,
+    )
+    if profile.department_id:
+        scoped_offerings = scoped_offerings.filter(course__department_id=profile.department_id)
+    elif profile.college_id:
+        scoped_offerings = scoped_offerings.filter(course__department__college_id=profile.college_id)
+    else:
+        return None
+
+    course_ids = list(
+        scoped_offerings.exclude(course_id__isnull=True)
+        .values_list("course_id", flat=True)
+        .distinct()[:2]
+    )
+    if len(course_ids) != 1:
+        return None
+    return AcademicCourse.objects.filter(id=course_ids[0]).first()
 
 
 def _faculty_report_offerings_qs(period=None, actor_college=None):
@@ -655,7 +709,7 @@ def _faculty_report_teachers_qs(period=None, actor_college=None):
     return teachers_qs.distinct()
 
 
-def _offering_college_ids_for_teacher(teacher, period):
+def _offering_course_ids_for_teacher(teacher, period):
     if not teacher or not period:
         return set()
     return set(
@@ -663,29 +717,27 @@ def _offering_college_ids_for_teacher(teacher, period):
             CourseOffering.objects.filter(teacher=teacher),
             period,
         )
-        .exclude(course__department__college_id__isnull=True)
-        .values_list("course__department__college_id", flat=True)
+        .exclude(course_id__isnull=True)
+        .values_list("course_id", flat=True)
         .distinct()
     )
 
 
-def _feedback_evaluation_college_id(feedback):
-    if getattr(feedback, "evaluation_college_id", None):
-        return feedback.evaluation_college_id
+def _feedback_evaluation_course_id(feedback):
+    if getattr(feedback, "evaluation_course_id", None):
+        return feedback.evaluation_course_id
     if getattr(feedback, "offering_id", None):
-        course = getattr(feedback.offering, "course", None)
-        department = getattr(course, "department", None)
-        college_id = getattr(department, "college_id", None)
-        if college_id:
-            return college_id
+        course_id = getattr(feedback.offering, "course_id", None)
+        if course_id:
+            return course_id
     evaluator_profile = getattr(getattr(feedback, "student", None), "userprofile", None)
-    return getattr(evaluator_profile, "college_id", None)
+    return getattr(evaluator_profile, "course_id", None)
 
 
-def _submitted_supervisor_college_ids_for_teacher(teacher, period):
+def _submitted_supervisor_course_ids_for_teacher(teacher, period):
     if not teacher or not period:
         return set()
-    college_ids = set()
+    course_ids = set()
     feedback_qs = (
         Feedback.objects.filter(
             teacher=teacher,
@@ -694,34 +746,37 @@ def _submitted_supervisor_college_ids_for_teacher(teacher, period):
             computed_rating__gt=0,
         )
         .select_related(
-            "evaluation_college",
-            "offering__course__department",
+            "evaluation_course",
+            "offering__course",
             "student__userprofile",
         )
     )
     for feedback in feedback_qs:
-        college_id = _feedback_evaluation_college_id(feedback)
-        if college_id:
-            college_ids.add(college_id)
-    return college_ids
+        course_id = _feedback_evaluation_course_id(feedback)
+        if course_id:
+            course_ids.add(course_id)
+    return course_ids
 
 
 def _teacher_supervisor_evaluation_status(teacher, period):
-    required_ids = _offering_college_ids_for_teacher(teacher, period)
-    submitted_ids = _submitted_supervisor_college_ids_for_teacher(teacher, period)
+    required_ids = _offering_course_ids_for_teacher(teacher, period)
+    submitted_ids = _submitted_supervisor_course_ids_for_teacher(teacher, period)
     missing_ids = required_ids - submitted_ids
     return {
-        "required_college_ids": required_ids,
-        "submitted_college_ids": submitted_ids,
-        "missing_college_ids": missing_ids,
+        "required_course_ids": required_ids,
+        "submitted_course_ids": submitted_ids,
+        "missing_course_ids": missing_ids,
         "is_complete": bool(required_ids and not missing_ids),
     }
 
 
-def _college_names_by_id(college_ids):
-    if not college_ids:
+def _course_names_by_id(course_ids):
+    if not course_ids:
         return {}
-    return dict(AcademicCollege.objects.filter(id__in=college_ids).values_list("id", "name"))
+    return {
+        course.id: str(course)
+        for course in AcademicCourse.objects.filter(id__in=course_ids).select_related("department__college")
+    }
 
 
 def _sentiment_feedback_qs(period=None, actor_college=None, teacher=None):
@@ -732,7 +787,7 @@ def _sentiment_feedback_qs(period=None, actor_college=None, teacher=None):
         qs = qs.filter(teacher=teacher)
     if actor_college:
         qs = qs.filter(
-            Q(evaluation_college=actor_college)
+            Q(evaluation_course__department__college=actor_college)
             | Q(offering__course__department__college=actor_college)
             | Q(offering__isnull=True, teacher__userprofile__college=actor_college)
         )
@@ -798,27 +853,27 @@ def _development_plan_rows_for_chairperson(chairperson_user, period):
         is_collection_complete = _teacher_evaluation_collection_complete(teacher, period)
         has_supervisor_evaluation = _teacher_has_supervisor_evaluation(teacher, period)
         is_sentiment_analyzed = _teacher_sentiment_analysis_complete(teacher, period)
+        is_set_ready = _teacher_set_ready_for_report(teacher, period)
         is_submitted = bool(development_plan and development_plan.status == "submitted")
         can_create = bool(
-            is_collection_complete
+            is_set_ready
             and has_supervisor_evaluation
             and is_sentiment_analyzed
         )
-        if not is_collection_complete:
-            status_note = "Waiting for student evaluation collection to complete."
+        if not is_sentiment_analyzed:
+            status_note = "Waiting for the secretary to run sentiment analysis."
         elif not has_supervisor_evaluation:
             status_note = "Waiting for all required chairperson SEF evaluations."
-        elif not is_sentiment_analyzed:
-            status_note = "Waiting for the secretary to run sentiment analysis."
         elif is_submitted:
-            status_note = "Annex D has been submitted."
+            status_note = "The faculty evaluation and development plan has been submitted."
         else:
-            status_note = "Ready for Annex D development plan."
+            status_note = "Ready for faculty evaluation and development plan."
         rows.append(
             {
                 "teacher": teacher,
                 "development_plan": development_plan,
                 "is_collection_complete": is_collection_complete,
+                "is_set_ready": is_set_ready,
                 "has_supervisor_evaluation": has_supervisor_evaluation,
                 "is_sentiment_analyzed": is_sentiment_analyzed,
                 "is_submitted": is_submitted,
@@ -852,6 +907,12 @@ def _teacher_evaluation_collection_complete(teacher, period):
         pending=Count("id", filter=Q(is_submitted=False)),
     )
     return bool(int(stats.get("total") or 0) and int(stats.get("pending") or 0) == 0)
+
+
+def _teacher_set_ready_for_report(teacher, period, actor_college=None):
+    if _teacher_evaluation_collection_complete(teacher, period):
+        return True
+    return _teacher_sentiment_analysis_complete(teacher, period, actor_college=actor_college)
 
 
 def _secretary_can_access_report_output(teacher, period, teaching_user_ids=None, actor_college=None):
@@ -908,7 +969,17 @@ def _release_evaluation_report(teacher, period, sent_by):
     return release, created
 
 
-def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id="", year_level="", section="", status="all"):
+def _build_subject_progress_rows(
+    period,
+    actor_college=None,
+    q="",
+    teacher_id="",
+    year_level="",
+    section="",
+    status="all",
+    course_id="",
+    evaluation_type="all",
+):
     if not period:
         return []
 
@@ -923,6 +994,8 @@ def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id=""
         name_filter = (
             Q(subject__subject_code__icontains=q)
             | Q(subject__subject_title__icontains=q)
+            | Q(course__name__icontains=q)
+            | Q(course__code__icontains=q)
             | Q(teacher__username__icontains=q)
             | Q(teacher__first_name__icontains=q)
             | Q(teacher__last_name__icontains=q)
@@ -934,6 +1007,8 @@ def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id=""
         offerings_qs = offerings_qs.filter(name_filter)
     if teacher_id and str(teacher_id).isdigit():
         offerings_qs = offerings_qs.filter(teacher_id=int(teacher_id))
+    if course_id and str(course_id).isdigit():
+        offerings_qs = offerings_qs.filter(course_id=int(course_id))
     if year_level:
         offerings_qs = offerings_qs.filter(year_level__iexact=year_level)
     if section:
@@ -971,6 +1046,23 @@ def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id=""
             )
         )
     }
+    pending_enrollments_by_offering = {}
+    for enrollment in (
+        StudentEnrollment.objects.filter(
+            period=period,
+            offering_id__in=offering_ids,
+            is_submitted=False,
+        )
+        .select_related("student", "student__userprofile")
+        .order_by("student__last_name", "student__first_name", "student__username")
+    ):
+        profile = getattr(enrollment.student, "userprofile", None)
+        pending_enrollments_by_offering.setdefault(enrollment.offering_id, []).append(
+            {
+                "identifier": getattr(profile, "student_id", "") or enrollment.student.username,
+                "name": _person_display_name(enrollment.student),
+            }
+        )
     teacher_ids = {offering.teacher_id for offering in offerings if offering.teacher_id}
     teacher_analysis_stats = {
         row["teacher_id"]: row
@@ -984,127 +1076,264 @@ def _build_subject_progress_rows(period, actor_college=None, q="", teacher_id=""
             )
         )
     }
-    teacher_sef_analysis_stats = {
-        row["teacher_id"]: row
-        for row in (
-            _sentiment_feedback_qs(period=period, actor_college=actor_college)
-            .filter(teacher_id__in=teacher_ids, evaluator_role="supervisor")
-            .values("teacher_id")
-            .annotate(
-                total=Count("id"),
-                pending=Count("id", filter=_pending_sentiment_filter()),
-            )
-        )
-    }
-
     valid_statuses = {
         "collecting",
         "ready",
         "ready_sef",
         "analyzed",
-        "pending_analysis",
         "waiting_sef",
+        "waiting_plan",
         "waiting_dean",
         "ready_send",
         "sent",
     }
     status = status if status in valid_statuses else "all"
+    valid_types = {"all", "set", "sef"}
+    evaluation_type = evaluation_type if evaluation_type in valid_types else "all"
 
     rows = []
-    teacher_sef_action_used = set()
-    for offering in offerings:
-        enrollment = enrollment_stats.get(offering.id, {})
-        feedback = feedback_stats.get(offering.id, {})
-        total = int(enrollment.get("total") or 0)
-        submitted = int(enrollment.get("submitted") or 0)
-        pending_students = max(total - submitted, 0)
-        percentage = round((submitted / total) * 100, 2) if total else 0.0
-        feedback_total = int(feedback.get("total") or 0)
-        pending_analysis = int(feedback.get("pending") or 0)
-        analyzed = int(feedback.get("analyzed") or 0)
-        is_complete = bool(total and pending_students == 0)
-        is_analyzed = bool(feedback_total and pending_analysis == 0)
-        can_analyze = bool(feedback_total and pending_analysis > 0 and (is_complete or not period.is_open))
-        teacher_stats = teacher_analysis_stats.get(offering.teacher_id, {})
-        teacher_feedback_total = int(teacher_stats.get("total") or 0)
-        teacher_pending_analysis = int(teacher_stats.get("pending") or 0)
-        is_teacher_analyzed = bool(teacher_feedback_total and teacher_pending_analysis == 0)
-        teacher_sef_stats = teacher_sef_analysis_stats.get(offering.teacher_id, {})
-        teacher_sef_total = int(teacher_sef_stats.get("total") or 0)
-        teacher_sef_pending_analysis = int(teacher_sef_stats.get("pending") or 0)
-        has_supervisor_evaluation = teacher_sef_total > 0
-        can_analyze_sef = bool(
-            is_analyzed
-            and not is_teacher_analyzed
-            and teacher_sef_pending_analysis > 0
-            and offering.teacher_id not in teacher_sef_action_used
-        )
-        approval = EvaluationReportApproval.objects.filter(
-            teacher=offering.teacher,
-            period=period,
-            status="approved",
-        ).exists()
-        release = EvaluationReportRelease.objects.filter(
-            teacher=offering.teacher,
-            period=period,
-        ).exists()
+    if evaluation_type in {"all", "set"}:
+        for offering in offerings:
+            enrollment = enrollment_stats.get(offering.id, {})
+            feedback = feedback_stats.get(offering.id, {})
+            total = int(enrollment.get("total") or 0)
+            submitted = int(enrollment.get("submitted") or 0)
+            pending_students = max(total - submitted, 0)
+            percentage = round((submitted / total) * 100, 2) if total else 0.0
+            feedback_total = int(feedback.get("total") or 0)
+            pending_analysis = int(feedback.get("pending") or 0)
+            analyzed = int(feedback.get("analyzed") or 0)
+            is_complete = bool(total and pending_students == 0)
+            is_analyzed = bool(feedback_total and pending_analysis == 0)
+            can_analyze_subject = bool(feedback_total and pending_analysis > 0)
+            requires_incomplete_confirmation = bool(period.is_open and can_analyze_subject and not is_complete)
+            release = EvaluationReportRelease.objects.filter(
+                teacher=offering.teacher,
+                period=period,
+            ).exists()
 
-        if release:
-            row_status = "sent"
-            status_label = "Sent"
-        elif is_analyzed and approval:
-            row_status = "ready_send"
-            status_label = "Ready to Send"
-        elif is_analyzed and is_teacher_analyzed:
-            if has_supervisor_evaluation:
-                row_status = "waiting_dean"
-                status_label = "Waiting for Dean"
+            if release:
+                row_status = "sent"
+                status_label = "Sent"
+            elif is_analyzed:
+                row_status = "analyzed"
+                status_label = "Analyzed"
+            elif can_analyze_subject and (is_complete or not period.is_open):
+                row_status = "ready"
+                status_label = "Ready to Analyze"
+            else:
+                row_status = "collecting"
+                status_label = "Collecting"
+
+            if status != "all" and row_status != status:
+                continue
+            pending_details = pending_enrollments_by_offering.get(offering.id, [])
+
+            rows.append(
+                {
+                    "row_type": "SET",
+                    "row_type_key": "set",
+                    "offering": offering,
+                    "teacher": offering.teacher,
+                    "subject_code": offering.course_code,
+                    "subject_title": offering.course_name,
+                    "scope_label": str(offering.course) if offering.course_id else "-",
+                    "teacher_name": _person_display_name(offering.teacher),
+                    "year_level": (offering.year_level or "").strip(),
+                    "section": (offering.section or "").strip(),
+                    "submitted": submitted,
+                    "pending_students": pending_students,
+                    "total": total,
+                    "percentage": percentage,
+                    "completion_label": f"{submitted} / {total} submitted",
+                    "pending_details_title": f"Pending Student Submissions - {offering.course_code}",
+                    "pending_details_empty": "No pending student submissions for this class.",
+                    "pending_details_columns": ("Student ID", "Name"),
+                    "pending_details": pending_details,
+                    "feedback_total": feedback_total,
+                    "analyzed": analyzed,
+                    "pending_analysis": pending_analysis,
+                    "can_analyze": can_analyze_subject,
+                    "requires_incomplete_confirmation": requires_incomplete_confirmation,
+                    "analysis_target": "subject",
+                    "status": row_status,
+                    "status_label": status_label,
+                }
+            )
+
+    if evaluation_type in {"all", "sef"}:
+        offerings_by_teacher = {}
+        for offering in offerings:
+            if offering.teacher_id and offering.course_id:
+                offerings_by_teacher.setdefault(offering.teacher_id, {})[offering.course_id] = offering
+
+        sef_feedback_stats = {
+            (row["teacher_id"], row["evaluation_course_id"]): row
+            for row in (
+                _sentiment_feedback_qs(period=period, actor_college=actor_college)
+                .filter(teacher_id__in=teacher_ids, evaluator_role="supervisor")
+                .values("teacher_id", "evaluation_course_id")
+                .annotate(
+                    total=Count("id"),
+                    pending=Count("id", filter=_pending_sentiment_filter()),
+                    analyzed=Count("id", filter=_analyzed_sentiment_filter()),
+                )
+            )
+        }
+        required_course_ids = {
+            row_course_id
+            for course_map in offerings_by_teacher.values()
+            for row_course_id in course_map.keys()
+        }
+        course_names = _course_names_by_id(required_course_ids)
+        chairpersons_by_course = {}
+        for chairperson in (
+            User.objects.filter(
+                Q(role_assignments__role__role_name="supervisor", role_assignments__supervisor_type="chairperson")
+                | Q(userprofile__supervisor_type="chairperson"),
+                userprofile__course_id__in=required_course_ids,
+            )
+            .select_related("userprofile", "userprofile__course")
+            .distinct()
+            .order_by("last_name", "first_name", "username")
+        ):
+            profile = getattr(chairperson, "userprofile", None)
+            if profile and profile.course_id:
+                chairpersons_by_course.setdefault(profile.course_id, []).append(_person_display_name(chairperson))
+
+        for row_teacher_id, course_map in offerings_by_teacher.items():
+            sample_offering = next(iter(course_map.values()))
+            teacher = sample_offering.teacher
+            teacher_stats = teacher_analysis_stats.get(row_teacher_id, {})
+            teacher_feedback_total = int(teacher_stats.get("total") or 0)
+            teacher_pending_analysis = int(teacher_stats.get("pending") or 0)
+            is_teacher_analyzed = bool(teacher_feedback_total and teacher_pending_analysis == 0)
+            required_ids_for_teacher = set(course_map.keys())
+            sorted_required_ids = sorted(
+                required_ids_for_teacher,
+                key=lambda value: course_names.get(value, "").lower(),
+            )
+            submitted_ids = {
+                row_course_id
+                for row_course_id in required_ids_for_teacher
+                if int(sef_feedback_stats.get((row_teacher_id, row_course_id), {}).get("total") or 0) > 0
+            }
+            missing_ids = required_ids_for_teacher - submitted_ids
+            submitted_count = len(submitted_ids)
+            required_count = len(required_ids_for_teacher)
+            sef_total = sum(
+                int(sef_feedback_stats.get((row_teacher_id, row_course_id), {}).get("total") or 0)
+                for row_course_id in required_ids_for_teacher
+            )
+            sef_pending = sum(
+                int(sef_feedback_stats.get((row_teacher_id, row_course_id), {}).get("pending") or 0)
+                for row_course_id in required_ids_for_teacher
+            )
+            sef_analyzed = sum(
+                int(sef_feedback_stats.get((row_teacher_id, row_course_id), {}).get("analyzed") or 0)
+                for row_course_id in required_ids_for_teacher
+            )
+            has_supervisor_evaluation = submitted_count > 0
+            all_supervisor_evaluations_submitted = bool(required_count and submitted_count >= required_count)
+            is_sef_analyzed = bool(all_supervisor_evaluations_submitted and sef_pending == 0)
+            can_analyze_sef = bool(sef_pending > 0)
+            approval = EvaluationReportApproval.objects.filter(
+                teacher=teacher,
+                period=period,
+                status="approved",
+            ).exists()
+            has_development_plan = _teacher_has_submitted_development_plan(teacher, period)
+            release = EvaluationReportRelease.objects.filter(
+                teacher=teacher,
+                period=period,
+            ).exists()
+
+            if release:
+                row_status = "sent"
+                status_label = "Sent"
+            elif is_teacher_analyzed and approval:
+                row_status = "ready_send"
+                status_label = "Ready to Send"
+            elif is_teacher_analyzed and all_supervisor_evaluations_submitted:
+                if has_development_plan:
+                    row_status = "waiting_dean"
+                    status_label = "Waiting for Dean"
+                else:
+                    row_status = "waiting_plan"
+                    status_label = "Waiting for Development Plan"
+            elif can_analyze_sef:
+                row_status = "ready_sef"
+                status_label = "Ready to Analyze SEF"
+            elif is_sef_analyzed:
+                row_status = "analyzed"
+                status_label = "Analyzed"
             else:
                 row_status = "waiting_sef"
                 status_label = "Waiting for SEF"
-        elif can_analyze_sef:
-            row_status = "ready_sef"
-            status_label = "Ready to Analyze SEF"
-            teacher_sef_action_used.add(offering.teacher_id)
-        elif is_analyzed:
-            row_status = "analyzed"
-            status_label = "Analyzed"
-        elif can_analyze:
-            row_status = "ready"
-            status_label = "Ready to Analyze"
-        elif feedback_total and pending_analysis > 0:
-            row_status = "pending_analysis"
-            status_label = "Pending Analysis"
-        else:
-            row_status = "collecting"
-            status_label = "Collecting"
 
-        if status != "all" and row_status != status:
-            continue
+            if status != "all" and row_status != status:
+                continue
+            pending_details = []
+            for missing_id in sorted(
+                missing_ids,
+                key=lambda value: course_names.get(value, "").lower(),
+            ):
+                pending_details.append(
+                    {
+                        "identifier": course_names.get(missing_id, str(course_map[missing_id].course)),
+                        "name": ", ".join(chairpersons_by_course.get(missing_id, [])) or "No chairperson assigned",
+                    }
+                )
 
-        rows.append(
-            {
-                "offering": offering,
-                "subject_code": offering.course_code,
-                "subject_title": offering.course_name,
-                "teacher_name": _person_display_name(offering.teacher),
-                "year_level": (offering.year_level or "").strip(),
-                "section": (offering.section or "").strip(),
-                "submitted": submitted,
-                "pending_students": pending_students,
-                "total": total,
-                "percentage": percentage,
-                "feedback_total": feedback_total,
-                "analyzed": analyzed,
-                "pending_analysis": pending_analysis,
-                "can_analyze": can_analyze or can_analyze_sef,
-                "analysis_target": "sef" if can_analyze_sef else "subject",
-                "status": row_status,
-                "status_label": status_label,
-            }
-        )
+            rows.append(
+                {
+                    "row_type": "SEF",
+                    "row_type_key": "sef",
+                    "offering": None,
+                    "teacher": teacher,
+                    "analysis_teacher": teacher,
+                    "evaluation_course_id": "",
+                    "subject_code": "Chairperson Evaluation",
+                    "subject_title": ", ".join(
+                        course_names.get(row_course_id, str(course_map[row_course_id].course))
+                        for row_course_id in sorted_required_ids
+                    ),
+                    "scope_label": ", ".join(
+                        course_names.get(row_course_id, str(course_map[row_course_id].course))
+                        for row_course_id in sorted_required_ids
+                    ),
+                    "teacher_name": _person_display_name(teacher),
+                    "year_level": "",
+                    "section": "",
+                    "submitted": submitted_count,
+                    "pending_students": max(required_count - submitted_count, 0),
+                    "total": required_count,
+                    "percentage": round((submitted_count / required_count) * 100, 2) if required_count else 0.0,
+                    "completion_label": f"{submitted_count} / {required_count} submitted",
+                    "pending_details_title": f"Pending Chairperson Evaluations - {_person_display_name(teacher)}",
+                    "pending_details_empty": "No pending chairperson evaluations for this instructor.",
+                    "pending_details_columns": ("Scope", "Chairperson"),
+                    "pending_details": pending_details,
+                    "feedback_total": sef_total,
+                    "analyzed": sef_analyzed,
+                    "pending_analysis": sef_pending,
+                    "can_analyze": can_analyze_sef,
+                    "requires_incomplete_confirmation": False,
+                    "analysis_target": "sef",
+                    "status": row_status,
+                    "status_label": status_label,
+                }
+            )
 
-    return rows
+    return sorted(
+        rows,
+        key=lambda row: (
+            row["teacher_name"].lower(),
+            row["row_type_key"],
+            row["subject_code"].lower(),
+            row["subject_title"].lower(),
+        ),
+    )
 
 
 def _teacher_code_overview(user, period=None):
@@ -1124,6 +1353,7 @@ def _teacher_code_overview(user, period=None):
     )
     active_codes_by_offering = {}
     enrollment_stats_by_offering = {}
+    enrolled_students_by_offering = {}
     feedback_stats_by_offering = {}
 
     if period and offerings:
@@ -1146,6 +1376,21 @@ def _teacher_code_overview(user, period=None):
             )
         )
         enrollment_stats_by_offering = {row["offering_id"]: row for row in enrollment_stats}
+        enrollments = (
+            StudentEnrollment.objects.filter(
+                offering_id__in=offering_ids,
+                period=period,
+            )
+            .select_related("student", "student__userprofile")
+            .order_by(
+                "student__userprofile__student_id",
+                "student__last_name",
+                "student__first_name",
+                "student__username",
+            )
+        )
+        for enrollment in enrollments:
+            enrolled_students_by_offering.setdefault(enrollment.offering_id, []).append(enrollment)
         feedback_stats = (
             Feedback.objects.filter(
                 teacher=user,
@@ -1177,6 +1422,7 @@ def _teacher_code_overview(user, period=None):
                 "joined_students": joined_students,
                 "submitted_students": submitted_students,
                 "pending_students": max(joined_students - submitted_students, 0),
+                "enrollments": enrolled_students_by_offering.get(offering.id, []),
                 "avg_set_rating": avg_set_rating,
                 "set_responses": set_responses,
             }
@@ -1426,6 +1672,9 @@ def _build_ifer_data(teacher, period, actor_college=None):
         mixed_confidence_threshold=SENTIMENT_MIXED_CONFIDENCE_THRESHOLD,
     )
     comments_by_subject = _collect_comments_by_subject(comments_qs)
+    anonymous_comments = _collect_all_anonymous_comments(comments_qs)
+    student_comments = _collect_all_anonymous_comments(student_feedback_qs)
+    supervisor_comments = _collect_all_anonymous_comments(supervisor_feedback_qs)
 
     return {
         "rows": rows,
@@ -1436,6 +1685,9 @@ def _build_ifer_data(teacher, period, actor_college=None):
         "sentiment_summary": sentiment_summary,
         "aspect_summary": aspect_summary,
         "anonymous_random_comments": anonymous_random_comments,
+        "anonymous_comments": anonymous_comments,
+        "student_comments": student_comments,
+        "supervisor_comments": supervisor_comments,
         "anonymous_comment_groups": anonymous_comment_groups,
         "comments_by_subject": comments_by_subject,
     }
@@ -2372,6 +2624,18 @@ def _collect_random_anonymous_comments(teacher, period, limit=5, feedback_qs=Non
     return comments[: max(1, int(limit or 5))]
 
 
+def _collect_all_anonymous_comments(feedback_qs):
+    comments = []
+    for raw_text in feedback_qs.order_by("created_at", "id").values_list("text", flat=True):
+        clean_text = " ".join((raw_text or "").split())
+        if not clean_text:
+            continue
+        if clean_text.lower() in {"no additional comments.", "none", "n/a"}:
+            continue
+        comments.append(clean_text)
+    return comments
+
+
 def _collect_anonymous_comments_by_sentiment(
     teacher,
     period,
@@ -2502,6 +2766,22 @@ def _collect_comments_by_subject(feedback_qs):
     return result
 
 
+def _flatten_comment_groups(comment_groups):
+    comments = []
+    seen = set()
+    for group in comment_groups or []:
+        for comment in group.get("comments") or []:
+            clean_text = " ".join(str(comment or "").split())
+            if not clean_text:
+                continue
+            dedupe_key = clean_text.lower()
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
+            comments.append(clean_text)
+    return comments
+
+
 def _build_sentiment_summary(feedback_qs):
     labeled_qs = feedback_qs.filter(_analyzed_sentiment_filter())
     total = labeled_qs.count()
@@ -2574,6 +2854,16 @@ def _append_excel_grouped_comments(rows, comment_groups, title="Comments and Sug
         rows.append([group.get("subtitle") or ""])
         for idx, comment in enumerate(group.get("comments") or [], start=1):
             rows.append([idx, comment])
+
+
+def _append_excel_comments(rows, comments, title="Comments and Suggestions"):
+    rows.extend([[], [title]])
+    if not comments:
+        rows.append(["No comments available."])
+        return
+
+    for idx, comment in enumerate(comments, start=1):
+        rows.append([idx, comment])
 
 
 def _append_wrapped_numbered_lines(lines, items, wrap_width=92):
@@ -2710,17 +3000,15 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
 
-    comment_groups = _collect_comments_by_subject(feedback_base_qs)
+    comments = _collect_all_anonymous_comments(feedback_base_qs)
 
     lines.extend(["", "D. Summary of Qualitative Comments and Suggestions", ""])
-    if comment_groups:
-        for group in comment_groups:
-            lines.extend(["", group["title"], group["subtitle"]])
-            for idx, comment in enumerate(group["comments"], start=1):
-                wrapped = textwrap.wrap(str(comment), width=88) or ["-"]
-                lines.append(f"{idx}. {wrapped[0]}")
-                for continuation in wrapped[1:]:
-                    lines.append(f"   {continuation}")
+    if comments:
+        for idx, comment in enumerate(comments, start=1):
+            wrapped = textwrap.wrap(str(comment), width=88) or ["-"]
+            lines.append(f"{idx}. {wrapped[0]}")
+            for continuation in wrapped[1:]:
+                lines.append(f"   {continuation}")
     else:
         lines.append("No comments available.")
 
@@ -3372,7 +3660,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     student_sentiment = _build_sentiment_summary(student_feedback_qs)
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
-    comment_groups = _collect_comments_by_subject(feedback_base_qs)
+    comments = _collect_all_anonymous_comments(feedback_base_qs)
 
     pdf = _StyledPdfCanvas(
         left_margin=72,
@@ -3469,19 +3757,15 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
 
     pdf.write_line("D. Summary of Qualitative Comments and Suggestions", size=section_font_size, bold=True, leading=16, color=heading_color)
     pdf.add_space(4)
-    if comment_groups:
-        for group in comment_groups:
-            pdf.write_line(group["title"], size=report_font_size, bold=True, leading=14, color=text_color)
-            pdf.write_line(group["subtitle"], size=9.5, leading=12, color=muted_color)
-            for idx, comment in enumerate(group["comments"], start=1):
-                pdf.write_wrapped(
-                    f"{idx}. {comment}",
-                    size=report_font_size,
-                    leading=13,
-                    color=text_color,
-                    indent=10,
-                )
-            pdf.add_space(6)
+    if comments:
+        for idx, comment in enumerate(comments, start=1):
+            pdf.write_wrapped(
+                f"{idx}. {comment}",
+                size=report_font_size,
+                leading=13,
+                color=text_color,
+                indent=10,
+            )
     else:
         pdf.write_line("No comments available.", size=report_font_size, leading=14, color=muted_color)
     pdf.add_space(10)
@@ -4019,16 +4303,27 @@ def _render_user_profile(request, forced_role=None, redirect_name="user_profile"
     )
     role_display = _profile_role_display(request.user, preferred_role=effective_role)
 
+    post_action = request.POST.get("action") if request.method == "POST" else ""
+    profile_post = request.POST if post_action == "update_profile" else None
+    password_post = request.POST if post_action == "change_password" else None
+
     form = UserProfileUpdateForm(
-        request.POST or None,
+        profile_post,
         user=request.user,
         profile=profile,
         role_display=role_display,
     )
+    password_form = PasswordChangeForm(request.user, password_post)
 
-    if request.method == "POST" and form.is_valid():
+    if post_action == "update_profile" and form.is_valid():
         form.save()
         messages.success(request, "Profile updated successfully.")
+        return redirect(redirect_name)
+
+    if post_action == "change_password" and password_form.is_valid():
+        user = password_form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, "Password changed successfully.")
         return redirect(redirect_name)
 
     first_name = (request.user.first_name or "").strip()
@@ -4044,6 +4339,8 @@ def _render_user_profile(request, forced_role=None, redirect_name="user_profile"
         {
             "active": "profile",
             "form": form,
+            "password_form": password_form,
+            "show_password_modal": post_action == "change_password" and password_form.errors,
             "base_template": _base_template_for_role(effective_role),
             "role_label": role_display,
             "profile_full_name": full_name,
@@ -4051,6 +4348,7 @@ def _render_user_profile(request, forced_role=None, redirect_name="user_profile"
             "profile_college": profile.college.name if profile.college else "-",
             "profile_department": profile.department.name if profile.department else "-",
             "profile_course": profile.course.name if profile.course else "-",
+            "profile_student_id": profile.student_id or "",
             "profile_date_joined": request.user.date_joined,
         },
     )
@@ -4126,6 +4424,54 @@ def signup_courses(request):
                     rows_qs = rows_qs.none()
         rows = list(rows_qs.order_by("name").values("id", "name", "code"))
     return JsonResponse({"results": rows})
+
+
+@login_required
+def csv_template_download(request, template_type):
+    templates = {
+        "student-import": {
+            "filename": "student_import_template.csv",
+            "rows": [
+                ["student_id"],
+                ["2023-0001"],
+                ["2023-0002"],
+            ],
+        },
+        "allowed-emails": {
+            "filename": "authorized_email_template.csv",
+            "rows": [
+                ["email", "allowed_type"],
+                ["student1@bisu.edu.ph", "student"],
+                ["teacher1@bisu.edu.ph", "teacher"],
+                ["secretary@bisu.edu.ph", "admin"],
+            ],
+        },
+        "subject-catalog": {
+            "filename": "subject_catalog_template.csv",
+            "rows": [
+                ["course_code", "curriculum_name", "year_level", "semester", "subject_code", "subject_title"],
+                ["BSCS", "BS Computer Science 2023 Curriculum", "1", "1", "CC111", "Introduction to Computing"],
+                ["BSCS", "BS Computer Science 2023 Curriculum", "1", "1", "CC112", "Fundamentals of Programming"],
+            ],
+        },
+        "faculty-workload": {
+            "filename": "faculty_workload_template.csv",
+            "rows": [
+                ["subject_code", "course", "year_level", "section"],
+                ["CS101", "BS Computer Science", "1", "1A"],
+                ["ES101", "BS Environmental Science", "1", "1B"],
+            ],
+        },
+    }
+    template = templates.get((template_type or "").strip().lower())
+    if not template:
+        return HttpResponse("Unknown CSV template.", status=404)
+
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="{template["filename"]}"'
+    writer = csv.writer(response)
+    writer.writerows(template["rows"])
+    return response
 
 
 @login_required
@@ -4259,12 +4605,7 @@ def teacher_dashboard(request):
         context["set_responses"] = set_qs.count()
         context["sef_responses"] = sef_qs.count()
         context["rating_status_message"] = ""
-        context["dashboard_comments"] = _collect_random_anonymous_comments(
-            request.user,
-            period,
-            limit=12,
-            feedback_qs=set_qs,
-        )
+        context["dashboard_comments"] = _collect_all_anonymous_comments(set_qs)
     elif not period:
         context["overall_set_rating"] = None
         context["overall_sef_rating"] = None
@@ -4315,17 +4656,17 @@ def supervisor_dashboard(request):
     )
     teachers = list(teachers_qs)
     supervisor_profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    supervisor_college = supervisor_profile.college
+    supervisor_course = supervisor_profile.course
 
     feedback_history_qs = Feedback.objects.filter(
         student=request.user,
         evaluator_role="supervisor",
         teacher__in=teachers,
-    ).select_related("teacher", "period", "evaluation_college")
-    if supervisor_type != "dean" and supervisor_college:
+    ).select_related("teacher", "period", "evaluation_course")
+    if supervisor_type != "dean" and supervisor_course:
         feedback_history_qs = feedback_history_qs.filter(
-            Q(evaluation_college=supervisor_college)
-            | Q(evaluation_college__isnull=True, teacher__userprofile__college=supervisor_college)
+            Q(evaluation_course=supervisor_course)
+            | Q(evaluation_course__isnull=True, student__userprofile__course=supervisor_course)
         )
 
     feedback_qs = feedback_history_qs
@@ -4338,15 +4679,16 @@ def supervisor_dashboard(request):
 
     latest_by_teacher = {}
     for fb in feedback_qs.order_by("-created_at"):
-        feedback_college_id = _feedback_evaluation_college_id(fb)
-        key = (fb.teacher_id, feedback_college_id) if supervisor_type != "dean" else (fb.teacher_id, None)
+        feedback_course_id = _feedback_evaluation_course_id(fb)
+        key = (fb.teacher_id, feedback_course_id) if supervisor_type != "dean" else (fb.teacher_id, None)
         if key not in latest_by_teacher:
             latest_by_teacher[key] = fb
 
     rows = []
     for teacher in teachers:
-        evaluation_college_id = supervisor_college.id if supervisor_college else None
-        latest_key = (teacher.id, evaluation_college_id) if supervisor_type != "dean" else (teacher.id, None)
+        evaluation_course = _supervisor_evaluation_course_for_teacher(request.user, teacher, period)
+        evaluation_course_id = evaluation_course.id if evaluation_course else None
+        latest_key = (teacher.id, evaluation_course_id) if supervisor_type != "dean" else (teacher.id, None)
         latest = latest_by_teacher.get(latest_key)
         profile = getattr(teacher, "userprofile", None)
         rows.append(
@@ -4355,7 +4697,7 @@ def supervisor_dashboard(request):
                 "is_submitted": latest is not None,
                 "score": latest.total_questionnaire_score if latest else None,
                 "rating": latest.computed_rating if latest else None,
-                "evaluation_college": (getattr(supervisor_college, "name", "") or "").strip(),
+                "evaluation_scope": str(evaluation_course) if evaluation_course else "",
                 "college": (getattr(getattr(profile, "college", None), "name", "") or "").strip(),
                 "department": (getattr(getattr(profile, "department", None), "name", "") or "").strip(),
                 "course": (getattr(getattr(profile, "course", None), "name", "") or "").strip(),
@@ -4364,7 +4706,58 @@ def supervisor_dashboard(request):
 
     pending_rows = [row for row in rows if not row["is_submitted"]]
     submitted_count = len(rows) - len(pending_rows)
-    submission_history = list(feedback_history_qs.order_by("-created_at"))
+    submission_history = [
+        {
+            "type": "SEF Evaluation",
+            "teacher": feedback.teacher,
+            "period": feedback.period,
+            "score": feedback.total_questionnaire_score,
+            "rating": feedback.computed_rating,
+            "submitted_at": feedback.created_at,
+            "url": "",
+        }
+        for feedback in feedback_history_qs.order_by("-created_at")
+    ]
+
+    submitted_plan_history = []
+    if supervisor_type == "chairperson":
+        submitted_plan_history = [
+            {
+                "type": "Development Plan",
+                "teacher": plan.teacher,
+                "period": plan.period,
+                "score": None,
+                "rating": None,
+                "submitted_at": plan.submitted_at or plan.updated_at,
+                "url": (
+                    f"{reverse('supervisor_development_plan', args=[plan.teacher_id])}?"
+                    + urlencode(
+                        {
+                            "period": plan.period_id,
+                            "next": f"{reverse('supervisor_dashboard')}?view=history&period={plan.period_id}",
+                        }
+                    )
+                    if plan.period_id
+                    else reverse("supervisor_development_plan", args=[plan.teacher_id])
+                ),
+            }
+            for plan in FacultyDevelopmentPlan.objects.filter(
+                chairperson=request.user,
+                status="submitted",
+            )
+            .select_related("teacher", "period")
+            .order_by("-submitted_at", "-updated_at")
+        ]
+        if period:
+            submitted_plan_history = [
+                item for item in submitted_plan_history if item["period"] and item["period"].id == period.id
+            ]
+    submission_history = sorted(
+        submission_history + submitted_plan_history,
+        key=lambda item: (item["submitted_at"] is not None, item["submitted_at"] or datetime.min),
+        reverse=True,
+    )
+    latest_submission = submission_history[0] if submission_history else None
 
     approval_rows = []
     approved_count = 0
@@ -4456,8 +4849,8 @@ def supervisor_dashboard(request):
             sef_rating = sef_result.get("sef_rating")
             supervisor_evaluation_status = _teacher_supervisor_evaluation_status(teacher, period)
             has_supervisor_evaluation = supervisor_evaluation_status["is_complete"]
-            required_college_names = _college_names_by_id(supervisor_evaluation_status["required_college_ids"])
-            missing_college_names = _college_names_by_id(supervisor_evaluation_status["missing_college_ids"])
+            required_course_names = _course_names_by_id(supervisor_evaluation_status["required_course_ids"])
+            missing_course_names = _course_names_by_id(supervisor_evaluation_status["missing_course_ids"])
             analysis_stats = analysis_stats_by_teacher.get(teacher.id, {})
             total_feedback = int(analysis_stats.get("total") or 0)
             pending_sentiment = int(analysis_stats.get("pending") or 0)
@@ -4469,6 +4862,7 @@ def supervisor_dashboard(request):
                 period and _dean_report_view_key(period.id, teacher.id) in viewed_report_keys
             )
             is_collection_complete = _teacher_evaluation_collection_complete(teacher, period)
+            is_set_ready = _teacher_set_ready_for_report(teacher, period)
             approval_rows.append(
                 {
                     "teacher": teacher,
@@ -4476,6 +4870,7 @@ def supervisor_dashboard(request):
                     "is_approved": is_approved,
                     "is_viewed_for_approval": is_viewed_for_approval,
                     "is_collection_complete": is_collection_complete,
+                    "is_set_ready": is_set_ready,
                     "development_plan": development_plan,
                     "has_development_plan": has_development_plan,
                     "college": (getattr(getattr(profile, "college", None), "name", "") or "").strip(),
@@ -4485,13 +4880,13 @@ def supervisor_dashboard(request):
                     "overall_set_rating": overall_set_rating,
                     "sef_rating": sef_rating,
                     "has_supervisor_evaluation": has_supervisor_evaluation,
-                    "required_sef_colleges": [
-                        required_college_names[college_id]
-                        for college_id in sorted(required_college_names)
+                    "required_sef_courses": [
+                        required_course_names[course_id]
+                        for course_id in sorted(required_course_names)
                     ],
-                    "missing_sef_colleges": [
-                        missing_college_names[college_id]
-                        for college_id in sorted(missing_college_names)
+                    "missing_sef_courses": [
+                        missing_course_names[course_id]
+                        for course_id in sorted(missing_course_names)
                     ],
                     "total_students": total_students,
                     "total_feedback": total_feedback,
@@ -4522,7 +4917,7 @@ def supervisor_dashboard(request):
             "pending_rows": pending_pagination["rows"],
             "assigned_count": len(rows),
             "pending_count": pending_pagination["total_rows"],
-            "submission_count": submitted_count,
+            "submission_count": len(submission_history),
             "latest_submission": latest_submission,
             "submission_history": history_pagination["rows"],
             "assignment_scope": assignment_scope,
@@ -4739,41 +5134,27 @@ def curriculum_assignment_list(request):
     if role_of(request.user) != "superadmin":
         return redirect("home")
 
-    academic_year_options = list(
-        AcademicYear.objects.filter(
-            evaluation_periods__isnull=False,
-        )
-        .distinct()
-        .order_by("-ay_name")
+    period_options = _sort_periods(
+        EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref").all()
     )
     request_data = request.POST if request.method == "POST" else request.GET
-    selected_academic_year_id = (
-        request_data.get("academic_year") or ""
-    ).strip()
-    if not selected_academic_year_id.isdigit():
-        selected_academic_year_id = ""
+    selected_period_id = (request_data.get("period") or "").strip()
+    if not selected_period_id.isdigit():
+        selected_period_id = ""
     college_filter = (request_data.get("college") or "").strip()
     course_filter = (request_data.get("course") or "").strip()
     year_level_filter = (request_data.get("year_level") or "").strip()
     q = (request_data.get("q") or "").strip()
 
-    selected_academic_year = None
-    if selected_academic_year_id:
-        selected_academic_year = next(
-            (academic_year for academic_year in academic_year_options if academic_year.ay_id == int(selected_academic_year_id)),
+    selected_period = None
+    if selected_period_id:
+        selected_period = next(
+            (period for period in period_options if period.id == int(selected_period_id)),
             None,
         )
-    if not selected_academic_year and academic_year_options:
-        selected_academic_year = academic_year_options[0]
-        selected_academic_year_id = str(selected_academic_year.ay_id)
-
-    selected_periods = list(
-        EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref")
-        .filter(academic_year_ref=selected_academic_year)
-        .order_by("semester_ref__semester_name", "start_date", "id")
-        if selected_academic_year
-        else []
-    )
+    if not selected_period and period_options:
+        selected_period = next((period for period in period_options if period.is_open), None) or period_options[0]
+        selected_period_id = str(selected_period.id)
 
     college_options = list(AcademicCollege.objects.all().order_by("name"))
     course_options_qs = AcademicCourse.objects.select_related("department", "department__college").order_by(
@@ -4815,10 +5196,10 @@ def curriculum_assignment_list(request):
         curricula_by_course.setdefault(curriculum.course_id, []).append(curriculum)
 
     if request.method == "POST":
-        if not selected_academic_year:
-            messages.error(request, "Select an academic year before saving curriculum assignments.")
+        if not selected_period:
+            messages.error(request, "Select an evaluation period before saving curriculum assignments.")
             return redirect("curriculum_assignment_list")
-        filter_query_items = [("academic_year", selected_academic_year.ay_id)]
+        filter_query_items = [("period", selected_period.id)]
         if college_filter:
             filter_query_items.append(("college", college_filter))
         if course_filter:
@@ -4828,10 +5209,6 @@ def curriculum_assignment_list(request):
         if q:
             filter_query_items.append(("q", q))
         filter_query = urlencode(filter_query_items)
-
-        if not selected_periods:
-            messages.error(request, "This academic year has no evaluation periods yet.")
-            return redirect(f"{reverse('curriculum_assignment_list')}?{filter_query}")
 
         valid_curricula_by_course = {
             course.id: {str(curriculum.id): curriculum for curriculum in curricula_by_course.get(course.id, [])}
@@ -4851,7 +5228,7 @@ def curriculum_assignment_list(request):
                     field_name = f"curriculum_{course.id}_{year_level}"
                     curriculum_id = (request.POST.get(field_name) or "").strip()
                     existing_qs = EvaluationPeriodCurriculum.objects.filter(
-                        period__in=selected_periods,
+                        period=selected_period,
                         course=course,
                         year_level=year_level,
                     )
@@ -4869,22 +5246,21 @@ def curriculum_assignment_list(request):
                         )
                         return redirect(f"{reverse('curriculum_assignment_list')}?{filter_query}")
 
-                    for period in selected_periods:
-                        EvaluationPeriodCurriculum.objects.update_or_create(
-                            period=period,
-                            course=course,
-                            year_level=year_level,
-                            defaults={
-                                "curriculum": curriculum,
-                                "is_active": True,
-                            },
-                        )
-                        saved_count += 1
+                    EvaluationPeriodCurriculum.objects.update_or_create(
+                        period=selected_period,
+                        course=course,
+                        year_level=year_level,
+                        defaults={
+                            "curriculum": curriculum,
+                            "is_active": True,
+                        },
+                    )
+                    saved_count += 1
 
         if saved_count or removed_count:
             messages.success(
                 request,
-                f"Curriculum assignments updated for {selected_academic_year.ay_name}. Saved: {saved_count}, removed: {removed_count}.",
+                f"Curriculum assignments updated for {selected_period.display_label}. Saved: {saved_count}, removed: {removed_count}.",
             )
         else:
             messages.info(request, "No curriculum assignment changes were made.")
@@ -4900,8 +5276,8 @@ def curriculum_assignment_list(request):
             "course__department__college",
             "curriculum",
         )
-        .filter(period__in=selected_periods)
-        if selected_periods
+        .filter(period=selected_period)
+        if selected_period
         else []
     )
     mappings_by_course_year = {}
@@ -4909,7 +5285,6 @@ def curriculum_assignment_list(request):
         mappings_by_course_year.setdefault((mapping.course_id, mapping.year_level), []).append(mapping)
 
     assignment_rows = []
-    period_count = len(selected_periods)
     for course in courses:
         course_curricula = curricula_by_course.get(course.id, [])
         if not course_curricula:
@@ -4920,18 +5295,6 @@ def curriculum_assignment_list(request):
             row_mappings = mappings_by_course_year.get((course.id, year_level), [])
             curriculum_ids = {mapping.curriculum_id for mapping in row_mappings if mapping.is_active}
             selected_curriculum_id = str(next(iter(curriculum_ids))) if len(curriculum_ids) == 1 else ""
-            if len(curriculum_ids) > 1:
-                status_label = "Mixed"
-                status_class = "warning"
-            elif period_count and len(row_mappings) == period_count and curriculum_ids:
-                status_label = "Assigned"
-                status_class = "success"
-            elif row_mappings:
-                status_label = "Partial"
-                status_class = "warning"
-            else:
-                status_label = "Not set"
-                status_class = "muted"
             assignment_rows.append(
                 {
                     "course": course,
@@ -4940,8 +5303,6 @@ def curriculum_assignment_list(request):
                     "curricula": course_curricula,
                     "field_name": f"curriculum_{course.id}_{year_level}",
                     "selected_curriculum_id": selected_curriculum_id,
-                    "status_label": status_label,
-                    "status_class": status_class,
                 }
             )
 
@@ -4950,9 +5311,9 @@ def curriculum_assignment_list(request):
         "superadmin/curriculum_assignment_list.html",
         {
             "active": "curriculum_assignment",
-            "academic_year_options": academic_year_options,
-            "selected_academic_year": selected_academic_year,
-            "selected_academic_year_id": selected_academic_year_id,
+            "period_options": period_options,
+            "selected_period": selected_period,
+            "selected_period_id": selected_period_id,
             "college_options": college_options,
             "course_options": course_options,
             "year_level_options": EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES,
@@ -4960,8 +5321,6 @@ def curriculum_assignment_list(request):
             "course_filter": course_filter,
             "year_level_filter": year_level_filter,
             "q": q,
-            "selected_periods": selected_periods,
-            "period_count": period_count,
             "courses": courses,
             "assignment_rows": assignment_rows,
         },
@@ -4979,6 +5338,8 @@ def admin_evaluation_progress(request):
     actor_college = _admin_actor_college(request.user)
     q = (request.GET.get("q") or "").strip()
     teacher_filter = (request.GET.get("teacher") or "").strip()
+    course_filter = (request.GET.get("course") or "").strip()
+    evaluation_type_filter = (request.GET.get("evaluation_type") or "all").strip()
     year_level_filter = (request.GET.get("year_level") or "").strip()
     section_filter = (request.GET.get("section") or "").strip()
     status_filter = (request.GET.get("status") or "all").strip()
@@ -4999,20 +5360,32 @@ def admin_evaluation_progress(request):
         year_level=year_level_filter,
         section=section_filter,
         status=status_filter,
+        course_id=course_filter,
+        evaluation_type=evaluation_type_filter,
     )
-    can_run_sentiment_analysis = any(row["can_analyze"] for row in subject_rows)
+    can_run_sentiment_analysis = any(
+        row["can_analyze"]
+        and (
+            row.get("analysis_target") == "sef"
+            or not row.get("requires_incomplete_confirmation")
+        )
+        for row in subject_rows
+    )
     subject_pagination = _paginate(request, subject_rows, per_page=12, page_param="subject_page")
 
     offering_options = list(
         _faculty_report_offerings_qs(period=period, actor_college=actor_college)
-        .select_related("teacher")
+        .select_related("teacher", "course", "course__department", "course__department__college")
         .order_by("teacher__last_name", "teacher__first_name", "teacher__username", "year_level", "section")
     ) if period else []
     teacher_options_by_id = {}
+    course_options_by_id = {}
     year_level_options = set()
     section_options = set()
     for offering in offering_options:
         teacher_options_by_id[offering.teacher_id] = offering.teacher
+        if offering.course_id:
+            course_options_by_id[offering.course_id] = offering.course
         if (offering.year_level or "").strip():
             year_level_options.add((offering.year_level or "").strip())
         if (offering.section or "").strip():
@@ -5029,6 +5402,10 @@ def admin_evaluation_progress(request):
         query_items.append(("q", q))
     if teacher_filter:
         query_items.append(("teacher", teacher_filter))
+    if course_filter:
+        query_items.append(("course", course_filter))
+    if evaluation_type_filter and evaluation_type_filter != "all":
+        query_items.append(("evaluation_type", evaluation_type_filter))
     if year_level_filter:
         query_items.append(("year_level", year_level_filter))
     if section_filter:
@@ -5053,6 +5430,8 @@ def admin_evaluation_progress(request):
             **_prefixed_pagination_context(subject_pagination, "subject"),
             "q": q,
             "teacher_filter": teacher_filter,
+            "course_filter": course_filter,
+            "evaluation_type_filter": evaluation_type_filter,
             "year_level_filter": year_level_filter,
             "section_filter": section_filter,
             "status_filter": status_filter,
@@ -5064,6 +5443,17 @@ def admin_evaluation_progress(request):
                         (teacher.last_name or "").strip().lower(),
                         (teacher.first_name or "").strip().lower(),
                         (teacher.username or "").strip().lower(),
+                    ),
+                )
+            ],
+            "course_options": [
+                {"id": course.id, "name": str(course)}
+                for course in sorted(
+                    course_options_by_id.values(),
+                    key=lambda course: (
+                        getattr(getattr(getattr(course, "department", None), "college", None), "name", "").lower(),
+                        getattr(getattr(course, "department", None), "name", "").lower(),
+                        course.name.lower(),
                     ),
                 )
             ],
@@ -5100,10 +5490,11 @@ def admin_run_sentiment_analysis(request):
     actor_college = _admin_actor_college(request.user)
     offering_id = (request.POST.get("offering_id") or "").strip()
     analysis_teacher_id = (request.POST.get("analysis_teacher_id") or "").strip()
+    analysis_course_id = (request.POST.get("analysis_course_id") or "").strip()
     redirect_items = [("period", str(period.id))]
-    for key in ("q", "teacher", "year_level", "section", "status"):
+    for key in ("q", "teacher", "course", "evaluation_type", "year_level", "section", "status"):
         value = (request.POST.get(key) or "").strip()
-        if value and not (key == "status" and value == "all"):
+        if value and not (key in {"status", "evaluation_type"} and value == "all"):
             redirect_items.append((key, value))
     redirect_url = f"{reverse('admin_evaluation_progress')}?{urlencode(redirect_items)}"
 
@@ -5129,6 +5520,7 @@ def admin_run_sentiment_analysis(request):
             return redirect(redirect_url)
 
     if target_offering:
+        allow_incomplete = (request.POST.get("confirm_incomplete") or "").strip() == "1"
         enrollment_stats = StudentEnrollment.objects.filter(
             period=period,
             offering=target_offering,
@@ -5138,11 +5530,22 @@ def admin_run_sentiment_analysis(request):
         )
         total = int(enrollment_stats.get("total") or 0)
         submitted = int(enrollment_stats.get("submitted") or 0)
+        pending_students = max(total - submitted, 0)
         is_ready = bool(total and submitted >= total)
-        if period.is_open and not is_ready:
+        if not submitted:
             messages.error(
                 request,
-                "This subject can be analyzed while the period is open only after all enrolled students submit.",
+                "This subject cannot be analyzed yet because no student evaluations have been submitted.",
+            )
+            return redirect(redirect_url)
+        if period.is_open and not is_ready and not allow_incomplete:
+            messages.error(
+                request,
+                (
+                    "Evaluation submissions are still incomplete "
+                    f"({submitted} of {total} submitted, {pending_students} pending). "
+                    "Confirm the incomplete analysis before proceeding."
+                ),
             )
             return redirect(redirect_url)
         pending_qs = Feedback.objects.filter(
@@ -5157,6 +5560,8 @@ def admin_run_sentiment_analysis(request):
             .filter(_pending_sentiment_filter())
             .order_by("id")
         )
+        if analysis_course_id and analysis_course_id.isdigit():
+            pending_qs = pending_qs.filter(evaluation_course_id=int(analysis_course_id))
     else:
         if period.is_open:
             ready_rows = _build_subject_progress_rows(
@@ -5164,6 +5569,8 @@ def admin_run_sentiment_analysis(request):
                 actor_college=actor_college,
                 q=(request.POST.get("q") or "").strip(),
                 teacher_id=(request.POST.get("teacher") or "").strip(),
+                course_id=(request.POST.get("course") or "").strip(),
+                evaluation_type=(request.POST.get("evaluation_type") or "all").strip(),
                 year_level=(request.POST.get("year_level") or "").strip(),
                 section=(request.POST.get("section") or "").strip(),
                 status="all",
@@ -5171,24 +5578,31 @@ def admin_run_sentiment_analysis(request):
             ready_offering_ids = [
                 row["offering"].id
                 for row in ready_rows
-                if row["can_analyze"] and row.get("analysis_target") != "sef"
+                if (
+                    row["can_analyze"]
+                    and row.get("analysis_target") != "sef"
+                    and not row.get("requires_incomplete_confirmation")
+                )
             ]
-            ready_sef_teacher_ids = [
-                row["offering"].teacher_id
+            ready_sef_targets = [
+                (row["teacher"].id, row.get("evaluation_course_id"))
                 for row in ready_rows
                 if row["can_analyze"] and row.get("analysis_target") == "sef"
             ]
-            if not ready_offering_ids and not ready_sef_teacher_ids:
+            if not ready_offering_ids and not ready_sef_targets:
                 messages.error(
                     request,
-                    "No subject is ready for sentiment analysis yet.",
+                    "No evaluation is ready for sentiment analysis yet.",
                 )
                 return redirect(redirect_url)
             pending_filter = Q()
             if ready_offering_ids:
                 pending_filter |= Q(offering_id__in=ready_offering_ids, evaluator_role="student")
-            if ready_sef_teacher_ids:
-                pending_filter |= Q(teacher_id__in=ready_sef_teacher_ids, evaluator_role="supervisor")
+            for ready_teacher_id, ready_course_id in ready_sef_targets:
+                ready_sef_filter = Q(teacher_id=ready_teacher_id, evaluator_role="supervisor")
+                if ready_course_id:
+                    ready_sef_filter &= Q(evaluation_course_id=ready_course_id)
+                pending_filter |= ready_sef_filter
             pending_qs = Feedback.objects.filter(
                 period=period,
             ).filter(pending_filter).filter(_pending_sentiment_filter()).order_by("id")
@@ -6516,6 +6930,388 @@ def academic_course_delete(request, pk):
     )
 
 
+def _admin_workload_teachers_qs(admin_user):
+    actor_college = _admin_actor_college(admin_user)
+    if actor_college is None:
+        return User.objects.none()
+
+    teaching_ids = CourseOffering.objects.filter(
+        course__department__college=actor_college,
+    ).values_list("teacher_id", flat=True)
+    return (
+        User.objects.filter(
+            Q(role_assignments__role__role_name__in=("teacher", "supervisor"))
+            & (Q(userprofile__college=actor_college) | Q(id__in=teaching_ids))
+        )
+        .select_related("userprofile", "userprofile__college", "userprofile__department", "userprofile__course")
+        .distinct()
+        .order_by("last_name", "first_name", "username")
+    )
+
+
+def _normalize_workload_header(value):
+    return re.sub(r"[^a-z0-9]+", "_", (value or "").strip().lower()).strip("_")
+
+
+def _workload_cell(row, *names):
+    for name in names:
+        value = (row.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _parse_faculty_workload_csv(file_obj):
+    raw = file_obj.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        return [], ["CSV file is empty or missing a header row."]
+
+    normalized_fields = [_normalize_workload_header(field) for field in reader.fieldnames]
+    required = {"subject_code", "course", "year_level", "section"}
+    missing = sorted(required - set(normalized_fields))
+    if missing:
+        return [], [f"Missing required column(s): {', '.join(missing)}."]
+
+    rows = []
+    errors = []
+    for line_number, raw_row in enumerate(reader, start=2):
+        row = {
+            _normalize_workload_header(key): (value or "").strip()
+            for key, value in raw_row.items()
+            if key is not None
+        }
+        if not any(row.values()):
+            continue
+        subject_code = _workload_cell(row, "subject_code", "subject")
+        course_value = _workload_cell(row, "course", "program", "course_program")
+        year_level = _workload_cell(row, "year_level", "year")
+        section = _workload_cell(row, "section", "class_section").upper()
+        if not subject_code:
+            errors.append(f"Line {line_number}: subject_code is required.")
+        if not course_value:
+            errors.append(f"Line {line_number}: course is required.")
+        if not year_level:
+            errors.append(f"Line {line_number}: year_level is required.")
+        if not section:
+            errors.append(f"Line {line_number}: section is required.")
+        if year_level and year_level not in {"1", "2", "3", "4"}:
+            errors.append(f"Line {line_number}: year_level must be 1, 2, 3, or 4.")
+        if len(section) > 50:
+            errors.append(f"Line {line_number}: section must be 50 characters or fewer.")
+        rows.append(
+            {
+                "line_number": line_number,
+                "subject_code": subject_code,
+                "course": course_value,
+                "year_level": year_level,
+                "section": section,
+            }
+        )
+
+    if not rows:
+        errors.append("CSV file has no workload rows.")
+    return rows, errors
+
+
+def _resolve_workload_course(course_value, actor_college):
+    course_value = (course_value or "").strip()
+    qs = AcademicCourse.objects.select_related("department__college").filter(
+        department__college=actor_college,
+    )
+    return qs.filter(Q(name__iexact=course_value) | Q(code__iexact=course_value))
+
+
+def _resolve_workload_subject(subject_code, course):
+    return AcademicSubject.objects.select_related("course", "curriculum").filter(
+        subject_code__iexact=(subject_code or "").strip(),
+        course=course,
+    )
+
+
+def _import_faculty_workload_for_period(file_obj, selected_teacher, period, actor_college):
+    parsed_rows, import_errors = _parse_faculty_workload_csv(file_obj)
+    validated_rows = []
+    preview_rows = []
+    seen_keys = set()
+
+    for row in parsed_rows:
+        course_matches = _resolve_workload_course(row["course"], actor_college)
+        course_count = course_matches.count()
+        if course_count != 1:
+            if course_count == 0:
+                import_errors.append(
+                    f"Line {row['line_number']}: course/program '{row['course']}' was not found in {actor_college.name}."
+                )
+            else:
+                import_errors.append(
+                    f"Line {row['line_number']}: course/program '{row['course']}' matched more than one course."
+                )
+            continue
+        course = course_matches.first()
+
+        subject_matches = _resolve_workload_subject(row["subject_code"], course)
+        subject_count = subject_matches.count()
+        if subject_count != 1:
+            if subject_count == 0:
+                import_errors.append(
+                    f"Line {row['line_number']}: subject code '{row['subject_code']}' was not found under {course.name}."
+                )
+            else:
+                import_errors.append(
+                    f"Line {row['line_number']}: subject code '{row['subject_code']}' matched more than one subject under {course.name}."
+                )
+            continue
+        subject = subject_matches.first()
+
+        key = (
+            subject.id,
+            course.id,
+            selected_teacher.id,
+            row["year_level"],
+            row["section"],
+            period.academic_year,
+            period.semester,
+        )
+        if key in seen_keys:
+            import_errors.append(
+                f"Line {row['line_number']}: duplicate row for {row['subject_code']}, {course.name}, Year {row['year_level']}, Section {row['section']}."
+            )
+            continue
+        seen_keys.add(key)
+        validated_rows.append({**row, "course_obj": course, "subject_obj": subject})
+        preview_rows.append(
+            {
+                "subject": f"{subject.subject_code} - {subject.subject_title}",
+                "course": str(course),
+                "year_level": row["year_level"],
+                "section": row["section"],
+            }
+        )
+
+    if import_errors:
+        return 0, 0, import_errors, preview_rows
+
+    created_count = 0
+    updated_count = 0
+    with transaction.atomic():
+        for row in validated_rows:
+            offering, created = CourseOffering.objects.get_or_create(
+                subject=row["subject_obj"],
+                course=row["course_obj"],
+                teacher=selected_teacher,
+                year_level=row["year_level"],
+                section=row["section"],
+                academic_year_ref=period.academic_year_ref,
+                semester_ref=period.semester_ref,
+            )
+            if created:
+                created_count += 1
+
+    return created_count, updated_count, [], preview_rows
+
+
+def _admin_workload_rows_for_teacher(selected_teacher, period, actor_college):
+    if not selected_teacher or not period:
+        return CourseOffering.objects.none()
+    return (
+        _filter_offerings_to_period_term(
+            CourseOffering.objects.select_related(
+                "subject",
+                "course",
+                "course__department",
+                "course__department__college",
+                "academic_year_ref",
+                "semester_ref",
+            ).filter(teacher=selected_teacher),
+            period,
+        )
+        .filter(course__department__college=actor_college)
+        .order_by("course__name", "year_level", "section", "subject__subject_code")
+    )
+
+
+@login_required
+def faculty_workload(request, teacher_id=None):
+    if not _is_secretary_role(request.user):
+        return redirect("home")
+
+    actor_college = _admin_actor_college(request.user)
+    if actor_college is None:
+        messages.error(
+            request,
+            "Your admin account is not assigned to a college yet. Ask the superadmin to assign one first.",
+        )
+        return redirect("admin_dashboard")
+
+    period_options = _sort_periods(EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref").all())
+    period, selected_year, selected_semester = _select_period_from_list(period_options, request)
+    year_options, semester_options = _period_filter_options(period_options)
+    teachers = list(_admin_workload_teachers_qs(request.user))
+    teacher_lookup = {teacher.id: teacher for teacher in teachers}
+    selected_teacher = teacher_lookup.get(teacher_id) if teacher_id else None
+
+    if teacher_id and selected_teacher is None:
+        messages.error(request, "This faculty member is outside your admin workload scope.")
+        return redirect("faculty_workload")
+
+    form = FacultyWorkloadUploadForm(request.POST or None, request.FILES or None)
+    import_errors = []
+    preview_rows = []
+
+    if request.method == "POST":
+        if not selected_teacher:
+            messages.error(request, "Select a faculty member before uploading a workload file.")
+            return redirect("faculty_workload")
+        if not period:
+            messages.error(request, "Select an evaluation period before uploading a workload file.")
+            return redirect("faculty_workload_detail", teacher_id=selected_teacher.id)
+        if form.is_valid():
+            parsed_rows, import_errors = _parse_faculty_workload_csv(form.cleaned_data["file"])
+            validated_rows = []
+            seen_keys = set()
+            for row in parsed_rows:
+                course_matches = _resolve_workload_course(row["course"], actor_college)
+                course_count = course_matches.count()
+                if course_count != 1:
+                    if course_count == 0:
+                        import_errors.append(
+                            f"Line {row['line_number']}: course/program '{row['course']}' was not found in {actor_college.name}."
+                        )
+                    else:
+                        import_errors.append(
+                            f"Line {row['line_number']}: course/program '{row['course']}' matched more than one course."
+                        )
+                    continue
+                course = course_matches.first()
+
+                subject_matches = _resolve_workload_subject(row["subject_code"], course)
+                subject_count = subject_matches.count()
+                if subject_count != 1:
+                    if subject_count == 0:
+                        import_errors.append(
+                            f"Line {row['line_number']}: subject code '{row['subject_code']}' was not found under {course.name}."
+                        )
+                    else:
+                        import_errors.append(
+                            f"Line {row['line_number']}: subject code '{row['subject_code']}' matched more than one subject under {course.name}."
+                        )
+                    continue
+                subject = subject_matches.first()
+
+                key = (
+                    subject.id,
+                    course.id,
+                    selected_teacher.id,
+                    row["year_level"],
+                    row["section"],
+                    period.academic_year,
+                    period.semester,
+                )
+                if key in seen_keys:
+                    import_errors.append(
+                        f"Line {row['line_number']}: duplicate row for {row['subject_code']}, {course.name}, Year {row['year_level']}, Section {row['section']}."
+                    )
+                    continue
+                seen_keys.add(key)
+                validated_rows.append(
+                    {
+                        **row,
+                        "course_obj": course,
+                        "subject_obj": subject,
+                    }
+                )
+                preview_rows.append(
+                    {
+                        "subject": f"{subject.subject_code} - {subject.subject_title}",
+                        "course": str(course),
+                        "year_level": row["year_level"],
+                        "section": row["section"],
+                    }
+                )
+
+            if import_errors:
+                messages.error(request, "Workload upload was not imported. Please fix the listed row error(s).")
+            else:
+                created_count = 0
+                updated_count = 0
+                with transaction.atomic():
+                    for row in validated_rows:
+                        offering, created = CourseOffering.objects.get_or_create(
+                            subject=row["subject_obj"],
+                            course=row["course_obj"],
+                            teacher=selected_teacher,
+                            year_level=row["year_level"],
+                            section=row["section"],
+                            academic_year_ref=period.academic_year_ref,
+                            semester_ref=period.semester_ref,
+                        )
+                        if created:
+                            created_count += 1
+                if created_count == 0 and updated_count == 0:
+                    messages.warning(
+                        request,
+                        f"No new workload was imported for {_person_display_name(selected_teacher)}. The uploaded assignments already exist for this period.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"Workload imported for {_person_display_name(selected_teacher)}: {created_count} added, {updated_count} updated.",
+                    )
+                return redirect(f"{reverse('faculty_workload_detail', args=[selected_teacher.id])}?period={period.id}")
+        else:
+            import_errors = [
+                str(error)
+                for field_errors in form.errors.values()
+                for error in field_errors
+            ]
+
+    workload_qs = CourseOffering.objects.none()
+    if selected_teacher and period:
+        workload_qs = (
+            _filter_offerings_to_period_term(
+                CourseOffering.objects.select_related(
+                    "subject",
+                    "course",
+                    "course__department",
+                    "course__department__college",
+                    "academic_year_ref",
+                    "semester_ref",
+                ).filter(teacher=selected_teacher),
+                period,
+            )
+            .filter(course__department__college=actor_college)
+            .order_by("course__name", "year_level", "section", "subject__subject_code")
+        )
+
+    return render(
+        request,
+        _admin_template_for_request(request, "faculty_workload.html"),
+        {
+            "active": "workload",
+            "actor_college": actor_college,
+            "period": period,
+            "period_options": period_options,
+            "selected_period_id": str(period.id) if period else "",
+            "selected_academic_year": selected_year,
+            "selected_semester": selected_semester,
+            "period_year_options": year_options,
+            "period_semester_options": semester_options,
+            "teachers": teachers,
+            "selected_teacher": selected_teacher,
+            "workload_rows": list(workload_qs),
+            "form": form,
+            "import_errors": import_errors,
+            "preview_rows": preview_rows,
+        },
+    )
+
+
 @login_required
 def course_offering_list(request):
     if not _is_secretary_role(request.user):
@@ -6528,10 +7324,14 @@ def course_offering_list(request):
             "Your admin account is not assigned to a college yet. Ask the superadmin to assign one first.",
         )
         return redirect("admin_dashboard")
-    q = (request.GET.get("q") or "").strip()
-    selected_course_id = (request.GET.get("course") or "").strip()
+    q = ((request.POST.get("q") if request.method == "POST" else request.GET.get("q")) or "").strip()
+    selected_course_id = (
+        (request.POST.get("course_filter") if request.method == "POST" else request.GET.get("course")) or ""
+    ).strip()
     period_options = _sort_periods(EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref").all())
-    selected_period_id = (request.GET.get("period") or "").strip()
+    selected_period_id = (
+        (request.POST.get("period") if request.method == "POST" else request.GET.get("period")) or ""
+    ).strip()
     open_period = EvaluationPeriod.objects.filter(is_open=True).order_by("-id").first()
     selected_period = None
     if selected_period_id.isdigit():
@@ -6559,6 +7359,81 @@ def course_offering_list(request):
         selected_course = next((course for course in course_options if course.id == int(selected_course_id)), None)
     if not selected_course:
         selected_course_id = ""
+
+    workload_teachers = list(_admin_workload_teachers_qs(request.user))
+    workload_teacher_lookup = {teacher.id: teacher for teacher in workload_teachers}
+    selected_workload_teacher_id = (
+        (request.POST.get("workload_teacher") if request.method == "POST" else request.GET.get("workload_teacher")) or ""
+    ).strip()
+    selected_workload_teacher = None
+    if selected_workload_teacher_id.isdigit():
+        selected_workload_teacher = workload_teacher_lookup.get(int(selected_workload_teacher_id))
+
+    faculty_matches = []
+    if q:
+        q_lower = q.lower()
+        faculty_matches = [
+            teacher
+            for teacher in workload_teachers
+            if q_lower
+            in " ".join(
+                [
+                    teacher.get_full_name(),
+                    teacher.username,
+                    teacher.email,
+                    getattr(getattr(teacher, "userprofile", None), "faculty_id", "") or "",
+                    getattr(getattr(getattr(teacher, "userprofile", None), "course", None), "name", "") or "",
+                ]
+            ).lower()
+        ]
+        if selected_workload_teacher is None and len(faculty_matches) == 1:
+            selected_workload_teacher = faculty_matches[0]
+
+    workload_upload_form = FacultyWorkloadUploadForm()
+    import_errors = []
+
+    if request.method == "POST" and request.POST.get("workload_upload") == "1":
+        workload_upload_form = FacultyWorkloadUploadForm(request.POST, request.FILES)
+        if selected_workload_teacher is None:
+            messages.error(request, "Select a faculty member before uploading a workload file.")
+        elif not selected_period:
+            messages.error(request, "Select an evaluation period before uploading a workload file.")
+        elif not selected_period.is_open:
+            messages.error(request, "Workload upload is unavailable because this evaluation period is closed.")
+        elif workload_upload_form.is_valid():
+            created_count, updated_count, import_errors, _preview_rows = _import_faculty_workload_for_period(
+                workload_upload_form.cleaned_data["file"],
+                selected_workload_teacher,
+                selected_period,
+                actor_college,
+            )
+            if import_errors:
+                messages.error(request, "Workload upload was not imported. Please fix the listed row error(s).")
+            else:
+                if created_count == 0 and updated_count == 0:
+                    messages.warning(
+                        request,
+                        f"No new workload was imported for {_person_display_name(selected_workload_teacher)}. The uploaded assignments already exist for this period.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"Workload imported for {_person_display_name(selected_workload_teacher)}: {created_count} added, {updated_count} updated.",
+                    )
+                redirect_params = {
+                    "period": selected_period.id,
+                    "q": q or selected_workload_teacher.get_full_name() or selected_workload_teacher.username,
+                    "workload_teacher": selected_workload_teacher.id,
+                }
+                if selected_course_id:
+                    redirect_params["course"] = selected_course_id
+                return redirect(f"{reverse('course_offering_list')}?{urlencode(redirect_params)}")
+        else:
+            import_errors = [
+                str(error)
+                for field_errors in workload_upload_form.errors.values()
+                for error in field_errors
+            ]
 
     academic_year_options = sorted(
         {
@@ -6600,15 +7475,6 @@ def course_offering_list(request):
         subjects_qs = subjects_qs.filter(mapped_subject_filter) if mapped_subject_filter else subjects_qs.none()
         if semester_filter:
             subjects_qs = subjects_qs.filter(_subject_semester_q(semester_filter))
-        if q:
-            subjects_qs = subjects_qs.filter(
-                Q(subject_code__icontains=q)
-                | Q(subject_title__icontains=q)
-                | Q(year_level__icontains=q)
-                | Q(semester__icontains=q)
-                | Q(course__name__icontains=q)
-                | Q(course__code__icontains=q)
-            )
         all_subject_rows = list(subjects_qs.order_by("year_level", "semester", "subject_code", "subject_title"))
         rows = all_subject_rows
 
@@ -6740,6 +7606,12 @@ def course_offering_list(request):
             "semester_filter": semester_filter,
             "open_period": open_period,
             "section_choices": CourseOfferingForm.SECTION_CHOICES,
+            "workload_upload_form": workload_upload_form,
+            "workload_teachers": workload_teachers,
+            "faculty_matches": faculty_matches,
+            "selected_workload_teacher": selected_workload_teacher,
+            "workload_rows": list(_admin_workload_rows_for_teacher(selected_workload_teacher, selected_period, actor_college)),
+            "import_errors": import_errors,
         },
     )
 
@@ -7457,6 +8329,49 @@ def teacher_ifer_report_export_pdf(request):
 
 @login_required
 @access_required(lambda user: _can_access_teacher_panel(user))
+def teacher_ifer_report_export_docx(request, annex):
+    if not _can_access_teacher_panel(request.user):
+        return redirect("home")
+
+    annex = (annex or "").strip().lower()
+    if annex not in {"c", "d"}:
+        return HttpResponse("Unknown annex export.", status=404)
+
+    period, selected_release, _, _ = _selected_released_report(request, request.user)
+    if not period or not selected_release:
+        messages.error(
+            request,
+            "No released evaluation report is available yet. Please wait for the secretary to send it.",
+        )
+        return redirect("teacher_ifer_report")
+
+    ifer = _build_ifer_data(request.user, period) if period else {}
+    development_plan = _development_plan_for_teacher(request.user, period)
+    approval = EvaluationReportApproval.objects.filter(
+        teacher=request.user,
+        period=period,
+        status="approved",
+    ).select_related("approved_by").first()
+    context = build_annex_docx_context(
+        request.user,
+        period,
+        ifer,
+        development_plan=development_plan,
+        approval=approval,
+    )
+    content = render_annex_docx(annex, context)
+    response = HttpResponse(
+        content,
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    response["Content-Disposition"] = (
+        f"attachment; filename=\"{_report_filename('annex_' + annex, period, 'docx')}\""
+    )
+    return response
+
+
+@login_required
+@access_required(lambda user: _can_access_teacher_panel(user))
 def teacher_ifer_report_export_excel(request):
     if not _can_access_teacher_panel(request.user):
         return redirect("home")
@@ -7501,7 +8416,7 @@ def teacher_ifer_report_export_excel(request):
         export_rows.append(["Overall SET Rating", round(ifer["overall_set_rating"], 2)])
         export_rows.append(["SEF Rating", round(ifer["sef_rating"], 2)])
         _append_excel_sentiment_summary(export_rows, ifer.get("sentiment_summary"), title="Sentiment Summary")
-        _append_excel_grouped_comments(export_rows, ifer.get("comments_by_subject"), title="Comments and Suggestions")
+        _append_excel_comments(export_rows, ifer.get("anonymous_comments"), title="Comments and Suggestions")
 
     excel_xml = _build_excel_xml(
         sheet_name="Evaluation Report",
@@ -8041,10 +8956,10 @@ def admin_send_evaluation_report(request, teacher_id):
 
     supervisor_evaluation_status = _teacher_supervisor_evaluation_status(teacher, period)
     if not supervisor_evaluation_status["is_complete"]:
-        missing_college_names = _college_names_by_id(supervisor_evaluation_status["missing_college_ids"])
+        missing_course_names = _course_names_by_id(supervisor_evaluation_status["missing_course_ids"])
         missing_label = ", ".join(
-            missing_college_names[college_id]
-            for college_id in sorted(missing_college_names)
+            missing_course_names[course_id]
+            for course_id in sorted(missing_course_names)
         )
         message = (
             f"Cannot send report yet. Chairperson SEF evaluations are still missing from: {missing_label}."
@@ -8057,7 +8972,7 @@ def admin_send_evaluation_report(request, teacher_id):
     if not _teacher_has_submitted_development_plan(teacher, period):
         messages.error(
             request,
-            "Cannot send report yet. Annex D development plan has not been submitted by the chairperson.",
+            "Cannot send report yet. The faculty evaluation and development plan has not been submitted by the chairperson.",
         )
         return redirect(f"{reverse('admin_faculty_reports')}?{query}")
 
@@ -8158,6 +9073,66 @@ def admin_faculty_reports_export_pdf(request):
 
 @login_required
 @access_required(lambda user: _is_secretary_role(user))
+def admin_faculty_reports_export_docx(request, annex):
+    if not _is_secretary_role(request.user):
+        return redirect("home")
+
+    annex = (annex or "").strip().lower()
+    if annex not in {"c", "d"}:
+        return HttpResponse("Unknown annex export.", status=404)
+
+    period = _selected_period_from_request(request)
+    actor_college = _admin_actor_college(request.user)
+    rows = _build_faculty_report_rows(period, actor_college=actor_college)
+    rows, export_error = _filter_faculty_report_rows_for_export(request, rows)
+    if export_error:
+        messages.error(request, export_error)
+        return redirect("admin_faculty_reports")
+    if not (request.GET.get("teacher") or "").strip() or len(rows) != 1:
+        messages.error(request, "Please select one faculty member before exporting an Annex DOCX file.")
+        return redirect("admin_faculty_reports")
+
+    teaching_user_ids = set(
+        _faculty_report_offerings_qs(period=period, actor_college=actor_college).values_list(
+            "teacher_id",
+            flat=True,
+        )
+    )
+    teacher = rows[0]["teacher"]
+    if not _secretary_can_access_report_output(teacher, period, teaching_user_ids, actor_college=actor_college):
+        messages.error(
+            request,
+            "Report export is available only after sentiment analysis and required dean approvals are complete.",
+        )
+        return redirect("admin_faculty_reports")
+
+    ifer = _build_ifer_data(teacher, period, actor_college=actor_college) if period else {}
+    development_plan = _development_plan_for_teacher(teacher, period)
+    approval = EvaluationReportApproval.objects.filter(
+        teacher=teacher,
+        period=period,
+        status="approved",
+    ).select_related("approved_by").first()
+    context = build_annex_docx_context(
+        teacher,
+        period,
+        ifer,
+        development_plan=development_plan,
+        approval=approval,
+    )
+    content = render_annex_docx(annex, context)
+    response = HttpResponse(
+        content,
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    response["Content-Disposition"] = (
+        f"attachment; filename=\"{_report_filename('annex_' + annex, period, 'docx')}\""
+    )
+    return response
+
+
+@login_required
+@access_required(lambda user: _is_secretary_role(user))
 def admin_faculty_reports_export_excel(request):
     if not _is_secretary_role(request.user):
         return redirect("home")
@@ -8219,7 +9194,7 @@ def admin_faculty_reports_export_excel(request):
             export_rows.append(["Overall SET Rating", round(ifer["overall_set_rating"], 2)])
             export_rows.append(["SEF Rating", round(ifer["sef_rating"], 2)])
             _append_excel_sentiment_summary(export_rows, ifer.get("sentiment_summary"), title="Sentiment Summary")
-            _append_excel_grouped_comments(export_rows, ifer.get("comments_by_subject"), title="Comments and Suggestions")
+            _append_excel_comments(export_rows, ifer.get("anonymous_comments"), title="Comments and Suggestions")
 
         excel_xml = _build_excel_xml(
             sheet_name="Evaluation Report",
@@ -8533,7 +9508,6 @@ def teacher_import_students(request, offering_id):
     reader = csv.DictReader(io.StringIO(data))
 
     created_enrollments = 0
-    existing_enrollments = 0
     skipped = 0
     errors = []
 
@@ -8584,24 +9558,18 @@ def teacher_import_students(request, offering_id):
             )
             if enrollment_created:
                 created_enrollments += 1
-            else:
-                existing_enrollments += 1
 
     if errors:
         messages.warning(
             request,
-            "Imported with warnings: "
+            "Some rows were skipped: "
             + " | ".join(errors[:3])
             + (" ..." if len(errors) > 3 else ""),
         )
-    messages.success(
-        request,
-        (
-            "Student import done. "
-            f"New enrollments: {created_enrollments}, Existing enrollments: {existing_enrollments}, "
-            f"Skipped: {skipped}."
-        ),
-    )
+    if created_enrollments:
+        messages.success(request, f"Successfully added {created_enrollments} student(s).")
+    elif not errors:
+        messages.info(request, "No new students were added.")
     return redirect(redirect_url)
 
 
@@ -8657,16 +9625,21 @@ def supervisor_evaluate_teacher(request, teacher_id):
     ).order_by("order", "id")
     max_score = questions.count() * 5
 
-    supervisor_profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    evaluation_college = supervisor_profile.college
+    evaluation_course = _supervisor_evaluation_course_for_teacher(request.user, teacher, period)
+    if not evaluation_course:
+        messages.error(
+            request,
+            "Your chairperson account needs a course/program scope before submitting SEF evaluations.",
+        )
+        return redirect("supervisor_dashboard")
 
     already_qs = Feedback.objects.filter(
         teacher=teacher,
         evaluator_role="supervisor",
         period=period,
     )
-    if evaluation_college:
-        already_qs = already_qs.filter(evaluation_college=evaluation_college)
+    if evaluation_course:
+        already_qs = already_qs.filter(evaluation_course=evaluation_course)
     else:
         already_qs = already_qs.filter(student=request.user)
     already = already_qs.exists()
@@ -8708,7 +9681,7 @@ def supervisor_evaluate_teacher(request, teacher_id):
             text=text,
             evaluator_role="supervisor",
             period=period,
-            evaluation_college=evaluation_college,
+            evaluation_course=evaluation_course,
             total_questionnaire_score=total_score,
             computed_rating=computed_rating,
             predicted_label=SENTIMENT_PENDING_LABEL,
@@ -8739,7 +9712,7 @@ def supervisor_evaluate_teacher(request, teacher_id):
             "active": "dashboard",
             "teacher": teacher,
             "period": period,
-            "evaluation_college": evaluation_college,
+            "evaluation_course": evaluation_course,
             "grouped_questions": grouped_questions,
             "max_score": max_score,
         },
@@ -8754,13 +9727,17 @@ def supervisor_development_plan_list(request):
 
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if _supervisor_type(profile) != "chairperson":
-        messages.error(request, "Only chairpersons can access Annex D development plans.")
+        messages.error(request, "Only chairpersons can access faculty evaluation and development plans.")
         return redirect("supervisor_dashboard")
 
     period_options = _sort_periods(EvaluationPeriod.objects.all())
     period, selected_year, selected_semester = _select_period_from_list(period_options, request)
     year_options, semester_options = _period_filter_options(period_options)
-    rows = _development_plan_rows_for_chairperson(request.user, period)
+    rows = [
+        row
+        for row in _development_plan_rows_for_chairperson(request.user, period)
+        if not row["is_submitted"]
+    ]
     pagination = _paginate(request, rows, per_page=9, page_param="plan_page")
 
     return render(
@@ -8789,7 +9766,7 @@ def supervisor_development_plan(request, teacher_id):
 
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if _supervisor_type(profile) != "chairperson":
-        messages.error(request, "Only chairpersons can create Annex D development plans.")
+        messages.error(request, "Only chairpersons can create faculty evaluation and development plans.")
         return redirect("supervisor_dashboard")
 
     period_id = ((request.POST.get("period_id") or "").strip() or (request.GET.get("period") or "").strip())
@@ -8798,24 +9775,24 @@ def supervisor_development_plan(request, teacher_id):
         period_options = _sort_periods(EvaluationPeriod.objects.all())
         period, _, _ = _select_period_from_list(period_options, request)
     if not period:
-        messages.error(request, "Please select an evaluation period before creating Annex D.")
+        messages.error(request, "Please select an evaluation period before creating a development plan.")
         return redirect("supervisor_dashboard")
 
     teacher = _chairperson_development_plan_teachers(request.user, period).filter(id=teacher_id).first()
     if not teacher:
-        messages.error(request, "This faculty member is outside your Annex D development plan scope.")
+        messages.error(request, "This faculty member is outside your development plan scope.")
         return redirect("supervisor_dashboard")
 
-    if not _teacher_evaluation_collection_complete(teacher, period):
-        messages.error(request, "Annex D can be created after student evaluation collection is complete.")
+    if not _teacher_set_ready_for_report(teacher, period):
+        messages.error(request, "The development plan can be created after the secretary runs sentiment analysis.")
         return redirect(f"{reverse('supervisor_dashboard')}?period={period.id}")
 
     if not _teacher_has_supervisor_evaluation(teacher, period):
-        messages.error(request, "Annex D can be created after all required chairperson SEF evaluations are submitted.")
+        messages.error(request, "The development plan can be created after all required chairperson SEF evaluations are submitted.")
         return redirect(f"{reverse('supervisor_dashboard')}?period={period.id}")
 
     if not _teacher_sentiment_analysis_complete(teacher, period):
-        messages.error(request, "Annex D can be created after the secretary runs sentiment analysis.")
+        messages.error(request, "The development plan can be created after the secretary runs sentiment analysis.")
         return redirect(f"{reverse('supervisor_dashboard')}?period={period.id}")
 
     plan, _created = FacultyDevelopmentPlan.objects.get_or_create(
@@ -8829,8 +9806,26 @@ def supervisor_development_plan(request, teacher_id):
         plan.chairperson = request.user
         plan.save(update_fields=["chairperson", "updated_at"])
 
+    default_back_url = f"{reverse('supervisor_development_plan_list')}?period={period.id}"
+    requested_next = (request.GET.get("next") or request.POST.get("next") or "").strip()
+    back_url = default_back_url
+    if requested_next and url_has_allowed_host_and_scheme(
+        requested_next,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        back_url = requested_next
+
     ifer = _build_ifer_data(teacher, period)
     form = FacultyDevelopmentPlanForm(request.POST or None, instance=plan)
+    is_plan_submitted = plan.status == "submitted"
+    if is_plan_submitted:
+        for field in form.fields.values():
+            field.disabled = True
+
+    if request.method == "POST" and is_plan_submitted:
+        messages.info(request, "Submitted development plans are locked and can no longer be edited.")
+        return redirect(back_url)
 
     if request.method == "POST" and form.is_valid():
         plan = form.save(commit=False)
@@ -8840,7 +9835,7 @@ def supervisor_development_plan(request, teacher_id):
         plan.status = "submitted"
         plan.submitted_at = timezone.now()
         plan.save()
-        messages.success(request, "Annex D development plan submitted successfully.")
+        messages.success(request, "Faculty evaluation and development plan submitted successfully.")
         return redirect(f"{reverse('supervisor_development_plan_list')}?period={period.id}")
 
     return render(
@@ -8853,6 +9848,421 @@ def supervisor_development_plan(request, teacher_id):
             "ifer": ifer,
             "plan": plan,
             "form": form,
+            "back_url": back_url,
+            "is_plan_submitted": is_plan_submitted,
+        },
+    )
+
+
+def _chairperson_curriculum_scope(request):
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    if _supervisor_type(profile) != "chairperson":
+        return None
+    return profile.course
+
+
+def _chairperson_curriculum_redirect_url(curriculum_id=None):
+    url = reverse("supervisor_curriculum")
+    if curriculum_id:
+        return f"{url}?curriculum={curriculum_id}"
+    return url
+
+
+def _chairperson_curriculum_assignment_redirect_url(request_data=None):
+    request_data = request_data or {}
+    query_items = []
+    for key in ("period", "year_level", "q"):
+        value = (request_data.get(key) or "").strip()
+        if value:
+            query_items.append((key, value))
+    url = reverse("supervisor_curriculum_assignment")
+    if query_items:
+        return f"{url}?{urlencode(query_items)}"
+    return url
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum(request):
+    if role_of(request.user) != "supervisor":
+        return redirect("home")
+
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+
+    q = (request.GET.get("q") or "").strip()
+    curricula_qs = (
+        AcademicCurriculum.objects.filter(course=course_scope)
+        .select_related("course", "course__department", "course__department__college")
+        .annotate(
+            subjects_count=Count("subjects", distinct=True),
+            offerings_count=Count("subjects__offerings", distinct=True),
+        )
+    )
+    if q:
+        curricula_qs = curricula_qs.filter(
+            Q(curriculum_name__icontains=q)
+            | Q(subjects__subject_code__icontains=q)
+            | Q(subjects__subject_title__icontains=q)
+            | Q(subjects__year_level__icontains=q)
+            | Q(subjects__semester__icontains=q)
+        )
+    curricula = list(curricula_qs.order_by("curriculum_name").distinct())
+    selected_curriculum_id = (request.GET.get("curriculum") or "").strip()
+    selected_curriculum = None
+    if selected_curriculum_id.isdigit():
+        selected_curriculum = next(
+            (curriculum for curriculum in curricula if curriculum.id == int(selected_curriculum_id)),
+            None,
+        )
+
+    rows = []
+    term_groups = []
+    pagination = None
+    if selected_curriculum:
+        subject_rows = list(
+            AcademicSubject.objects.filter(curriculum=selected_curriculum)
+            .select_related("curriculum", "course")
+            .annotate(offerings_count=Count("offerings", distinct=True))
+            .order_by("year_level", "semester", "subject_code", "subject_title")
+        )
+        pagination = _paginate(request, subject_rows, per_page=10)
+        rows = pagination["rows"]
+        grouped_rows = {}
+        for row in rows:
+            year_label = (row.year_level or "").strip() or "Unspecified Year"
+            semester_label = (row.semester or "").strip() or "Unspecified Semester"
+            key = (year_label, semester_label)
+            group = grouped_rows.setdefault(
+                key,
+                {
+                    "year_label": year_label,
+                    "semester_label": semester_label,
+                    "rows": [],
+                },
+            )
+            group["rows"].append(row)
+        term_groups = [
+            grouped_rows[key]
+            for key in sorted(
+                grouped_rows.keys(),
+                key=lambda item: (_year_level_sort_value(item[0]), _semester_sort_value(item[1])),
+            )
+        ]
+    else:
+        pagination = _paginate(request, curricula, per_page=10)
+        curricula = pagination["rows"]
+
+    back_to_list_url = reverse("supervisor_curriculum")
+    if q:
+        back_to_list_url = f"{back_to_list_url}?{urlencode({'q': q})}"
+
+    all_curricula = (
+        AcademicCurriculum.objects.filter(course=course_scope)
+        .select_related("course")
+        .annotate(subjects_count=Count("subjects", distinct=True))
+        .order_by("curriculum_name")
+    )
+
+    return render(
+        request,
+        "supervisor/curriculum.html",
+        {
+            "active": "curriculum",
+            "course_scope": course_scope,
+            "curricula": curricula,
+            "selected_curriculum": selected_curriculum,
+            "rows": rows,
+            "term_groups": term_groups,
+            "q": q,
+            "curriculum_form": AcademicCurriculumForm(course_scope=course_scope),
+            "subject_form": SubjectCatalogForm(
+                course_scope=course_scope,
+                initial={"curriculum": selected_curriculum} if selected_curriculum else None,
+            ),
+            "all_curricula": all_curricula,
+            "back_to_list_url": back_to_list_url,
+            **pagination,
+            "pagination_label": "subject" if selected_curriculum else "curriculum",
+            "pagination_aria_label": "Chairperson curriculum subject pagination"
+            if selected_curriculum
+            else "Chairperson curriculum pagination",
+        },
+    )
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_add(request):
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+    if request.method != "POST":
+        return redirect("supervisor_curriculum")
+
+    form = AcademicCurriculumForm(request.POST, course_scope=course_scope)
+    if form.is_valid():
+        curriculum = form.save(commit=False)
+        curriculum.course = course_scope
+        curriculum.save()
+        messages.success(request, "Curriculum added.")
+        return redirect(_chairperson_curriculum_redirect_url(curriculum.id))
+
+    messages.error(request, "Unable to add curriculum: " + _form_error_summary(form))
+    return redirect("supervisor_curriculum")
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_edit(request, pk):
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+    curriculum = get_object_or_404(AcademicCurriculum, pk=pk, course=course_scope)
+    if request.method != "POST":
+        return redirect(_chairperson_curriculum_redirect_url(curriculum.id))
+
+    form = AcademicCurriculumForm(request.POST, instance=curriculum, course_scope=course_scope)
+    if form.is_valid():
+        curriculum = form.save(commit=False)
+        curriculum.course = course_scope
+        curriculum.save()
+        messages.success(request, "Curriculum updated.")
+        return redirect(_chairperson_curriculum_redirect_url(curriculum.id))
+
+    messages.error(request, "Unable to update curriculum: " + _form_error_summary(form))
+    return redirect(_chairperson_curriculum_redirect_url(curriculum.id))
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_delete(request, pk):
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+    curriculum = get_object_or_404(AcademicCurriculum, pk=pk, course=course_scope)
+    if request.method != "POST":
+        return redirect(_chairperson_curriculum_redirect_url(curriculum.id))
+
+    if curriculum.subjects.exists():
+        messages.error(request, "Cannot delete this curriculum because it still has subjects.")
+        return redirect(_chairperson_curriculum_redirect_url(curriculum.id))
+    curriculum.delete()
+    messages.success(request, "Curriculum deleted.")
+    return redirect("supervisor_curriculum")
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_subject_add(request):
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+    if request.method != "POST":
+        return redirect("supervisor_curriculum")
+
+    form = SubjectCatalogForm(request.POST, course_scope=course_scope)
+    if form.is_valid():
+        subject = form.save(commit=False)
+        subject.course = subject.curriculum.course
+        subject.save()
+        messages.success(request, "Curriculum subject added.")
+        return redirect(_chairperson_curriculum_redirect_url(subject.curriculum_id))
+
+    curriculum_id = (request.POST.get("curriculum") or "").strip()
+    messages.error(request, "Unable to add subject: " + _form_error_summary(form))
+    return redirect(_chairperson_curriculum_redirect_url(curriculum_id if curriculum_id.isdigit() else None))
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_subject_edit(request, pk):
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+    subject = get_object_or_404(AcademicSubject.objects.select_related("curriculum"), pk=pk, curriculum__course=course_scope)
+    if request.method != "POST":
+        return redirect(_chairperson_curriculum_redirect_url(subject.curriculum_id))
+
+    form = SubjectCatalogForm(request.POST, instance=subject, course_scope=course_scope)
+    if form.is_valid():
+        subject = form.save(commit=False)
+        subject.course = subject.curriculum.course
+        subject.save()
+        messages.success(request, "Curriculum subject updated.")
+        return redirect(_chairperson_curriculum_redirect_url(subject.curriculum_id))
+
+    messages.error(request, "Unable to update subject: " + _form_error_summary(form))
+    return redirect(_chairperson_curriculum_redirect_url(subject.curriculum_id))
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_subject_delete(request, pk):
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum.")
+        return redirect("supervisor_dashboard")
+    subject = get_object_or_404(AcademicSubject.objects.select_related("curriculum"), pk=pk, curriculum__course=course_scope)
+    curriculum_id = subject.curriculum_id
+    if request.method != "POST":
+        return redirect(_chairperson_curriculum_redirect_url(curriculum_id))
+
+    if CourseOffering.objects.filter(subject=subject).exists():
+        messages.error(request, "Cannot delete this subject because it is already used in course offerings.")
+        return redirect(_chairperson_curriculum_redirect_url(curriculum_id))
+    subject.delete()
+    messages.success(request, "Curriculum subject deleted.")
+    return redirect(_chairperson_curriculum_redirect_url(curriculum_id))
+
+
+@login_required
+@role_required("supervisor")
+def supervisor_curriculum_assignment(request):
+    if role_of(request.user) != "supervisor":
+        return redirect("home")
+
+    course_scope = _chairperson_curriculum_scope(request)
+    if course_scope is None:
+        messages.error(request, "Only chairpersons with an assigned course can manage curriculum assignment.")
+        return redirect("supervisor_dashboard")
+
+    period_options = _sort_periods(
+        EvaluationPeriod.objects.select_related("academic_year_ref", "semester_ref").all()
+    )
+    request_data = request.POST if request.method == "POST" else request.GET
+    selected_period_id = (request_data.get("period") or "").strip()
+    if not selected_period_id.isdigit():
+        selected_period_id = ""
+    year_level_filter = (request_data.get("year_level") or "").strip()
+    q = (request_data.get("q") or "").strip()
+
+    selected_period = None
+    if selected_period_id:
+        selected_period = next(
+            (period for period in period_options if period.id == int(selected_period_id)),
+            None,
+        )
+    if not selected_period and period_options:
+        selected_period = next((period for period in period_options if period.is_open), None) or period_options[0]
+        selected_period_id = str(selected_period.id)
+
+    course = (
+        AcademicCourse.objects.select_related("department", "department__college")
+        .filter(id=course_scope.id)
+        .first()
+    )
+    curricula = list(AcademicCurriculum.objects.filter(course=course).order_by("curriculum_name"))
+    valid_curricula = {str(curriculum.id): curriculum for curriculum in curricula}
+
+    if request.method == "POST":
+        if not selected_period:
+            messages.error(request, "Select an evaluation period before saving curriculum assignments.")
+            return redirect("supervisor_curriculum_assignment")
+
+        year_choices_to_save = [
+            (year_level, label)
+            for year_level, label in EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES
+            if not year_level_filter or year_level == year_level_filter
+        ]
+        saved_count = 0
+        removed_count = 0
+        with transaction.atomic():
+            for year_level, _label in year_choices_to_save:
+                field_name = f"curriculum_{course.id}_{year_level}"
+                curriculum_id = (request.POST.get(field_name) or "").strip()
+                existing_qs = EvaluationPeriodCurriculum.objects.filter(
+                    period=selected_period,
+                    course=course,
+                    year_level=year_level,
+                )
+
+                if not curriculum_id:
+                    removed_count += existing_qs.count()
+                    existing_qs.delete()
+                    continue
+
+                curriculum = valid_curricula.get(curriculum_id)
+                if not curriculum:
+                    messages.error(
+                        request,
+                        f"Select a valid curriculum for {course.name} Year {year_level}, or leave it blank.",
+                    )
+                    return redirect(_chairperson_curriculum_assignment_redirect_url(request_data))
+
+                EvaluationPeriodCurriculum.objects.update_or_create(
+                    period=selected_period,
+                    course=course,
+                    year_level=year_level,
+                    defaults={
+                        "curriculum": curriculum,
+                        "is_active": True,
+                    },
+                )
+                saved_count += 1
+
+        if saved_count or removed_count:
+            messages.success(
+                request,
+                f"Curriculum assignments updated for {selected_period.display_label}. Saved: {saved_count}, removed: {removed_count}.",
+            )
+        else:
+            messages.info(request, "No curriculum assignment changes were made.")
+        return redirect(_chairperson_curriculum_assignment_redirect_url(request_data))
+
+    mappings = list(
+        EvaluationPeriodCurriculum.objects.select_related("curriculum").filter(
+            period=selected_period,
+            course=course,
+        )
+        if selected_period
+        else []
+    )
+    mappings_by_year = {}
+    for mapping in mappings:
+        mappings_by_year.setdefault(mapping.year_level, []).append(mapping)
+
+    assignment_rows = []
+    if curricula:
+        for year_level, year_label in EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES:
+            if year_level_filter and year_level != year_level_filter:
+                continue
+            if q and q.lower() not in f"{course.code or ''} {course.name} {year_label}".lower():
+                continue
+            row_mappings = mappings_by_year.get(year_level, [])
+            curriculum_ids = {mapping.curriculum_id for mapping in row_mappings if mapping.is_active}
+            selected_curriculum_id = str(next(iter(curriculum_ids))) if len(curriculum_ids) == 1 else ""
+            assignment_rows.append(
+                {
+                    "course": course,
+                    "year_level": year_level,
+                    "year_label": year_label,
+                    "curricula": curricula,
+                    "field_name": f"curriculum_{course.id}_{year_level}",
+                    "selected_curriculum_id": selected_curriculum_id,
+                }
+            )
+
+    return render(
+        request,
+        "supervisor/curriculum_assignment.html",
+        {
+            "active": "curriculum_assignment",
+            "period_options": period_options,
+            "selected_period": selected_period,
+            "selected_period_id": selected_period_id,
+            "course_scope": course,
+            "year_level_options": EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES,
+            "year_level_filter": year_level_filter,
+            "q": q,
+            "assignment_rows": assignment_rows,
         },
     )
 
@@ -8903,21 +10313,22 @@ def supervisor_view_evaluation_report(request, teacher_id):
     ifer = _build_ifer_data(approvable_teacher, period)
     supervisor_evaluation_status = _teacher_supervisor_evaluation_status(approvable_teacher, period)
     has_supervisor_evaluation = supervisor_evaluation_status["is_complete"]
-    missing_college_names = _college_names_by_id(supervisor_evaluation_status["missing_college_ids"])
-    missing_sef_colleges = [missing_college_names[college_id] for college_id in sorted(missing_college_names)]
+    missing_course_names = _course_names_by_id(supervisor_evaluation_status["missing_course_ids"])
+    missing_sef_courses = [missing_course_names[course_id] for course_id in sorted(missing_course_names)]
     is_collection_complete = _teacher_evaluation_collection_complete(approvable_teacher, period)
+    is_set_ready = _teacher_set_ready_for_report(approvable_teacher, period)
     development_plan = _development_plan_for_teacher(approvable_teacher, period)
     has_development_plan = bool(development_plan and development_plan.status == "submitted")
-    can_approve_report = is_collection_complete and has_supervisor_evaluation and has_development_plan
-    if not is_collection_complete:
-        approval_block_reason = "Waiting for evaluation collection to complete."
+    can_approve_report = is_set_ready and has_supervisor_evaluation and has_development_plan
+    if not is_set_ready:
+        approval_block_reason = "Waiting for the secretary to run sentiment analysis."
     elif not has_supervisor_evaluation:
-        if missing_sef_colleges:
-            approval_block_reason = "Waiting for chairperson SEF evaluation from " + ", ".join(missing_sef_colleges) + "."
+        if missing_sef_courses:
+            approval_block_reason = "Waiting for chairperson SEF evaluation from " + ", ".join(missing_sef_courses) + "."
         else:
             approval_block_reason = "Waiting for the chairperson to submit the SEF evaluation."
     elif not has_development_plan:
-        approval_block_reason = "Waiting for the chairperson to submit Annex D."
+        approval_block_reason = "Waiting for the chairperson to submit the faculty evaluation and development plan."
     else:
         approval_block_reason = ""
     approval = (
@@ -8970,12 +10381,13 @@ def supervisor_view_evaluation_report(request, teacher_id):
                 ],
                 "sentiment_summary": ifer.get("sentiment_summary") or {},
                 "aspect_summary": ifer.get("aspect_summary") or {},
-                "anonymous_comments": ifer.get("anonymous_random_comments") or [],
+                "anonymous_comments": ifer.get("anonymous_comments") or [],
                 "comments_by_subject": ifer.get("comments_by_subject") or [],
                 "is_approved": bool(approval and approval.status == "approved"),
                 "is_collection_complete": is_collection_complete,
+                "is_set_ready": is_set_ready,
                 "has_supervisor_evaluation": has_supervisor_evaluation,
-                "missing_sef_colleges": missing_sef_colleges,
+                "missing_sef_courses": missing_sef_courses,
                 "has_development_plan": has_development_plan,
                 "development_plan": {
                     "areas_for_improvement": development_plan.areas_for_improvement,
@@ -9007,8 +10419,9 @@ def supervisor_view_evaluation_report(request, teacher_id):
             "ifer": ifer,
             "approval": approval,
             "is_collection_complete": is_collection_complete,
+            "is_set_ready": is_set_ready,
             "has_supervisor_evaluation": has_supervisor_evaluation,
-            "missing_sef_colleges": missing_sef_colleges,
+            "missing_sef_courses": missing_sef_courses,
             "development_plan": development_plan,
             "has_development_plan": has_development_plan,
             "can_approve": can_approve_report,
@@ -9055,10 +10468,10 @@ def supervisor_approve_evaluation_report(request, teacher_id):
     ):
         next_url = reverse("supervisor_dashboard")
 
-    if not _teacher_evaluation_collection_complete(approvable_teacher, period):
+    if not _teacher_set_ready_for_report(approvable_teacher, period):
         messages.error(
             request,
-            "Reports can only be approved after evaluation collection is complete for this faculty.",
+            "Reports can only be approved after the secretary runs sentiment analysis.",
         )
         return redirect(next_url)
 
@@ -9071,10 +10484,10 @@ def supervisor_approve_evaluation_report(request, teacher_id):
 
     supervisor_evaluation_status = _teacher_supervisor_evaluation_status(approvable_teacher, period)
     if not supervisor_evaluation_status["is_complete"]:
-        missing_college_names = _college_names_by_id(supervisor_evaluation_status["missing_college_ids"])
+        missing_course_names = _course_names_by_id(supervisor_evaluation_status["missing_course_ids"])
         missing_label = ", ".join(
-            missing_college_names[college_id]
-            for college_id in sorted(missing_college_names)
+            missing_course_names[course_id]
+            for course_id in sorted(missing_course_names)
         )
         message = (
             f"Reports can only be approved after chairperson SEF evaluations are submitted by: {missing_label}."
@@ -9090,7 +10503,7 @@ def supervisor_approve_evaluation_report(request, teacher_id):
     if not _teacher_has_submitted_development_plan(approvable_teacher, period):
         messages.error(
             request,
-            "Reports can only be approved after the chairperson submits Annex D.",
+            "Reports can only be approved after the chairperson submits the faculty evaluation and development plan.",
         )
         return redirect(next_url)
 
@@ -9231,7 +10644,7 @@ def student_evaluate_offering(request, offering_id):
             teacher=offering.teacher,
             offering=offering,
             period=period,
-            evaluation_college=_college_for_offering(offering),
+            evaluation_course=_course_for_offering(offering),
             text=text,
             evaluator_role="student",
             total_questionnaire_score=total_score,

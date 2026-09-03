@@ -3,10 +3,12 @@
   .subject-grid {
     margin-top: 14px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
   }
   .subject-card {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--border);
     border-radius: 16px;
     overflow: hidden;
@@ -14,24 +16,43 @@
     box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
   }
   .subject-head {
-    padding: 14px;
-    color: #fff;
-    background: linear-gradient(130deg, #81007b 0%, #650060 60%, #4a0048 100%);
+    min-height: 116px;
+    margin: 14px 14px 0;
+    padding: 18px 22px;
+    border-radius: 14px;
+    color: #4f0a4d;
+    background: linear-gradient(135deg, #f4e4fb 0%, #e8cff4 100%);
+    display: grid;
+    grid-template-rows: auto 1fr;
+    align-content: start;
   }
   .subject-code {
     font-size: 12px;
     font-weight: 900;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    opacity: 0.9;
+    line-height: 1.2;
   }
   .subject-name {
-    margin-top: 6px;
+    margin-top: 8px;
     font-size: 16px;
     font-weight: 800;
     line-height: 1.25;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .subject-name.is-long {
+    font-size: 15px;
+  }
+  .subject-name.is-extra-long {
+    font-size: 14px;
   }
   .subject-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     padding: 14px;
   }
   .subject-meta {
@@ -48,16 +69,41 @@
     font-weight: 700;
   }
   .subject-actions {
-    margin-top: 12px;
+    margin-top: auto;
     display: flex;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    padding-top: 14px;
   }
   .subject-actions .btn {
-    flex: 1;
-    min-width: 150px;
-    border-radius: 999px;
+    flex: 1 1 0;
+    width: 50%;
+    min-width: 0;
+    min-height: 42px;
+    border-radius: 14px;
     font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .subject-actions .btn svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    stroke-width: 2.5;
+  }
+  .upload-students-btn {
+    border-color: #a23a96;
+    background: #a23a96;
+    color: #fff;
+  }
+  .upload-students-btn:hover,
+  .upload-students-btn:focus {
+    border-color: #842178;
+    background: #842178;
+    color: #fff;
   }
   .student-import-modal .modal-content {
     overflow: hidden;
@@ -105,6 +151,40 @@
     font-weight: 800;
     min-width: 120px;
   }
+  .uploaded-students-summary {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .uploaded-students-summary svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    stroke-width: 2.5;
+  }
+  .student-list-table {
+    min-width: 420px;
+    margin-bottom: 0;
+  }
+  @media (max-width: 1399.98px) {
+    .subject-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 991.98px) {
+    .subject-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 575.98px) {
+    .subject-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 <div class="card shadow-sm">
   <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
@@ -124,7 +204,7 @@
     <article class="subject-card card h-100">
       <div class="subject-head">
         <div class="subject-code">{{ r.offering.course_code }}</div>
-        <div class="subject-name">{{ r.offering.course_name }}</div>
+        <div class="subject-name{% if r.offering.course_name|length > 32 %} is-long{% endif %}{% if r.offering.course_name|length > 48 %} is-extra-long{% endif %}">{{ r.offering.course_name }}</div>
       </div>
       <div class="subject-body">
         <div class="subject-meta">
@@ -136,14 +216,30 @@
         </div>
         {% if period %}
         <div class="subject-period">{{ period.display_label }}</div>
+        <div class="uploaded-students-summary">
+          <i data-lucide="users-round"></i>
+          <span>{{ r.joined_students }}</span>
+        </div>
         <div class="subject-actions">
           <button
-            class="btn btn-primary"
+            class="btn upload-students-btn"
             type="button"
             data-bs-toggle="modal"
             data-bs-target="#studentImportModal{{ r.offering.id }}"
+            aria-label="Upload students"
+            title="Upload students"
           >
-            Import Students
+            <i data-lucide="upload"></i>
+          </button>
+          <button
+            class="btn btn-outline-secondary"
+            type="button"
+            data-bs-toggle="modal"
+            data-bs-target="#studentListModal{{ r.offering.id }}"
+            aria-label="View students"
+            title="View students"
+          >
+            <i data-lucide="users"></i>
           </button>
         </div>
         {% endif %}
@@ -151,12 +247,56 @@
     </article>
 
     {% if period %}
+    <div class="modal fade student-import-modal" id="studentListModal{{ r.offering.id }}" tabindex="-1" aria-labelledby="studentListModalTitle{{ r.offering.id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h3 class="section-title fs-5" id="studentListModalTitle{{ r.offering.id }}">Uploaded Students</h3>
+              <div class="muted">{{ r.offering.course_code }} - {{ r.offering.course_name }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="student-import-class">
+              <div>Class: {% if r.offering.year_level or r.offering.section %}{{ r.offering.year_level|default:"" }}{{ r.offering.section|default:"" }}{% else %}-{% endif %}</div>
+              <div>Period: {{ period.display_label }}</div>
+              <div>Uploaded students: {{ r.joined_students }}</div>
+            </div>
+
+            {% if r.enrollments %}
+            <div class="table-responsive">
+              <table class="table table-hover align-middle student-list-table">
+                <thead>
+                  <tr>
+                    <th>Student ID</th>
+                    <th>Name</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for enrollment in r.enrollments %}
+                  <tr>
+                    <td><b>{{ enrollment.student.userprofile.student_id|default:"-" }}</b></td>
+                    <td>{{ enrollment.student.get_full_name|default:enrollment.student.username }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <div class="muted alert alert-light mb-0">No students uploaded for this class yet.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="modal fade student-import-modal" id="studentImportModal{{ r.offering.id }}" tabindex="-1" aria-labelledby="studentImportModalTitle{{ r.offering.id }}" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
             <div>
-              <h3 class="section-title fs-5" id="studentImportModalTitle{{ r.offering.id }}">Import Students</h3>
+              <h3 class="section-title fs-5" id="studentImportModalTitle{{ r.offering.id }}">Upload Students</h3>
               <div class="muted">Upload student IDs for this assigned class.</div>
             </div>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -173,7 +313,10 @@
 
               <label class="form-label fw-bold" for="student-import-file-{{ r.offering.id }}">CSV File</label>
               <input class="form-control" id="student-import-file-{{ r.offering.id }}" type="file" name="file" accept=".csv" required />
-              <div class="muted mt-1">Required column: student_id. Students must already exist in User Management.</div>
+              <div class="muted mt-1">
+                Required column: student_id. Students must already exist in User Management.
+                <a class="text-decoration-underline fw-semibold" href="{% url 'csv_template_download' 'student-import' %}">Download CSV template</a>
+              </div>
               <pre class="student-import-example">student_id
 2023-0001
 2023-0002
@@ -181,7 +324,7 @@
 
               <div class="student-import-actions">
                 <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
-                <button class="btn btn-primary" type="submit">Import</button>
+                <button class="btn btn-primary" type="submit">Upload</button>
               </div>
             </div>
           </form>

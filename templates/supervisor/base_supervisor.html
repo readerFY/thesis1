@@ -532,6 +532,31 @@
             <i data-lucide="layout-dashboard" class="nav-icon"></i>
             <span class="nav-label">Home</span>
           </a>
+          {% for assignment in request.user.role_assignments.all %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" %}
+          <a
+            href="{% url 'supervisor_curriculum' %}"
+            class="nav-link {% if active == 'curriculum' %}active{% endif %}"
+          >
+            <i data-lucide="book-marked" class="nav-icon"></i>
+            <span class="nav-label">Curriculum</span>
+          </a>
+          <a
+            href="{% url 'supervisor_curriculum_assignment' %}"
+            class="nav-link {% if active == 'curriculum_assignment' %}active{% endif %}"
+          >
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span class="nav-label">Curriculum Assignment</span>
+          </a>
+          <a
+            href="{% url 'supervisor_development_plan_list' %}"
+            class="nav-link {% if active == 'annex_d' %}active{% endif %}"
+          >
+            <i data-lucide="clipboard-list" class="nav-icon"></i>
+            <span class="nav-label">Development Plan</span>
+          </a>
+          {% endif %}
+          {% endfor %}
           <a
             href="{% url 'supervisor_dashboard' %}?view=history"
             class="nav-link {% if request.GET.view == 'history' %}active{% endif %}"
@@ -539,17 +564,6 @@
             <i data-lucide="history" class="nav-icon"></i>
             <span class="nav-label">My Submissions</span>
           </a>
-          {% for assignment in request.user.role_assignments.all %}
-          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" %}
-          <a
-            href="{% url 'supervisor_development_plan_list' %}"
-            class="nav-link {% if active == 'annex_d' %}active{% endif %}"
-          >
-            <i data-lucide="clipboard-list" class="nav-icon"></i>
-            <span class="nav-label">Annex D</span>
-          </a>
-          {% endif %}
-          {% endfor %}
         </nav>
 
         <div class="border-top mt-3 pt-3">
@@ -601,6 +615,31 @@
             <i data-lucide="layout-dashboard" class="nav-icon"></i>
             <span>Home</span>
           </a>
+          {% for assignment in request.user.role_assignments.all %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" %}
+          <a
+            href="{% url 'supervisor_curriculum' %}"
+            class="nav-link {% if active == 'curriculum' %}active{% endif %}"
+          >
+            <i data-lucide="book-marked" class="nav-icon"></i>
+            <span>Curriculum</span>
+          </a>
+          <a
+            href="{% url 'supervisor_curriculum_assignment' %}"
+            class="nav-link {% if active == 'curriculum_assignment' %}active{% endif %}"
+          >
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span>Curriculum Assignment</span>
+          </a>
+          <a
+            href="{% url 'supervisor_development_plan_list' %}"
+            class="nav-link {% if active == 'annex_d' %}active{% endif %}"
+          >
+            <i data-lucide="clipboard-list" class="nav-icon"></i>
+            <span>Development Plan</span>
+          </a>
+          {% endif %}
+          {% endfor %}
           <a
             href="{% url 'supervisor_dashboard' %}?view=history"
             class="nav-link {% if request.GET.view == 'history' %}active{% endif %}"
@@ -608,17 +647,6 @@
             <i data-lucide="history" class="nav-icon"></i>
             <span>My Submissions</span>
           </a>
-          {% for assignment in request.user.role_assignments.all %}
-          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" %}
-          <a
-            href="{% url 'supervisor_development_plan_list' %}"
-            class="nav-link {% if active == 'annex_d' %}active{% endif %}"
-          >
-            <i data-lucide="clipboard-list" class="nav-icon"></i>
-            <span>Annex D</span>
-          </a>
-          {% endif %}
-          {% endfor %}
           <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
             <i data-lucide="user" class="nav-icon"></i>
             <span>My Profile</span>

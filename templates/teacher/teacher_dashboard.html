@@ -146,23 +146,22 @@ BISU TES{% endblock %} {% block content %}
     grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
     gap: 14px;
     align-items: stretch;
-    max-height: 420px;
   }
   .section-chart-card {
     margin-top: 0;
     display: flex;
     flex-direction: column;
     min-height: 0;
-    height: 420px;
+    height: 460px;
   }
   .section-chart-wrap {
     margin-top: 12px;
-    height: 300px;
+    height: 340px;
     flex: 1;
     min-height: 0;
   }
   .section-chart-wrap.compact {
-    height: 300px;
+    height: 340px;
   }
   .section-chart-meta {
     margin-top: 10px;
@@ -209,7 +208,7 @@ BISU TES{% endblock %} {% block content %}
     display: flex;
     flex-direction: column;
     gap: 12px;
-    animation: commentFeedScroll 28s linear infinite;
+    animation: commentFeedScroll var(--comment-scroll-duration, 36s) linear infinite;
     will-change: transform;
   }
   .comment-scroll-shell:hover .comment-scroll-track {
@@ -397,6 +396,28 @@ BISU TES{% endblock %} {% block content %}
 {{ class_rating_chart_labels|json_script:"teacher-class-rating-labels" }}
 {{ class_rating_chart_values|json_script:"teacher-class-rating-values" }}
 {{ class_rating_chart_responses|json_script:"teacher-class-rating-responses" }}
+<script>
+  (function () {
+    const shell = document.querySelector(".comment-scroll-shell");
+    if (!shell || shell.classList.contains("is-single")) return;
+
+    const track = shell.querySelector(".comment-scroll-track");
+    const list = shell.querySelector(".comment-list");
+    if (!track || !list) return;
+
+    const setReadableCommentSpeed = function () {
+      const scrollDistance = list.scrollHeight || list.offsetHeight || 0;
+      if (!scrollDistance) return;
+
+      const pixelsPerSecond = 14;
+      const duration = Math.min(Math.max(scrollDistance / pixelsPerSecond, 36), 120);
+      track.style.setProperty("--comment-scroll-duration", `${duration}s`);
+    };
+
+    setReadableCommentSpeed();
+    window.addEventListener("resize", setReadableCommentSpeed);
+  })();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
   (function () {
@@ -414,6 +435,17 @@ BISU TES{% endblock %} {% block content %}
     const ratingResponses = JSON.parse(ratingResponsesNode.textContent || "[]");
     if (!ratingLabels.length) return;
 
+    const shortenClassLabel = function (label) {
+      const value = String(label || "");
+      const sectionMatch = value.match(/\(([^)]+)\)\s*$/);
+      const section = sectionMatch ? sectionMatch[1] : "";
+      const withoutSection = value.replace(/\s*\([^)]+\)\s*$/, "");
+      const code = withoutSection.split(" - ")[0].trim() || withoutSection.trim();
+      return section ? code + " (" + section + ")" : code;
+    };
+
+    const displayLabels = ratingLabels.map(shortenClassLabel);
+
     const buildClassRatingChart = function () {
       const zeroValues = ratingValues.map(function () {
         return 0;
@@ -421,7 +453,7 @@ BISU TES{% endblock %} {% block content %}
       const chart = new Chart(ratingCanvas.getContext("2d"), {
         type: "bar",
         data: {
-          labels: ratingLabels,
+          labels: displayLabels,
           datasets: [
             {
               label: "Average SET Rating (%)",
@@ -451,8 +483,15 @@ BISU TES{% endblock %} {% block content %}
             x: {
               ticks: {
                 autoSkip: false,
-                maxRotation: 30,
+                maxRotation: 20,
                 minRotation: 0,
+                padding: 6,
+                font: {
+                  size: 11,
+                },
+              },
+              grid: {
+                display: false,
               },
             },
             y: {
@@ -473,6 +512,10 @@ BISU TES{% endblock %} {% block content %}
             },
             tooltip: {
               callbacks: {
+                title: function (items) {
+                  if (!items.length) return "";
+                  return ratingLabels[items[0].dataIndex] || "";
+                },
                 label: function (context) {
                   const idx = context.dataIndex;
                   const responses = ratingResponses[idx] || 0;

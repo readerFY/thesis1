@@ -340,6 +340,18 @@
               <div class="download-options">
                 <a
                   class="download-option"
+                  href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Download Annex C Word
+                </a>
+                <a
+                  class="download-option"
+                  href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Download Development Plan Word
+                </a>
+                <a
+                  class="download-option"
                   href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
                 >
                   Download PDF

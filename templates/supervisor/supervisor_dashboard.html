@@ -238,6 +238,22 @@
     margin: 10px 0 0;
     padding-left: 0;
   }
+  .preview-comments-list.is-scrollable {
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+  .preview-comments-list.is-scrollable::-webkit-scrollbar {
+    width: 8px;
+  }
+  .preview-comments-list.is-scrollable::-webkit-scrollbar-track {
+    background: #f6eef8;
+    border-radius: 999px;
+  }
+  .preview-comments-list.is-scrollable::-webkit-scrollbar-thumb {
+    background: rgba(128, 0, 128, 0.35);
+    border-radius: 999px;
+  }
   .preview-comment-group {
     border-top: 1px solid var(--border);
     padding-top: 10px;
@@ -308,11 +324,11 @@
     {% endif %}
 
     <div class="kpi card h-100">
-      <div class="label">Submitted Evaluations</div>
+      <div class="label">My Submissions</div>
       <div class="value">{{ submission_count }}</div>
       {% if latest_submission %}
       <div class="hint">
-        Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}
+        Last submitted: {{ latest_submission.submitted_at|date:"M d, Y h:i A" }}
       </div>
       {% endif %}
     </div>
@@ -334,8 +350,8 @@
           <div>College: <b>{{ row.college|default:"-" }}</b></div>
           <div>Department: <b>{{ row.department|default:"-" }}</b></div>
           <div>Course: <b>{{ row.course|default:"-" }}</b></div>
-          {% if row.evaluation_college %}
-          <div>Evaluation Scope: <b>{{ row.evaluation_college }}</b></div>
+          {% if row.evaluation_scope %}
+          <div>Evaluation Scope: <b>{{ row.evaluation_scope }}</b></div>
           {% endif %}
         </div>
 
@@ -347,10 +363,10 @@
           {% endif %}
           {% if row.can_create_development_plan %}
           <a class="btn btn-outline-secondary" href="{% url 'supervisor_development_plan' row.teacher.id %}?period={{ period.id }}">
-            {% if row.development_plan_status == "submitted" %}Edit Annex D{% else %}Create Annex D{% endif %}
+            {% if row.development_plan_status == "submitted" %}Edit Plan{% else %}Create Plan{% endif %}
           </a>
           {% elif row.development_plan_status == "submitted" %}
-          <span class="pill badge rounded-pill">Annex D Submitted</span>
+          <span class="pill badge rounded-pill">Plan Submitted</span>
           {% endif %}
         </div>
         </div>
@@ -395,13 +411,14 @@
           <div>SEF Rating: <b>{% if row.sef_rating != None %}{{ row.sef_rating|floatformat:2 }}{% else %}-{% endif %}</b></div>
           <div>SET Respondents: <b>{{ row.total_students }}</b></div>
           <div>Collection: <b>{% if row.is_collection_complete %}Complete{% else %}Pending{% endif %}</b></div>
+          <div>SET Analysis: <b>{% if row.is_set_ready %}Ready{% else %}Pending{% endif %}</b></div>
           <div>SEF Evaluation: <b>{% if row.has_supervisor_evaluation %}Submitted{% else %}Pending{% endif %}</b></div>
-          <div>Annex D: <b>{% if row.has_development_plan %}Submitted{% else %}Pending{% endif %}</b></div>
-          {% if row.required_sef_colleges %}
-          <div>Required SEF Colleges: <b>{{ row.required_sef_colleges|join:", " }}</b></div>
+          <div>Development Plan: <b>{% if row.has_development_plan %}Submitted{% else %}Pending{% endif %}</b></div>
+          {% if row.required_sef_courses %}
+          <div>Required SEF Courses: <b>{{ row.required_sef_courses|join:", " }}</b></div>
           {% endif %}
-          {% if row.missing_sef_colleges %}
-          <div>Missing SEF: <b>{{ row.missing_sef_colleges|join:", " }}</b></div>
+          {% if row.missing_sef_courses %}
+          <div>Missing SEF: <b>{{ row.missing_sef_courses|join:", " }}</b></div>
           {% endif %}
           <div>Sentiment Analysis: <b>{% if row.is_sentiment_analyzed %}Complete{% else %}Pending{% endif %}</b></div>
           <div>
@@ -425,7 +442,7 @@
         {% endif %}
 
         <div class="teacher-action-row">
-          {% if period and row.is_collection_complete and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and not row.is_approved %}
+          {% if period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and not row.is_approved %}
           <div class="d-flex gap-2 flex-wrap">
             <button
               type="button"
@@ -466,14 +483,14 @@
           </div>
           {% elif row.is_approved %}
           <span class="muted">Already approved</span>
-          {% elif period and not row.is_collection_complete %}
+          {% elif period and not row.is_set_ready %}
           <div class="d-flex gap-2 flex-wrap">
             <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
               <i data-lucide="eye"></i>
             </button>
             <button class="btn btn-primary" type="button" disabled>Approve Report</button>
           </div>
-          <div class="muted">Waiting for evaluation collection to complete.</div>
+          <div class="muted">Waiting for the secretary to run sentiment analysis.</div>
           {% elif period and row.is_sentiment_analyzed and not row.has_supervisor_evaluation %}
           <div class="d-flex gap-2 flex-wrap">
             <button
@@ -490,16 +507,16 @@
             <button class="btn btn-primary" type="button" disabled>Approve Report</button>
           </div>
           <div class="muted">
-            Waiting for chairperson SEF evaluation{% if row.missing_sef_colleges %} from {{ row.missing_sef_colleges|join:", " }}{% endif %}.
+            Waiting for chairperson SEF evaluation{% if row.missing_sef_courses %} from {{ row.missing_sef_courses|join:", " }}{% endif %}.
           </div>
-          {% elif period and row.is_collection_complete and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
+          {% elif period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
           <div class="d-flex gap-2 flex-wrap">
             <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
               <i data-lucide="eye"></i>
             </button>
             <button class="btn btn-primary" type="button" disabled>Approve Report</button>
           </div>
-          <div class="muted">Waiting for the chairperson to submit Annex D.</div>
+          <div class="muted">Waiting for the chairperson to submit the faculty evaluation and development plan.</div>
           {% elif period and not row.is_sentiment_analyzed %}
           <div class="d-flex gap-2 flex-wrap">
             <button class="btn btn-outline-secondary report-preview-action" type="button" disabled>
@@ -537,21 +554,31 @@
     <table class="table table-hover align-middle">
       <thead>
         <tr>
+          <th>Type</th>
           <th>Faculty</th>
           <th>Period</th>
           <th>Score</th>
           <th>Rating</th>
           <th>Submitted At</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
         {% for item in submission_history %}
         <tr>
+          <td>{{ item.type }}</td>
           <td>{{ item.teacher.get_full_name|default:item.teacher.username }}</td>
           <td>{% if item.period %}{{ item.period.display_label }}{% else %}N/A{% endif %}</td>
-          <td>{{ item.total_questionnaire_score|default:"-" }}</td>
-          <td>{% if item.computed_rating %}{{ item.computed_rating|floatformat:2 }}{% else %}-{% endif %}</td>
-          <td>{{ item.created_at|date:"M d, Y h:i A" }}</td>
+          <td>{{ item.score|default:"-" }}</td>
+          <td>{% if item.rating %}{{ item.rating|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td>{{ item.submitted_at|date:"M d, Y h:i A" }}</td>
+          <td>
+            {% if item.url %}
+            <a class="btn btn-sm btn-outline-secondary" href="{{ item.url }}">View Plan</a>
+            {% else %}
+            <span class="muted">-</span>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -631,14 +658,14 @@
 
       <div class="preview-report-section card">
         <h4 class="preview-section-title">D. Comments and Suggestions</h4>
-        <div id="preview-comments-list" class="preview-comments-list is-hidden"></div>
+        <div id="preview-comments-list" class="preview-comments-list is-scrollable is-hidden"></div>
         <div id="preview-comments-empty" class="preview-hint">No comments available yet.</div>
       </div>
 
       <div class="preview-report-section card">
-        <h4 class="preview-section-title">Annex D. Faculty Evaluation and Development Plan</h4>
+        <h4 class="preview-section-title">Faculty Evaluation and Development Plan</h4>
         <div id="preview-development-plan" class="preview-comments-list is-hidden"></div>
-        <div id="preview-development-plan-empty" class="preview-hint">Annex D has not been submitted yet.</div>
+        <div id="preview-development-plan-empty" class="preview-hint">Faculty evaluation and development plan has not been submitted yet.</div>
       </div>
     </div>
 
@@ -812,29 +839,22 @@
       sentimentConfidenceNode.textContent =
         `Average sentiment confidence: ${Number(overallSentiment.avg_confidence || 0).toFixed(2)}`;
 
-      const commentGroups = Array.isArray(payload.comments_by_subject) ? payload.comments_by_subject : [];
-      if (!commentGroups.length) {
+      const comments = Array.isArray(payload.anonymous_comments) ? payload.anonymous_comments : [];
+      if (!comments.length) {
         commentsList.innerHTML = "";
         commentsList.classList.add("is-hidden");
         commentsEmpty.classList.remove("is-hidden");
       } else {
-        commentsList.innerHTML = commentGroups
-          .map(function (group) {
-            const comments = Array.isArray(group.comments) ? group.comments : [];
-            const items = comments
-              .map(function (comment) {
-                return `<li>${escapeHtml(comment)}</li>`;
-              })
-              .join("");
-            return `
-              <div class="preview-comment-group">
-                <div class="preview-comment-title">${escapeHtml(group.title || "Subject")}</div>
-                <div class="preview-comment-meta">${escapeHtml(group.subtitle || "")}</div>
-                <ul>${items}</ul>
-              </div>
-            `;
+        const items = comments
+          .map(function (comment) {
+            return `<li>${escapeHtml(comment)}</li>`;
           })
           .join("");
+        commentsList.innerHTML = `
+          <div class="preview-comment-group">
+            <ul>${items}</ul>
+          </div>
+        `;
         commentsList.classList.remove("is-hidden");
         commentsEmpty.classList.add("is-hidden");
       }

@@ -9,7 +9,7 @@
   }
   .progress-kpis {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.75rem;
   }
   .progress-kpi {
@@ -33,7 +33,7 @@
   }
   .progress-filters {
     display: grid;
-    grid-template-columns: minmax(220px, 1.4fr) repeat(4, minmax(140px, 1fr)) auto;
+    grid-template-columns: minmax(220px, 1.4fr) repeat(6, minmax(130px, 1fr));
     gap: 0.65rem;
     align-items: end;
   }
@@ -64,8 +64,8 @@
     background: rgba(37, 99, 235, 0.08);
   }
   .progress-status.collecting,
-  .progress-status.pending_analysis,
   .progress-status.waiting_sef,
+  .progress-status.waiting_plan,
   .progress-status.waiting_dean {
     color: #92400e;
     border-color: rgba(146, 64, 14, 0.24);
@@ -82,6 +82,28 @@
     border-radius: inherit;
     background: linear-gradient(90deg, var(--p), #2563eb);
   }
+  .completion-cell {
+    min-width: 180px;
+  }
+  .completion-meta {
+    margin-top: 0.25rem;
+    color: #64748b;
+    font-size: 0.76rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .completion-trigger {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    background: transparent;
+  }
+  .completion-trigger:hover .completion-meta,
+  .completion-trigger:focus .completion-meta {
+    color: var(--bisu-purple);
+    text-decoration: underline;
+  }
   .subject-title {
     min-width: 220px;
     font-weight: 800;
@@ -92,6 +114,43 @@
     color: #64748b;
     font-size: 0.78rem;
     font-weight: 600;
+  }
+  .type-pill {
+    display: inline-flex;
+    min-width: 46px;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: var(--bisu-purple-dark);
+    background: rgba(129, 0, 123, 0.1);
+    border: 1px solid rgba(129, 0, 123, 0.2);
+  }
+  .incomplete-analysis-modal .modal-content {
+    overflow: hidden;
+    border: 1px solid rgba(129, 0, 123, 0.18);
+    border-radius: 0.75rem;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+  }
+  .incomplete-analysis-modal .modal-header {
+    color: #fff;
+    background: linear-gradient(135deg, var(--bisu-purple), var(--bisu-purple-dark));
+  }
+  .incomplete-analysis-modal .modal-title {
+    font-size: 1rem;
+    font-weight: 900;
+  }
+  .incomplete-analysis-modal .modal-warning-panel {
+    border: 1px solid rgba(245, 158, 11, 0.34);
+    border-radius: 0.5rem;
+    padding: 0.85rem;
+    color: #713f12;
+    background: rgba(255, 251, 235, 0.96);
+  }
+  .pending-submissions-list {
+    max-height: 360px;
+    overflow: auto;
   }
   @media (max-width: 1180px) {
     .progress-filters {
@@ -132,8 +191,12 @@
       <div class="progress-kpi-value">{{ overall_submitted }}</div>
     </div>
     <div class="progress-kpi">
-      <div class="progress-kpi-label">Joined by Code</div>
+      <div class="progress-kpi-label">Enrolled Students</div>
       <div class="progress-kpi-value">{{ overall_total }}</div>
+    </div>
+    <div class="progress-kpi">
+      <div class="progress-kpi-label">Completion Rate</div>
+      <div class="progress-kpi-value">{{ overall_percentage|floatformat:2 }}%</div>
     </div>
     <div class="progress-kpi">
       <div class="progress-kpi-label">Analyzed</div>
@@ -144,7 +207,7 @@
   <section class="card shadow-sm">
     <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
       <div>
-        <h3 class="section-title fs-5">Subject Monitoring</h3>
+        <h3 class="section-title fs-5">Evaluation Monitoring</h3>
       </div>
       {% if period and can_run_sentiment_analysis %}
       <form method="post" action="{% url 'admin_run_sentiment_analysis' %}" class="m-0">
@@ -152,6 +215,8 @@
         <input type="hidden" name="period_id" value="{{ period.id }}" />
         <input type="hidden" name="q" value="{{ q }}" />
         <input type="hidden" name="teacher" value="{{ teacher_filter }}" />
+        <input type="hidden" name="course" value="{{ course_filter }}" />
+        <input type="hidden" name="evaluation_type" value="{{ evaluation_type_filter }}" />
         <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
         <input type="hidden" name="section" value="{{ section_filter }}" />
         <input type="hidden" name="status" value="{{ status_filter }}" />
@@ -163,7 +228,7 @@
       {% endif %}
     </div>
 
-    <form method="get" class="progress-filters mt-3">
+    <form method="get" class="progress-filters js-progress-filter-form mt-3">
       {% if selected_period_id %}
       <input type="hidden" name="period" value="{{ selected_period_id }}" />
       {% endif %}
@@ -179,8 +244,16 @@
         <input class="form-control" type="text" name="q" value="{{ q }}" placeholder="Subject, instructor, section..." />
       </div>
       <div>
+        <label class="form-label small fw-bold text-muted">Type</label>
+        <select class="form-select js-progress-filter-control" name="evaluation_type">
+          <option value="all" {% if evaluation_type_filter == "all" %}selected{% endif %}>All</option>
+          <option value="set" {% if evaluation_type_filter == "set" %}selected{% endif %}>SET</option>
+          <option value="sef" {% if evaluation_type_filter == "sef" %}selected{% endif %}>SEF</option>
+        </select>
+      </div>
+      <div>
         <label class="form-label small fw-bold text-muted">Instructor</label>
-        <select class="form-select" name="teacher">
+        <select class="form-select js-progress-filter-control" name="teacher">
           <option value="">All</option>
           {% for teacher in teacher_options %}
           <option value="{{ teacher.id }}" {% if teacher_filter == teacher.id|stringformat:"s" %}selected{% endif %}>{{ teacher.name }}</option>
@@ -188,8 +261,17 @@
         </select>
       </div>
       <div>
+        <label class="form-label small fw-bold text-muted">Course</label>
+        <select class="form-select js-progress-filter-control" name="course">
+          <option value="">All</option>
+          {% for course in course_options %}
+          <option value="{{ course.id }}" {% if course_filter == course.id|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
         <label class="form-label small fw-bold text-muted">Year</label>
-        <select class="form-select" name="year_level">
+        <select class="form-select js-progress-filter-control" name="year_level">
           <option value="">All</option>
           {% for year_level in year_level_options %}
           <option value="{{ year_level }}" {% if year_level_filter == year_level %}selected{% endif %}>{{ year_level }}</option>
@@ -198,7 +280,7 @@
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Section</label>
-        <select class="form-select" name="section">
+        <select class="form-select js-progress-filter-control" name="section">
           <option value="">All</option>
           {% for section in section_options %}
           <option value="{{ section }}" {% if section_filter == section %}selected{% endif %}>{{ section }}</option>
@@ -207,20 +289,19 @@
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Status</label>
-        <select class="form-select" name="status">
+        <select class="form-select js-progress-filter-control" name="status">
           <option value="all" {% if status_filter == "all" %}selected{% endif %}>All</option>
           <option value="collecting" {% if status_filter == "collecting" %}selected{% endif %}>Collecting</option>
           <option value="ready" {% if status_filter == "ready" %}selected{% endif %}>Ready to Analyze</option>
           <option value="ready_sef" {% if status_filter == "ready_sef" %}selected{% endif %}>Ready to Analyze SEF</option>
           <option value="analyzed" {% if status_filter == "analyzed" %}selected{% endif %}>Analyzed</option>
-          <option value="pending_analysis" {% if status_filter == "pending_analysis" %}selected{% endif %}>Pending Analysis</option>
           <option value="waiting_sef" {% if status_filter == "waiting_sef" %}selected{% endif %}>Waiting for SEF</option>
+          <option value="waiting_plan" {% if status_filter == "waiting_plan" %}selected{% endif %}>Waiting for Development Plan</option>
           <option value="waiting_dean" {% if status_filter == "waiting_dean" %}selected{% endif %}>Waiting for Dean</option>
           <option value="ready_send" {% if status_filter == "ready_send" %}selected{% endif %}>Ready to Send</option>
           <option value="sent" {% if status_filter == "sent" %}selected{% endif %}>Sent</option>
         </select>
       </div>
-      <button class="btn btn-outline-primary" type="submit">Filter</button>
     </form>
 
     {% if subject_rows %}
@@ -228,10 +309,11 @@
       <table class="table table-hover align-middle">
         <thead>
           <tr>
-            <th>Subject</th>
+            <th>Type</th>
+            <th>Subject / Scope</th>
             <th>Instructor</th>
             <th>Class</th>
-            <th class="text-center">Submitted</th>
+            <th>Completion</th>
             <th>Status</th>
             <th class="text-end">Action</th>
           </tr>
@@ -239,30 +321,92 @@
         <tbody>
           {% for row in subject_rows %}
           <tr>
+            <td><span class="type-pill">{{ row.row_type }}</span></td>
             <td>
               <div class="subject-title">{{ row.subject_code }}</div>
               <div class="subject-subtitle">{{ row.subject_title }}</div>
             </td>
             <td>{{ row.teacher_name }}</td>
-            <td>{{ row.year_level|default:"-" }} {{ row.section|default:"" }}</td>
-            <td class="text-center">
-              <span>{{ row.submitted }}</span>
+            <td>
+              {% if row.row_type_key == "set" %}
+              {{ row.year_level|default:"-" }} {{ row.section|default:"" }}
+              {% else %}
+              -
+              {% endif %}
+            </td>
+            <td class="completion-cell">
+              <button
+                type="button"
+                class="completion-trigger js-pending-submissions-trigger"
+                data-pending-source="pending-details-{{ forloop.counter }}"
+                data-bs-toggle="modal"
+                data-bs-target="#pendingSubmissionsModal"
+                title="View pending submissions"
+              >
+                <div class="progress-bar-shell" title="{{ row.percentage|floatformat:2 }}% completed">
+                  <div class="progress-bar-fill js-progress-bar-fill" data-progress="{{ row.percentage|floatformat:2 }}"></div>
+                </div>
+                <div class="completion-meta">
+                  {{ row.completion_label }}
+                  {% if row.pending_students %}
+                  | {{ row.pending_students }} pending
+                  {% endif %}
+                </div>
+              </button>
+              <div class="d-none" id="pending-details-{{ forloop.counter }}">
+                <h5 class="modal-title-text">{{ row.pending_details_title }}</h5>
+                {% if row.pending_details %}
+                <div class="pending-submissions-list table-responsive mt-3">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr>
+                        {% for column in row.pending_details_columns %}
+                        <th>{{ column }}</th>
+                        {% endfor %}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for item in row.pending_details %}
+                      <tr>
+                        <td>{{ item.identifier }}</td>
+                        <td>{{ item.name }}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+                {% else %}
+                <div class="muted alert alert-light mb-0 mt-3">{{ row.pending_details_empty }}</div>
+                {% endif %}
+              </div>
             </td>
             <td>
               <span class="progress-status {{ row.status }}">{{ row.status_label }}</span>
             </td>
             <td class="text-end">
               {% if row.can_analyze %}
-              <form method="post" action="{% url 'admin_run_sentiment_analysis' %}" class="m-0 d-inline-flex">
+              <form
+                method="post"
+                action="{% url 'admin_run_sentiment_analysis' %}"
+                class="m-0 d-inline-flex js-analysis-form"
+                data-requires-incomplete-confirmation="{% if row.requires_incomplete_confirmation %}1{% else %}0{% endif %}"
+                data-submitted="{{ row.submitted }}"
+                data-total="{{ row.total }}"
+                data-pending="{{ row.pending_students }}"
+              >
                 {% csrf_token %}
                 <input type="hidden" name="period_id" value="{{ period.id }}" />
+                <input type="hidden" name="confirm_incomplete" value="0" class="js-confirm-incomplete-input" />
                 {% if row.analysis_target == "sef" %}
-                <input type="hidden" name="analysis_teacher_id" value="{{ row.offering.teacher.id }}" />
+                <input type="hidden" name="analysis_teacher_id" value="{{ row.teacher.id }}" />
+                <input type="hidden" name="analysis_course_id" value="{{ row.evaluation_course_id }}" />
                 {% else %}
                 <input type="hidden" name="offering_id" value="{{ row.offering.id }}" />
                 {% endif %}
                 <input type="hidden" name="q" value="{{ q }}" />
                 <input type="hidden" name="teacher" value="{{ teacher_filter }}" />
+                <input type="hidden" name="course" value="{{ course_filter }}" />
+                <input type="hidden" name="evaluation_type" value="{{ evaluation_type_filter }}" />
                 <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
                 <input type="hidden" name="section" value="{{ section_filter }}" />
                 <input type="hidden" name="status" value="{{ status_filter }}" />
@@ -270,6 +414,10 @@
                   Analyze
                 </button>
               </form>
+              {% else %}
+              <button type="button" class="btn btn-sm btn-primary" disabled title="Analysis is not available yet.">
+                Analyze
+              </button>
               {% endif %}
             </td>
           </tr>
@@ -277,18 +425,150 @@
         </tbody>
       </table>
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=subject_page_obj total_rows=subject_total_rows pagination_query=subject_pagination_query pagination_page_param="subject_page" pagination_label="subject" pagination_aria_label="Subject monitoring pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=subject_page_obj total_rows=subject_total_rows pagination_query=subject_pagination_query pagination_page_param="subject_page" pagination_label="evaluation" pagination_aria_label="Evaluation monitoring pagination" %}
     {% else %}
-    <div class="muted alert alert-light mb-0 mt-3">No subject offerings match the selected filters.</div>
+    <div class="muted alert alert-light mb-0 mt-3">No evaluations match the selected filters.</div>
     {% endif %}
   </section>
 </div>
+
+<div
+  class="modal fade"
+  id="pendingSubmissionsModal"
+  tabindex="-1"
+  aria-labelledby="pendingSubmissionsModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="pendingSubmissionsModalLabel">Pending Submissions</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body js-pending-submissions-body">
+        <div class="muted alert alert-light mb-0">No pending submission details available.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div
+  class="modal fade incomplete-analysis-modal"
+  id="incompleteAnalysisModal"
+  tabindex="-1"
+  aria-labelledby="incompleteAnalysisModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="incompleteAnalysisModalLabel">Incomplete Evaluation Submission</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-warning-panel">
+          Evaluation submission is still incomplete. Are you sure you want to proceed?
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary js-confirm-analysis-button">Proceed with Analysis</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   (function () {
     const bars = Array.from(document.querySelectorAll(".js-progress-bar-fill"));
     bars.forEach((bar) => {
       const value = Math.max(0, Math.min(100, Number.parseFloat(bar.dataset.progress || "0")));
       bar.style.width = `${value}%`;
+    });
+
+    const filterForm = document.querySelector(".js-progress-filter-form");
+    if (filterForm) {
+      const filterControls = Array.from(filterForm.querySelectorAll(".js-progress-filter-control"));
+      filterControls.forEach((control) => {
+        control.addEventListener("change", () => {
+          filterForm.requestSubmit ? filterForm.requestSubmit() : filterForm.submit();
+        });
+      });
+    }
+
+    const pendingModal = document.getElementById("pendingSubmissionsModal");
+    const pendingModalBody = document.querySelector(".js-pending-submissions-body");
+    const pendingModalTitle = document.getElementById("pendingSubmissionsModalLabel");
+    const pendingTriggers = Array.from(document.querySelectorAll(".js-pending-submissions-trigger"));
+    pendingTriggers.forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        if (!pendingModalBody) {
+          return;
+        }
+        const source = document.getElementById(trigger.dataset.pendingSource || "");
+        if (!source) {
+          return;
+        }
+        const heading = source.querySelector(".modal-title-text");
+        if (pendingModalTitle && heading) {
+          pendingModalTitle.textContent = heading.textContent || "Pending Submissions";
+        }
+        pendingModalBody.innerHTML = source.innerHTML;
+        const copiedHeading = pendingModalBody.querySelector(".modal-title-text");
+        if (copiedHeading) {
+          copiedHeading.remove();
+        }
+      });
+    });
+
+    const forms = Array.from(document.querySelectorAll(".js-analysis-form"));
+    const modalElement = document.getElementById("incompleteAnalysisModal");
+    const confirmButton = document.querySelector(".js-confirm-analysis-button");
+    let pendingForm = null;
+
+    const getModal = function () {
+      if (!modalElement || !window.bootstrap || !window.bootstrap.Modal) {
+        return null;
+      }
+      return window.bootstrap.Modal.getOrCreateInstance(modalElement);
+    };
+
+    if (confirmButton) {
+      confirmButton.addEventListener("click", () => {
+        if (!pendingForm) {
+          return;
+        }
+        const confirmInput = pendingForm.querySelector(".js-confirm-incomplete-input");
+        if (confirmInput) {
+          confirmInput.value = "1";
+        }
+        const modal = getModal();
+        if (modal) {
+          modal.hide();
+        }
+        pendingForm.submit();
+      });
+    }
+
+    forms.forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (form.dataset.requiresIncompleteConfirmation !== "1") {
+          return;
+        }
+        const confirmInput = form.querySelector(".js-confirm-incomplete-input");
+        if (confirmInput && confirmInput.value === "1") {
+          return;
+        }
+        event.preventDefault();
+
+        pendingForm = form;
+
+        const modal = getModal();
+        if (modal) {
+          modal.show();
+          return;
+        }
+      });
     });
   })();
 </script>

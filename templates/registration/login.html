@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Login | Instructor Evaluation System</title>
     {% include "includes/bootstrap5_assets.html" %}
+    {% include "includes/password_toggle_assets.html" %}
 
     <style>
       :root {
@@ -129,7 +130,12 @@
                   <label class="form-label small fw-bold text-uppercase text-secondary" for="id_password">
                     Password
                   </label>
-                  {{ form.password }}
+                  <div class="password-input-wrap">
+                    {{ form.password }}
+                    <button class="password-toggle" type="button" data-password-toggle="id_password" aria-label="Show password">
+                      <i data-lucide="eye"></i>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="d-flex justify-content-end">

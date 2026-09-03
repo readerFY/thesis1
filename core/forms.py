@@ -107,6 +107,11 @@ class AllowedEmailAdminEditForm(forms.Form):
         required=False,
         empty_label="Select Course",
     )
+    student_id = forms.CharField(
+        max_length=50,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Enter student ID"}),
+    )
     faculty_rank = forms.ChoiceField(
         choices=FACULTY_RANK_CHOICES,
         required=False,
@@ -460,16 +465,22 @@ class AcademicCurriculumForm(forms.ModelForm):
             "curriculum_name": "Curriculum Name",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, course_scope=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["course"].queryset = AcademicCourse.objects.select_related(
+        queryset = AcademicCourse.objects.select_related(
             "department",
             "department__college",
-        ).order_by(
+        )
+        if course_scope:
+            queryset = queryset.filter(id=course_scope.id)
+            self.initial.setdefault("course", course_scope)
+        self.fields["course"].queryset = queryset.order_by(
             "department__college__name",
             "department__name",
             "name",
         )
+        if course_scope:
+            self.fields["course"].disabled = True
 
 
 class SubjectCatalogForm(forms.ModelForm):
@@ -497,13 +508,17 @@ class SubjectCatalogForm(forms.ModelForm):
             "subject_title": "Subject Title",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, course_scope=None, **kwargs):
+        self.course_scope = course_scope
         super().__init__(*args, **kwargs)
-        self.fields["curriculum"].queryset = AcademicCurriculum.objects.select_related(
+        queryset = AcademicCurriculum.objects.select_related(
             "course",
             "course__department",
             "course__department__college",
-        ).order_by(
+        )
+        if course_scope:
+            queryset = queryset.filter(course=course_scope)
+        self.fields["curriculum"].queryset = queryset.order_by(
             "course__department__college__name",
             "course__department__name",
             "course__name",
@@ -512,6 +527,12 @@ class SubjectCatalogForm(forms.ModelForm):
         self.fields["curriculum"].required = True
         self.fields["year_level"].required = True
         self.fields["semester"].required = True
+
+    def clean_curriculum(self):
+        curriculum = self.cleaned_data.get("curriculum")
+        if self.course_scope and curriculum and curriculum.course_id != self.course_scope.id:
+            raise ValidationError("Selected curriculum is outside your assigned course.")
+        return curriculum
 
 
 class SubjectCatalogUploadForm(forms.Form):
@@ -527,6 +548,16 @@ class StudentEnrollmentUploadForm(forms.Form):
         help_text=(
             "CSV column: student_id. Students must already exist in User Management."
         )
+    )
+
+    def clean_file(self):
+        return validate_csv_upload(self.cleaned_data["file"])
+
+
+class FacultyWorkloadUploadForm(forms.Form):
+    file = forms.FileField(
+        widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv"}),
+        help_text="CSV columns: subject_code, course/program, year_level, section."
     )
 
     def clean_file(self):
@@ -816,10 +847,12 @@ class CourseOfferingForm(forms.ModelForm):
             if subject_college_id and subject_college_id != self.actor_college.id:
                 self.add_error("subject", "Selected subject is outside your assigned college.")
 
-        if subject and teacher and section and semester and academic_year:
+        if subject and course and teacher and year_level and section and semester and academic_year:
             duplicate_qs = CourseOffering.objects.filter(
                 subject=subject,
+                course=course,
                 teacher=teacher,
+                year_level=year_level,
                 section__iexact=section,
                 academic_year_ref__ay_name=academic_year,
                 semester_ref__semester_name=semester,
@@ -833,7 +866,8 @@ class CourseOfferingForm(forms.ModelForm):
                     "section",
                     (
                         f"Duplicate assignment: {teacher_name} is already assigned to "
-                        f"{subject_label}, Section {section}, {dict(CourseOffering.SEMESTER_CHOICES).get(semester, semester)} "
+                        f"{subject_label}, {course}, Year {year_level}, Section {section}, "
+                        f"{dict(CourseOffering.SEMESTER_CHOICES).get(semester, semester)} "
                         f"AY {academic_year}."
                     ),
                 )
@@ -963,7 +997,11 @@ class EvaluationPeriodForm(forms.ModelForm):
 
 
 class UserProfileUpdateForm(forms.Form):
-    username = forms.CharField(disabled=True, required=False)
+    username = forms.CharField(
+        required=True,
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Username"}),
+    )
     role = forms.CharField(disabled=True, required=False)
     first_name = forms.CharField(
         required=False,
@@ -1018,11 +1056,21 @@ class UserProfileUpdateForm(forms.Form):
             raise ValidationError("Email is already used by another account.")
         return email
 
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if not username:
+            raise ValidationError("Username is required.")
+        exists = User.objects.exclude(id=getattr(self.user, "id", None)).filter(username__iexact=username).exists()
+        if exists:
+            raise ValidationError("Username is already used by another account.")
+        return username
+
     def save(self):
         self.user.first_name = (self.cleaned_data.get("first_name") or "").strip()
         self.user.last_name = (self.cleaned_data.get("last_name") or "").strip()
+        self.user.username = self.cleaned_data.get("username")
         self.user.email = self.cleaned_data.get("email")
-        self.user.save(update_fields=["first_name", "last_name", "email"])
+        self.user.save(update_fields=["first_name", "last_name", "username", "email"])
         return self.user
 
 
@@ -1096,7 +1144,7 @@ class FacultyDevelopmentPlanForm(forms.ModelForm):
         for field_name in ("areas_for_improvement", "development_activities", "action_plan"):
             value = (cleaned_data.get(field_name) or "").strip()
             if not value:
-                self.add_error(field_name, "This field is required before submitting Annex D.")
+                self.add_error(field_name, "This field is required before submitting the development plan.")
             cleaned_data[field_name] = value
         return cleaned_data
 
@@ -1156,6 +1204,12 @@ class SignUpForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "student_id" not in self.fields:
+            self.fields["student_id"] = forms.CharField(
+                max_length=50,
+                required=False,
+                widget=forms.TextInput(attrs={"placeholder": "Enter student ID"}),
+            )
         self.fields["college"].queryset = AcademicCollege.objects.all().order_by("name")
         self.fields["department"].queryset = AcademicDepartment.objects.none()
         self.fields["course"].queryset = AcademicCourse.objects.none()
@@ -1192,6 +1246,20 @@ class SignUpForm(forms.ModelForm):
 
         self._allowed_role = allowed.allowed_type
         return email
+
+    def clean_student_id(self):
+        student_id = (self.cleaned_data.get("student_id") or "").strip()
+        email = (self.cleaned_data.get("email") or self.data.get("email") or "").strip().lower()
+        allowed_role = (getattr(self, "_allowed_role", "") or "").strip().lower()
+        if not allowed_role and email:
+            allowed = AllowedEmail.objects.filter(email__iexact=email).first()
+            allowed_role = (allowed.allowed_type or "").strip().lower() if allowed else ""
+
+        if allowed_role == "student" and not student_id:
+            raise ValidationError("Student ID is required for student signup.")
+        if student_id and UserProfile.objects.filter(student_id__iexact=student_id).exists():
+            raise ValidationError("This student ID is already used by another user.")
+        return student_id
 
     def clean(self):
         cleaned_data = super().clean()
@@ -1251,10 +1319,12 @@ class SignUpForm(forms.ModelForm):
                 selected_college = self.cleaned_data.get("college")
                 selected_department = self.cleaned_data.get("department")
                 selected_course = self.cleaned_data.get("course")
+                profile.student_id = (self.cleaned_data.get("student_id") or "").strip()
                 profile.college = selected_college
                 profile.department = selected_department
                 profile.course = selected_course
             elif assigned_role == "teacher":
+                profile.student_id = None
                 selected_college = self.cleaned_data.get("college")
                 selected_department = self.cleaned_data.get("department")
                 selected_course = self.cleaned_data.get("course")
@@ -1262,6 +1332,7 @@ class SignUpForm(forms.ModelForm):
                 profile.department = selected_department
                 profile.course = selected_course
             elif assigned_role in {"admin", "supervisor"}:
+                profile.student_id = None
                 selected_college = self.cleaned_data.get("college")
                 selected_department = self.cleaned_data.get("department")
                 selected_course = self.cleaned_data.get("course")
@@ -1271,6 +1342,7 @@ class SignUpForm(forms.ModelForm):
                 if assigned_role == "supervisor":
                     profile.supervisor_type = "chairperson"
             else:
+                profile.student_id = None
                 profile.college = None
                 profile.department = None
                 profile.course = None

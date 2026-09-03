@@ -209,8 +209,8 @@ class CourseOffering(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=("subject", "teacher", "section", "academic_year_ref", "semester_ref"),
-                name="unique_subject_teacher_section_per_term",
+                fields=("subject", "course", "teacher", "year_level", "section", "academic_year_ref", "semester_ref"),
+                name="unique_subject_course_teacher_year_section_per_term",
             )
         ]
 
@@ -360,8 +360,8 @@ class Feedback(models.Model):
         on_delete=models.SET_NULL,
         related_name="feedback_entries",
     )
-    evaluation_college = models.ForeignKey(
-        "AcademicCollege",
+    evaluation_course = models.ForeignKey(
+        "AcademicCourse",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
