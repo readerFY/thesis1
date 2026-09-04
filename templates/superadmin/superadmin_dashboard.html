@@ -381,8 +381,8 @@ TES{% endblock %} {% block content %}
 
     <div class="kpi-card students card h-100">
       <div class="kpi-label">Students</div>
-      <div class="kpi-value">{{ total_registered|default:"0" }}</div>
-      <div class="kpi-note">In {{ dashboard_scope_label }}</div>
+      <div class="kpi-value">{{ student_completion_overall_total|default:"0" }}</div>
+      <div class="kpi-note">Enrolled in {{ dashboard_scope_label }} for the selected period</div>
     </div>
 
     <div class="kpi-card completion card h-100">

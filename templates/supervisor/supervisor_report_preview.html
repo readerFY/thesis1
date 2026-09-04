@@ -101,6 +101,28 @@
     background: rgba(128, 0, 128, 0.35);
     border-radius: 999px;
   }
+  .comment-filter-tabs {
+    display: inline-flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .comment-filter-tab {
+    border: 1px solid rgba(128, 0, 128, 0.25);
+    background: #fff;
+    color: var(--primary);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-weight: 800;
+  }
+  .comment-filter-tab.active {
+    background: var(--primary);
+    color: #fff;
+  }
+  .comment-filter-empty {
+    display: none;
+    margin-top: 8px;
+  }
   .subject-report-title {
     color: #0f172a;
     font-size: 0.95rem;
@@ -232,14 +254,25 @@
 <div class="card shadow-sm preview-comments-card">
   <h3 class="section-title fs-5 mb-0">D. Comments and Suggestions</h3>
   {% if ifer.anonymous_comments %}
+  <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
+    <button type="button" class="comment-filter-tab active" data-comment-filter="all">All</button>
+    <button type="button" class="comment-filter-tab" data-comment-filter="positive">Positive</button>
+    <button type="button" class="comment-filter-tab" data-comment-filter="negative">Negative</button>
+  </div>
   <div class="preview-comments-scroll mt-3">
     <div class="comment-subject-groups is-flat">
       <div class="comment-subject-group">
         <ul class="list-group list-group-flush">
-          {% for comment in ifer.anonymous_comments %}
-          <li class="list-group-item px-0">{{ comment }}</li>
+          {% for comment in ifer.anonymous_comments_with_sentiment %}
+          <li
+            class="list-group-item px-0 js-comment-item"
+            data-comment-sentiment="{{ comment.sentiment }}"
+          >
+            {{ comment.text }}
+          </li>
           {% endfor %}
         </ul>
+        <div class="muted comment-filter-empty js-comment-filter-empty">No comments found for this sentiment.</div>
       </div>
     </div>
   </div>
@@ -304,4 +337,35 @@
     <a class="btn btn-outline-secondary" href="{{ next_url }}">Back to Dashboard</a>
   </div>
 </div>
+<script>
+  (function () {
+    const tabs = Array.from(document.querySelectorAll(".comment-filter-tab"));
+    const items = Array.from(document.querySelectorAll(".js-comment-item"));
+    const emptyState = document.querySelector(".js-comment-filter-empty");
+    if (!tabs.length || !items.length) return;
+
+    const applyFilter = function (filter) {
+      let visibleCount = 0;
+      items.forEach(function (item) {
+        const sentiment = item.dataset.commentSentiment || "other";
+        const isVisible = filter === "all" || sentiment === filter;
+        item.hidden = !isVisible;
+        if (isVisible) visibleCount += 1;
+      });
+      if (emptyState) {
+        emptyState.style.display = visibleCount ? "none" : "block";
+      }
+    };
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        tabs.forEach(function (item) {
+          item.classList.remove("active");
+        });
+        tab.classList.add("active");
+        applyFilter(tab.dataset.commentFilter || "all");
+      });
+    });
+  })();
+</script>
 {% endblock %}

@@ -438,10 +438,6 @@
             <i data-lucide="activity" class="nav-icon"></i>
             <span class="nav-label">Evaluation Progress</span>
           </a>
-          <a href="{% url 'admin_faculty_reports' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
-            <i data-lucide="file-text" class="nav-icon"></i>
-            <span class="nav-label">Reports</span>
-          </a>
         </nav>
 
         <div class="border-top mt-3 pt-3">
@@ -501,10 +497,6 @@
           <a href="{% url 'admin_evaluation_progress' %}" class="nav-link {% if active == 'progress' %}active{% endif %}">
             <i data-lucide="activity" class="nav-icon"></i>
             <span>Evaluation Progress</span>
-          </a>
-          <a href="{% url 'admin_faculty_reports' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
-            <i data-lucide="file-text" class="nav-icon"></i>
-            <span>Reports</span>
           </a>
           <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
             <i data-lucide="user" class="nav-icon"></i>

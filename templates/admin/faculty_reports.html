@@ -8,9 +8,30 @@
     flex-direction: column;
     gap: 12px;
   }
+  .reports-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .reports-head .period-chip {
+    width: min(100%, 380px);
+    min-height: 52px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-left: auto !important;
+  }
+  .reports-head .period-chip select {
+    width: auto;
+    min-width: 230px;
+  }
   .faculty-list-card {
     width: 100%;
     min-width: 0;
+    margin-top: 12px;
   }
   .faculty-row-list {
     margin-top: 10px;
@@ -249,15 +270,16 @@
     .faculty-name {
       font-size: 16px;
     }
+    .reports-head .period-chip {
+      margin-left: 0 !important;
+    }
   }
 </style>
 <div class="card">
-  <div class="row" style="justify-content: space-between; align-items: flex-end">
+  <div class="reports-head">
     <div>
       <h2 style="margin: 0; color: var(--p)">Faculty Subject Reports</h2>
-      {% if period %}
-      <div class="muted">Period: <b>{{ period.display_label }}</b></div>
-      {% else %}
+      {% if not period %}
       <div class="muted"><b>No evaluation period found.</b></div>
       {% endif %}
     </div>
@@ -265,7 +287,7 @@
   </div>
 
   <div class="reports-stack">
-    <div class="card faculty-list-card">
+    <section class="faculty-list-card">
       <div class="muted" style="font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em">
         Faculty List
       </div>
@@ -412,7 +434,7 @@
         {% endfor %}
       </div>
       {% include "includes/pagination_controls.html" %}
-    </div>
+    </section>
   </div>
 </div>
 <script>

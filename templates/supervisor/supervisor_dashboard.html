@@ -275,6 +275,24 @@
   .preview-comments-list li {
     margin-bottom: 8px;
   }
+  .comment-filter-tabs {
+    display: inline-flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .comment-filter-tab {
+    border: 1px solid rgba(128, 0, 128, 0.25);
+    background: #fff;
+    color: var(--primary);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-weight: 800;
+  }
+  .comment-filter-tab.active {
+    background: var(--primary);
+    color: #fff;
+  }
   .is-hidden {
     display: none !important;
   }
@@ -658,6 +676,11 @@
 
       <div class="preview-report-section card">
         <h4 class="preview-section-title">D. Comments and Suggestions</h4>
+        <div id="preview-comment-filters" class="comment-filter-tabs is-hidden" aria-label="Filter comments by sentiment">
+          <button type="button" class="comment-filter-tab active" data-preview-comment-filter="all">All</button>
+          <button type="button" class="comment-filter-tab" data-preview-comment-filter="positive">Positive</button>
+          <button type="button" class="comment-filter-tab" data-preview-comment-filter="negative">Negative</button>
+        </div>
         <div id="preview-comments-list" class="preview-comments-list is-scrollable is-hidden"></div>
         <div id="preview-comments-empty" class="preview-hint">No comments available yet.</div>
       </div>
@@ -698,6 +721,8 @@
     const sentimentConfidenceNode = document.getElementById("preview-sentiment-confidence");
     const commentsList = document.getElementById("preview-comments-list");
     const commentsEmpty = document.getElementById("preview-comments-empty");
+    const commentFilters = document.getElementById("preview-comment-filters");
+    const commentFilterTabs = commentFilters ? Array.from(commentFilters.querySelectorAll(".comment-filter-tab")) : [];
     const developmentPlanNode = document.getElementById("preview-development-plan");
     const developmentPlanEmptyNode = document.getElementById("preview-development-plan-empty");
     const previewApproveForm = document.getElementById("preview-approve-form");
@@ -733,6 +758,9 @@
       if (previewApprovedPill) {
         previewApprovedPill.classList.add("is-hidden");
       }
+      if (commentFilters) {
+        commentFilters.classList.add("is-hidden");
+      }
     };
 
     const setErrorState = function (message) {
@@ -745,6 +773,9 @@
       }
       if (previewApprovedPill) {
         previewApprovedPill.classList.add("is-hidden");
+      }
+      if (commentFilters) {
+        commentFilters.classList.add("is-hidden");
       }
     };
 
@@ -772,6 +803,32 @@
         approveNote.classList.add("is-hidden");
       }
     };
+
+    const applyPreviewCommentFilter = function (filter) {
+      if (!commentsList) return;
+      const items = Array.from(commentsList.querySelectorAll("[data-comment-sentiment]"));
+      const emptyState = commentsList.querySelector(".js-preview-comment-filter-empty");
+      let visibleCount = 0;
+      items.forEach(function (item) {
+        const sentiment = item.dataset.commentSentiment || "other";
+        const isVisible = filter === "all" || sentiment === filter;
+        item.hidden = !isVisible;
+        if (isVisible) visibleCount += 1;
+      });
+      if (emptyState) {
+        emptyState.classList.toggle("is-hidden", visibleCount > 0);
+      }
+    };
+
+    commentFilterTabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        commentFilterTabs.forEach(function (item) {
+          item.classList.remove("active");
+        });
+        tab.classList.add("active");
+        applyPreviewCommentFilter(tab.dataset.previewCommentFilter || "all");
+      });
+    });
 
     const renderPreview = function (payload) {
       const overallSet = Number(payload.overall_set_rating || 0);
@@ -839,24 +896,39 @@
       sentimentConfidenceNode.textContent =
         `Average sentiment confidence: ${Number(overallSentiment.avg_confidence || 0).toFixed(2)}`;
 
-      const comments = Array.isArray(payload.anonymous_comments) ? payload.anonymous_comments : [];
+      const comments = Array.isArray(payload.anonymous_comments_with_sentiment)
+        ? payload.anonymous_comments_with_sentiment
+        : [];
       if (!comments.length) {
         commentsList.innerHTML = "";
         commentsList.classList.add("is-hidden");
         commentsEmpty.classList.remove("is-hidden");
+        if (commentFilters) {
+          commentFilters.classList.add("is-hidden");
+        }
       } else {
         const items = comments
           .map(function (comment) {
-            return `<li>${escapeHtml(comment)}</li>`;
+            const text = typeof comment === "string" ? comment : comment.text || "";
+            const sentiment = typeof comment === "string" ? "other" : comment.sentiment || "other";
+            return `<li data-comment-sentiment="${escapeHtml(sentiment)}">${escapeHtml(text)}</li>`;
           })
           .join("");
         commentsList.innerHTML = `
           <div class="preview-comment-group">
             <ul>${items}</ul>
           </div>
+          <div class="preview-hint is-hidden js-preview-comment-filter-empty">No comments found for this sentiment.</div>
         `;
         commentsList.classList.remove("is-hidden");
         commentsEmpty.classList.add("is-hidden");
+        if (commentFilters) {
+          commentFilters.classList.remove("is-hidden");
+          commentFilterTabs.forEach(function (tab) {
+            tab.classList.toggle("active", tab.dataset.previewCommentFilter === "all");
+          });
+        }
+        applyPreviewCommentFilter("all");
       }
 
       const developmentPlan = payload.development_plan || null;

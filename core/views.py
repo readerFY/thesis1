@@ -1673,6 +1673,7 @@ def _build_ifer_data(teacher, period, actor_college=None):
     )
     comments_by_subject = _collect_comments_by_subject(comments_qs)
     anonymous_comments = _collect_all_anonymous_comments(comments_qs)
+    anonymous_comments_with_sentiment = _collect_all_anonymous_comments_with_sentiment(comments_qs)
     student_comments = _collect_all_anonymous_comments(student_feedback_qs)
     supervisor_comments = _collect_all_anonymous_comments(supervisor_feedback_qs)
 
@@ -1686,6 +1687,7 @@ def _build_ifer_data(teacher, period, actor_college=None):
         "aspect_summary": aspect_summary,
         "anonymous_random_comments": anonymous_random_comments,
         "anonymous_comments": anonymous_comments,
+        "anonymous_comments_with_sentiment": anonymous_comments_with_sentiment,
         "student_comments": student_comments,
         "supervisor_comments": supervisor_comments,
         "anonymous_comment_groups": anonymous_comment_groups,
@@ -2633,6 +2635,21 @@ def _collect_all_anonymous_comments(feedback_qs):
         if clean_text.lower() in {"no additional comments.", "none", "n/a"}:
             continue
         comments.append(clean_text)
+    return comments
+
+
+def _collect_all_anonymous_comments_with_sentiment(feedback_qs):
+    comments = []
+    for raw_text, predicted_label in feedback_qs.order_by("created_at", "id").values_list("text", "predicted_label"):
+        clean_text = " ".join((raw_text or "").split())
+        if not clean_text:
+            continue
+        if clean_text.lower() in {"no additional comments.", "none", "n/a"}:
+            continue
+        label = (predicted_label or "").strip().lower()
+        if label not in {"positive", "negative"}:
+            label = "other"
+        comments.append({"text": clean_text, "sentiment": label})
     return comments
 
 
@@ -10382,6 +10399,7 @@ def supervisor_view_evaluation_report(request, teacher_id):
                 "sentiment_summary": ifer.get("sentiment_summary") or {},
                 "aspect_summary": ifer.get("aspect_summary") or {},
                 "anonymous_comments": ifer.get("anonymous_comments") or [],
+                "anonymous_comments_with_sentiment": ifer.get("anonymous_comments_with_sentiment") or [],
                 "comments_by_subject": ifer.get("comments_by_subject") or [],
                 "is_approved": bool(approval and approval.status == "approved"),
                 "is_collection_complete": is_collection_complete,
