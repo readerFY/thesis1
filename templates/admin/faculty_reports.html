@@ -2,12 +2,6 @@
 {% block title %}Faculty Reports | BISU TES{% endblock %}
 {% block content %}
 <style>
-  .reports-stack {
-    margin-top: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
   .reports-head {
     display: flex;
     justify-content: space-between;
@@ -15,6 +9,7 @@
     gap: 12px;
     flex-wrap: wrap;
   }
+
   .reports-head .period-chip {
     width: min(100%, 380px);
     min-height: 52px;
@@ -24,27 +19,52 @@
     gap: 10px;
     margin-left: auto !important;
   }
+
   .reports-head .period-chip select {
     width: auto;
     min-width: 230px;
   }
-  .faculty-list-card {
-    width: 100%;
-    min-width: 0;
-    margin-top: 12px;
-  }
-  .faculty-row-list {
-    margin-top: 10px;
+
+  .print-toolbar {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
   }
+
   .faculty-search-form {
-    margin-top: 10px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
   }
+
   .faculty-search-box {
-    width: min(320px, 100%);
+    width: 340px;
+    max-width: 100%;
   }
+
+  .faculty-course-filter {
+    width: 260px;
+    max-width: 100%;
+    min-height: 40px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    appearance: none;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 16px 16px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0 38px 0 12px;
+  }
+
   .faculty-search-box input {
     min-height: 40px;
     font-size: 13px;
@@ -52,233 +72,145 @@
     background-position: 12px center;
     background-size: 16px 16px;
   }
-  .faculty-row-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 180px 160px;
-    gap: 12px;
-    padding: 0 12px;
-    color: #64748b;
-    font-size: 12px;
+
+  .print-table-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 8px;
+    background: #fff;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .print-table {
+    width: 100%;
+    min-width: 980px;
+    margin: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+
+  .print-table th,
+  .print-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .print-table th {
+    background: #f8f7ff;
+    color: #5b6475;
+    font-size: 10px;
     font-weight: 900;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
-  .faculty-row-header span:last-child {
-    text-align: right;
-    justify-self: end;
+
+  .print-table tbody tr:last-child td {
+    border-bottom: 0;
   }
-  .faculty-row {
-    border: 0;
-    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
-    border-radius: 0;
-    background: transparent;
-    padding: 9px 12px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 180px 160px;
-    align-items: center;
-    gap: 12px;
-    box-shadow: none;
-    transition: background 0.14s ease, transform 0.14s ease;
-    position: relative;
-    overflow: visible;
-    z-index: 1;
-  }
-  .faculty-row:hover {
-    transform: translateY(-1px);
-    background: rgba(129, 0, 123, 0.03);
-    z-index: 2;
-  }
-  .faculty-row.active {
-    background: rgba(129, 0, 123, 0.07);
-    z-index: 3;
-  }
-  .faculty-main {
-    min-width: 0;
-    text-decoration: none;
-    color: #1f2937;
-    display: block;
-  }
+
   .faculty-name {
-    font-size: 16px;
-    line-height: 1.25;
-    font-weight: 700;
     color: #0f172a;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 900;
+    text-decoration: none;
   }
-  .faculty-status-cell {
+
+  .faculty-name:hover {
+    color: var(--p);
+  }
+
+  .faculty-meta {
+    margin-top: 3px;
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  .print-actions {
     display: flex;
-    justify-content: flex-start;
-  }
-  .faculty-status-pill {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    border-radius: 999px;
-    padding: 5px 8px;
-    border: 1px solid var(--border);
-    background: #f8fafc;
-    color: #475569;
-    white-space: nowrap;
-  }
-  .faculty-status-pill.sent {
-    color: #065f46;
-    border-color: rgba(6, 95, 70, 0.24);
-    background: rgba(6, 95, 70, 0.08);
-  }
-  .faculty-status-pill.pending {
-    color: #b45309;
-    border-color: rgba(180, 83, 9, 0.24);
-    background: rgba(180, 83, 9, 0.08);
-  }
-  .action-icons {
-    display: inline-flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 6px;
     flex-wrap: wrap;
   }
-  .download-menu {
-    position: relative;
-  }
-  .download-menu.is-open {
-    z-index: 30;
-  }
-  .download-options {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    min-width: 150px;
-    border: 1px solid rgba(129, 0, 123, 0.16);
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 16px 28px rgba(15, 23, 42, 0.12);
-    padding: 6px;
-    display: none;
-    flex-direction: column;
-    gap: 4px;
-    z-index: 40;
-  }
-  .download-menu.is-open .download-options {
-    display: flex;
-  }
-  .download-option {
-    border-radius: 8px;
-    padding: 8px 10px;
-    color: #334155;
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .download-option:hover {
-    background: rgba(129, 0, 123, 0.06);
-    color: var(--p);
-  }
+
+  .print-download-btn,
   .report-icon-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    min-height: 34px;
+    border-radius: 8px;
     border: 1px solid rgba(129, 0, 123, 0.22);
     background: #fff;
     color: var(--p);
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
+    padding: 7px 9px;
     text-decoration: none;
+    font-size: 12px;
+    font-weight: 900;
+    white-space: nowrap;
     cursor: pointer;
     transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
   }
-  .report-icon-btn i,
-  .report-icon-btn svg {
-    width: 16px;
-    height: 16px;
-  }
+
+  .print-download-btn:hover,
   .report-icon-btn:hover {
     transform: translateY(-1px);
     background: rgba(129, 0, 123, 0.08);
     border-color: rgba(129, 0, 123, 0.34);
+    color: var(--p);
   }
+
   .report-icon-btn.primary {
     color: #fff;
     border-color: transparent;
     background: linear-gradient(135deg, var(--p), var(--p2));
   }
-  .report-icon-btn.primary:hover {
-    filter: brightness(1.04);
-    background: linear-gradient(135deg, var(--p), var(--p2));
+
+  .report-icon-btn i,
+  .report-icon-btn svg {
+    width: 15px;
+    height: 15px;
   }
-  .report-icon-btn[disabled] {
-    opacity: 0.55;
-    cursor: not-allowed;
-    transform: none;
-    background: #f8fafc;
-    border-color: var(--border);
-    color: #64748b;
-  }
-  .subject-report-card {
-    width: 100%;
-    min-width: 0;
-  }
-  .subject-report-list {
-    margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .subject-report-row {
-    border: 1px solid rgba(129, 0, 123, 0.14);
-    border-radius: 10px;
-    background: #fff;
-    padding: 12px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-  }
-  .subject-report-title {
-    color: #0f172a;
-    font-size: 14px;
-    font-weight: 900;
-    line-height: 1.25;
-  }
-  .subject-report-meta {
+
+  .print-unavailable {
     color: #64748b;
     font-size: 12px;
-    margin-top: 3px;
+    line-height: 1.35;
   }
+
   @media (max-width: 980px) {
-    .faculty-row-header,
-    .faculty-row,
-    .subject-report-row {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .faculty-row-header span:last-child {
-      text-align: left;
-      justify-self: start;
-    }
-    .faculty-status-cell {
-      justify-content: flex-start;
-    }
-    .action-icons {
-      justify-content: flex-start;
-    }
-    .faculty-search-box {
-      width: 100%;
-    }
-    .faculty-name {
-      font-size: 16px;
-    }
     .reports-head .period-chip {
       margin-left: 0 !important;
     }
   }
+
+  @media (max-width: 575.98px) {
+    .print-table {
+      min-width: 920px;
+    }
+
+    .faculty-search-form {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .faculty-search-box,
+    .faculty-course-filter {
+      width: 100%;
+    }
+  }
 </style>
+
 <div class="card">
   <div class="reports-head">
     <div>
-      <h2 style="margin: 0; color: var(--p)">Faculty Subject Reports</h2>
+      <h2 style="margin: 0; color: var(--p)">Faculty Report List</h2>
+      <div class="muted">Download faculty evaluation documents for printing.</div>
       {% if not period %}
       <div class="muted"><b>No evaluation period found.</b></div>
       {% endif %}
@@ -286,192 +218,122 @@
     {% include "includes/term_filter_pill.html" with term_filter_label="Period:" %}
   </div>
 
-  <div class="reports-stack">
-    <section class="faculty-list-card">
-      <div class="muted" style="font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em">
-        Faculty List
-      </div>
-      <form method="get" class="faculty-search-form">
-        {% if selected_academic_year %}
-        <input type="hidden" name="academic_year" value="{{ selected_academic_year }}" />
-        {% endif %}
-        {% if selected_semester %}
-        <input type="hidden" name="semester" value="{{ selected_semester }}" />
-        {% endif %}
-        <div class="faculty-search-box">
-          <input
-            type="text"
-            name="q"
-            value="{{ q }}"
-            placeholder="Search faculty name..."
-          />
-        </div>
-      </form>
-      {% if q %}
-      <div style="margin-top: 8px">
-        <a
-          class="btn secondary"
-          href="{% url 'admin_faculty_reports' %}{% if period_query %}?{{ period_query }}{% endif %}"
-        >
-          Clear
-        </a>
-      </div>
+  <div class="print-toolbar">
+    <form method="get" class="faculty-search-form">
+      {% if selected_academic_year %}
+      <input type="hidden" name="academic_year" value="{{ selected_academic_year }}" />
       {% endif %}
+      {% if selected_semester %}
+      <input type="hidden" name="semester" value="{{ selected_semester }}" />
+      {% endif %}
+      <div class="faculty-search-box">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search faculty name..." />
+      </div>
+      <select class="faculty-course-filter" name="course" onchange="this.form.submit()">
+        <option value="" {% if not course_filter %}selected{% endif %}>All Courses</option>
+        {% for course in course_options %}
+        <option value="{{ course.id }}" {% if course_filter == course.id|stringformat:"s" %}selected{% endif %}>
+          {{ course.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </form>
+    {% if q or course_filter %}
+    <a class="btn secondary" href="{% url 'admin_faculty_reports' %}{% if clear_query %}?{{ clear_query }}{% endif %}">
+      Clear
+    </a>
+    {% endif %}
+  </div>
 
-      <div class="faculty-row-list">
-        <div class="faculty-row-header">
-          <span>Faculty</span>
-          <span>Status</span>
-          <span>Actions</span>
-        </div>
+  <div class="print-table-wrap">
+    <table class="print-table">
+      <thead>
+        <tr>
+          <th>Faculty</th>
+          <th>Print Downloads</th>
+          <th>Release</th>
+        </tr>
+      </thead>
+      <tbody>
         {% for row in rows %}
-        <div class="faculty-row">
-          <a
-            class="faculty-main"
-            href="{% url 'admin_faculty_report_detail' row.teacher.id %}{% if period_query or q %}?{% if period_query %}{{ period_query }}{% endif %}{% if period_query and q %}&{% endif %}{% if q %}q={{ q|urlencode }}{% endif %}{% endif %}"
-            title="View {{ row.list_display_name }}"
-          >
-            <span class="faculty-name">{{ row.list_display_name }}</span>
-          </a>
-
-          <div class="faculty-status-cell">
-            {% if period and row.is_report_released %}
-            <span class="faculty-status-pill sent">Sent</span>
-            {% elif period and not row.is_sentiment_analyzed %}
-            <span class="faculty-status-pill pending">Pending Analysis</span>
-            {% elif period and row.requires_approval and not row.is_report_approved %}
-            <span class="faculty-status-pill pending" title="Approval is routed to {{ row.approval_scope_label }}">
-              Awaiting Approval
-            </span>
-            {% else %}
-            <span class="faculty-status-pill">Ready</span>
-            {% endif %}
-          </div>
-
-          <div class="action-icons">
-            {% if period and row.can_download_report %}
-            <div class="download-menu js-download-menu">
-              <button
-                class="report-icon-btn download-toggle"
-                type="button"
-                title="Download report"
-                aria-label="Download report"
-              >
-                <i data-lucide="download"></i>
-              </button>
-              <div class="download-options">
-                <a
-                  class="download-option"
-                  href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-                >
-                  Download Annex C Word
-                </a>
-                <a
-                  class="download-option"
-                  href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-                >
-                  Download Development Plan Word
-                </a>
-                <a
-                  class="download-option"
-                  href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-                >
-                  Download PDF
-                </a>
-                <a
-                  class="download-option"
-                  href="{% url 'admin_faculty_reports_export_excel' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-                >
-                  Download Excel
-                </a>
-              </div>
+        <tr>
+          <td>
+            <a
+              class="faculty-name"
+              href="{% url 'admin_faculty_report_detail' row.teacher.id %}{% if period_query or q %}?{% if period_query %}{{ period_query }}{% endif %}{% if period_query and q %}&{% endif %}{% if q %}q={{ q|urlencode }}{% endif %}{% endif %}"
+              title="View {{ row.list_display_name }}"
+            >
+              {{ row.list_display_name }}
+            </a>
+            {% if row.department_label %}
+            <div class="faculty-meta">
+              {{ row.department_label }}{% if row.course_label %} | {{ row.course_label }}{% endif %}
             </div>
             {% endif %}
-
-            {% if period %}
-              {% if row.is_sentiment_analyzed and row.requires_approval %}
-                {% if row.is_report_approved %}
-                <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
-                  {% csrf_token %}
-                  <input type="hidden" name="period_id" value="{{ period.id }}" />
-                  <input type="hidden" name="q" value="{{ q }}" />
-                  <button
-                    class="report-icon-btn primary"
-                    type="submit"
-                    title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                    aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                  >
-                    <i data-lucide="send"></i>
-                  </button>
-                </form>
-                {% endif %}
-              {% elif row.is_sentiment_analyzed %}
-              <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
-                {% csrf_token %}
-                <input type="hidden" name="period_id" value="{{ period.id }}" />
-                <input type="hidden" name="q" value="{{ q }}" />
-                <button
-                  class="report-icon-btn primary"
-                  type="submit"
-                  title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                  aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                >
-                  <i data-lucide="send"></i>
-                </button>
-              </form>
-              {% endif %}
+          </td>
+          <td>
+            {% if period and row.can_download_report %}
+            <div class="print-actions">
+              <a
+                class="print-download-btn"
+                href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              >
+                Annex C
+              </a>
+              <a
+                class="print-download-btn"
+                href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              >
+                Annex D
+              </a>
+              <a
+                class="print-download-btn"
+                href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              >
+                PDF
+              </a>
+            </div>
+            {% else %}
+            <div class="print-unavailable">Complete analysis, SEF, plan, and approval first.</div>
             {% endif %}
-          </div>
-        </div>
+          </td>
+          <td>
+            {% if period and row.can_download_report %}
+            <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
+              {% csrf_token %}
+              <input type="hidden" name="period_id" value="{{ period.id }}" />
+              <input type="hidden" name="q" value="{{ q }}" />
+              <input type="hidden" name="course" value="{{ course_filter }}" />
+              <button
+                class="report-icon-btn primary"
+                type="submit"
+                title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+              >
+                <i data-lucide="send"></i>
+                {% if row.is_report_released %}Resend{% else %}Send{% endif %}
+              </button>
+            </form>
+            {% else %}
+            <span class="print-unavailable">-</span>
+            {% endif %}
+          </td>
+        </tr>
         {% empty %}
-        <div class="muted">
-          {% if q %}
-          No faculty matches "<b>{{ q }}</b>".
-          {% else %}
-          No faculty members available.
-          {% endif %}
-        </div>
+        <tr>
+          <td colspan="3" class="print-unavailable">
+            {% if q %}
+            No faculty matches "<b>{{ q }}</b>".
+            {% else %}
+            No faculty members are available for this college and period.
+            {% endif %}
+          </td>
+        </tr>
         {% endfor %}
-      </div>
-      {% include "includes/pagination_controls.html" %}
-    </section>
+      </tbody>
+    </table>
   </div>
+
+  {% include "includes/pagination_controls.html" %}
 </div>
-<script>
-  (function () {
-    const menus = Array.from(document.querySelectorAll(".js-download-menu"));
-    if (!menus.length) return;
-
-    const closeAllMenus = () => {
-      menus.forEach((menu) => menu.classList.remove("is-open"));
-    };
-
-    menus.forEach((menu) => {
-      const toggle = menu.querySelector(".download-toggle");
-      if (!toggle) return;
-
-      toggle.addEventListener("click", function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        const shouldOpen = !menu.classList.contains("is-open");
-        closeAllMenus();
-        if (shouldOpen) {
-          menu.classList.add("is-open");
-        }
-      });
-
-      menu.querySelectorAll(".download-option").forEach((option) => {
-        option.addEventListener("click", function () {
-          menu.classList.remove("is-open");
-        });
-      });
-    });
-
-    document.addEventListener("click", function (event) {
-      if (!event.target.closest(".js-download-menu")) {
-        closeAllMenus();
-      }
-    });
-  })();
-</script>
 {% endblock %}

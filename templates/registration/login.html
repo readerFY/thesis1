@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Login | Instructor Evaluation System</title>
+    <title>Login | Faculty Evaluation System</title>
     {% include "includes/bootstrap5_assets.html" %}
     {% include "includes/password_toggle_assets.html" %}
 
@@ -90,7 +90,7 @@
             <div class="card-body p-4 p-sm-5">
               <div class="text-center mb-4">
                 <img class="brand-logo mb-3" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Instructor Evaluation System</h1>
+                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Faculty Evaluation System</h1>
                 <p class="text-secondary small mb-3">
                   Bohol Island State University - Candijay Campus
                 </p>
@@ -123,7 +123,19 @@
                   <label class="form-label small fw-bold text-uppercase text-secondary" for="id_username">
                     Username
                   </label>
-                  {{ form.username }}
+                  <input
+                    type="text"
+                    name="username"
+                    value="{{ form.username.value|default_if_none:'' }}"
+                    class="form-control"
+                    placeholder="Enter your username"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    maxlength="150"
+                    required
+                    autofocus
+                    id="id_username"
+                  />
                 </div>
 
                 <div>
@@ -131,7 +143,15 @@
                     Password
                   </label>
                   <div class="password-input-wrap">
-                    {{ form.password }}
+                    <input
+                      type="password"
+                      name="password"
+                      class="form-control"
+                      placeholder="Enter your password"
+                      autocomplete="current-password"
+                      required
+                      id="id_password"
+                    />
                     <button class="password-toggle" type="button" data-password-toggle="id_password" aria-label="Show password">
                       <i data-lucide="eye"></i>
                     </button>
@@ -161,7 +181,7 @@
               </div>
 
               <p class="text-center text-secondary small mt-4 mb-0">
-                Integrated Feedback &amp; Sentiment Analysis for Instructor Performance Evaluation
+                Integrated Feedback &amp; Sentiment Analysis for Faculty Performance Evaluation
               </p>
             </div>
           </div>
@@ -173,10 +193,6 @@
       document.addEventListener("DOMContentLoaded", function () {
         const usernameInput = document.getElementById("id_username");
         const passwordInput = document.getElementById("id_password");
-        [usernameInput, passwordInput].forEach((input) => {
-          if (!input) return;
-          input.classList.add("form-control");
-        });
         if (usernameInput) {
           usernameInput.setAttribute("placeholder", "Enter your username");
           usernameInput.setAttribute("autocomplete", "username");

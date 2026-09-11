@@ -125,23 +125,55 @@
     margin-top: 18px;
     display: grid;
     gap: 12px;
-    grid-template-columns: 1.1fr 0.9fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .switch-card {
-    border-radius: 22px;
+    border-radius: 18px;
     border: 1px solid #e2e8f0;
     background: #f8fafc;
-    padding: 14px 18px;
+    padding: 16px 18px;
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 12px;
+    justify-content: center;
+    gap: 14px;
+    min-height: 86px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
   }
 
-  .switch-card i,
-  .switch-card svg {
-    width: 20px;
-    height: 20px;
+  .switch-card:hover,
+  .switch-card:focus {
+    border-color: rgba(129, 0, 123, 0.22);
+    box-shadow: 0 10px 18px rgba(15, 23, 42, 0.06);
+    transform: translateY(-1px);
+    outline: 0;
+  }
+
+  .switch-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    border: 1px solid rgba(129, 0, 123, 0.18);
+    background: rgba(129, 0, 123, 0.08);
+    color: #81007b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 52px;
+  }
+
+  .switch-icon i,
+  .switch-icon svg {
+    width: 29px;
+    height: 29px;
+    stroke-width: 2;
+  }
+
+  .switch-copy {
+    min-width: 0;
   }
 
   .switch-card strong {
@@ -160,42 +192,19 @@
     border-color: #fbbf24;
   }
 
-  .switch-card.security button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-    text-decoration: none;
-    color: #334155;
-    font-weight: 800;
-    font-size: 13px;
-    border: 1px solid #d7dee9;
-    border-radius: 999px;
-    padding: 8px 12px;
-    background: #fff;
+  .profile-tab-panel.is-hidden {
+    display: none;
   }
 
-  .password-modal .modal-content {
-    border: 1px solid rgba(129, 0, 123, 0.16);
-    border-radius: 22px;
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  .security-form-grid {
+    display: grid;
+    gap: 14px;
+    max-width: 720px;
   }
 
-  .password-modal .modal-header {
-    border-bottom: 1px solid rgba(129, 0, 123, 0.12);
-    background:
-      radial-gradient(320px 150px at 0% 0%, rgba(129, 0, 123, 0.12), transparent 68%),
-      linear-gradient(135deg, #fff 0%, #f8fafc 100%);
-  }
-
-  .password-modal .modal-title {
-    color: #81007b;
-    font-weight: 900;
-  }
-
-  .password-modal .form-control,
-  .password-modal input[type="password"] {
+  .security-form-panel .form-control,
+  .security-form-panel input[type="password"],
+  .security-form-panel input[type="text"] {
     width: 100%;
     border: 1px solid #d6dde8;
     border-radius: 12px;
@@ -204,15 +213,15 @@
     font-weight: 600;
   }
 
-  .password-modal .password-input-wrap {
+  .password-input-wrap {
     position: relative;
   }
 
-  .password-modal .password-input-wrap input {
+  .password-input-wrap input {
     padding-right: 3rem;
   }
 
-  .password-modal .password-toggle {
+  .password-toggle {
     position: absolute;
     top: 50%;
     right: 0.6rem;
@@ -228,34 +237,35 @@
     justify-content: center;
   }
 
-  .password-modal .password-toggle:hover,
-  .password-modal .password-toggle:focus {
+  .password-toggle:hover,
+  .password-toggle:focus {
     background: rgba(129, 0, 123, 0.08);
     color: #81007b;
     outline: 0;
   }
 
-  .password-modal .password-toggle i,
-  .password-modal .password-toggle svg {
+  .password-toggle i,
+  .password-toggle svg {
     width: 18px;
     height: 18px;
   }
 
-  .password-modal .form-control:focus,
-  .password-modal input[type="password"]:focus {
+  .security-form-panel .form-control:focus,
+  .security-form-panel input[type="password"]:focus,
+  .security-form-panel input[type="text"]:focus {
     border-color: rgba(129, 0, 123, 0.45);
     box-shadow: 0 0 0 0.22rem rgba(129, 0, 123, 0.12);
     outline: 0;
   }
 
-  .password-modal .helptext {
+  .security-form-panel .helptext {
     display: block;
     margin-top: 0.35rem;
     color: #64748b;
     font-size: 0.78rem;
   }
 
-  .password-modal .errorlist {
+  .security-form-panel .errorlist {
     margin: 0.35rem 0 0;
     padding-left: 1rem;
     color: #b91c1c;
@@ -283,6 +293,42 @@
     margin: 0;
     color: #334155;
     font-size: 18px;
+  }
+
+  .panel-minimize-btn {
+    width: 34px;
+    height: 34px;
+    border: 1px solid #d7dee9;
+    border-radius: 10px;
+    background: #fff;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .panel-minimize-btn:hover,
+  .panel-minimize-btn:focus {
+    background: rgba(129, 0, 123, 0.08);
+    border-color: rgba(129, 0, 123, 0.22);
+    color: #81007b;
+    outline: 0;
+  }
+
+  .panel-minimize-btn i,
+  .panel-minimize-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .profile-panel.is-minimized .panel-head {
+    border-bottom: 0;
+  }
+
+  .profile-panel.is-minimized .panel-body {
+    display: none;
   }
 
   .panel-body {
@@ -417,30 +463,32 @@
   </section>
 
   <section class="panel-switch">
-    <article class="switch-card active card">
-      <i data-lucide="user-round"></i>
-      <div>
+    <button class="switch-card active card" type="button" data-profile-tab="details" aria-controls="profile-details-panel" aria-selected="true">
+      <span class="switch-icon" aria-hidden="true">
+        <i data-lucide="user-round"></i>
+      </span>
+      <div class="switch-copy">
         <strong>Profile Details</strong>
         <span>View personal and academic information</span>
       </div>
-    </article>
-    <article class="switch-card security card">
-      <i data-lucide="shield"></i>
-      <div>
+    </button>
+    <button class="switch-card security card" type="button" data-profile-tab="security" aria-controls="profile-security-panel" aria-selected="false">
+      <span class="switch-icon" aria-hidden="true">
+        <i data-lucide="shield-check"></i>
+      </span>
+      <div class="switch-copy">
         <strong>Security</strong>
         <span>Change your account password</span>
       </div>
-      <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#passwordChangeModal">
-        <i data-lucide="key-round"></i>
-        Password
-      </button>
-    </article>
+    </button>
   </section>
 
-  <section class="profile-panel card shadow-sm">
+  <section class="profile-panel profile-tab-panel card shadow-sm" id="profile-details-panel" data-profile-panel="details">
     <div class="panel-head">
       <h3>Personal & Academic Information</h3>
-      <i data-lucide="minus"></i>
+      <button class="panel-minimize-btn" type="button" data-panel-toggle="profile-details-panel" aria-label="Minimize Personal and Academic Information" aria-expanded="true">
+        <i data-lucide="minus"></i>
+      </button>
     </div>
 
     <div class="panel-body">
@@ -522,22 +570,132 @@
 
         <div class="actions">
           <button class="btn btn-primary" type="submit">Save Changes</button>
-          <button class="btn secondary btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#passwordChangeModal">Change Password</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="profile-panel profile-tab-panel security-form-panel card shadow-sm is-hidden" id="profile-security-panel" data-profile-panel="security">
+    <div class="panel-head">
+      <h3>Change Password</h3>
+      <button class="panel-minimize-btn" type="button" data-panel-toggle="profile-security-panel" aria-label="Minimize Change Password" aria-expanded="true">
+        <i data-lucide="minus"></i>
+      </button>
+    </div>
+
+    <div class="panel-body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="change_password">
+
+        {% if password_form.non_field_errors %}
+        <div class="alert alert-danger py-2 small mb-3" role="alert">{{ password_form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="security-form-grid">
+          <div class="field-wrap">
+            <label for="{{ password_form.old_password.id_for_label }}">Current Password</label>
+            <div class="password-input-wrap">
+              {{ password_form.old_password }}
+              <button class="password-toggle" type="button" data-password-toggle="{{ password_form.old_password.id_for_label }}" aria-label="Show current password">
+                <i data-lucide="eye"></i>
+              </button>
+            </div>
+            {{ password_form.old_password.errors }}
+          </div>
+
+          <div class="field-wrap">
+            <label for="{{ password_form.new_password1.id_for_label }}">New Password</label>
+            <div class="password-input-wrap">
+              {{ password_form.new_password1 }}
+              <button class="password-toggle" type="button" data-password-toggle="{{ password_form.new_password1.id_for_label }}" aria-label="Show new password">
+                <i data-lucide="eye"></i>
+              </button>
+            </div>
+            {{ password_form.new_password1.errors }}
+            {% if password_form.new_password1.help_text %}
+            <span class="helptext">{{ password_form.new_password1.help_text|safe }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field-wrap">
+            <label for="{{ password_form.new_password2.id_for_label }}">Confirm New Password</label>
+            <div class="password-input-wrap">
+              {{ password_form.new_password2 }}
+              <button class="password-toggle" type="button" data-password-toggle="{{ password_form.new_password2.id_for_label }}" aria-label="Show confirmed password">
+                <i data-lucide="eye"></i>
+              </button>
+            </div>
+            {{ password_form.new_password2.errors }}
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" type="submit">Save Password</button>
         </div>
       </form>
     </div>
   </section>
 </div>
-{% include "profile/includes/password_change_modal.html" %}
 
-{% if show_password_modal %}
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    const modalElement = document.getElementById("passwordChangeModal");
-    if (modalElement && window.bootstrap) {
-      window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
-    }
+    const tabButtons = Array.from(document.querySelectorAll("[data-profile-tab]"));
+    const tabPanels = Array.from(document.querySelectorAll("[data-profile-panel]"));
+
+    const activateTab = function (tabName) {
+      tabButtons.forEach(function (button) {
+        const isActive = button.dataset.profileTab === tabName;
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-selected", isActive ? "true" : "false");
+      });
+      tabPanels.forEach(function (panel) {
+        panel.classList.toggle("is-hidden", panel.dataset.profilePanel !== tabName);
+      });
+    };
+
+    tabButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        activateTab(button.dataset.profileTab || "details");
+      });
+    });
+
+    document.querySelectorAll("[data-panel-toggle]").forEach(function (button) {
+      const panel = document.getElementById(button.dataset.panelToggle);
+      if (!panel) {
+        return;
+      }
+
+      button.addEventListener("click", function () {
+        const isMinimized = panel.classList.toggle("is-minimized");
+        button.setAttribute("aria-expanded", isMinimized ? "false" : "true");
+        button.innerHTML = isMinimized ? '<i data-lucide="plus"></i>' : '<i data-lucide="minus"></i>';
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
+      const input = document.getElementById(button.dataset.passwordToggle);
+      if (!input) {
+        return;
+      }
+
+      button.addEventListener("click", function () {
+        const shouldShow = input.type === "password";
+        input.type = shouldShow ? "text" : "password";
+        button.setAttribute("aria-label", shouldShow ? "Hide password" : "Show password");
+        button.innerHTML = shouldShow ? '<i data-lucide="eye-off"></i>' : '<i data-lucide="eye"></i>';
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      });
+    });
+
+    {% if show_password_modal %}
+    activateTab("security");
+    {% endif %}
   });
 </script>
-{% endif %}
 {% endblock %}

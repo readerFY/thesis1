@@ -390,7 +390,7 @@
 
         <a class="navbar-brand d-flex align-items-center gap-2 me-auto ms-2 ms-lg-0" href="{% url 'admin_dashboard' %}">
           <img class="brand-logo" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-          <span class="brand-text">BISU Instructor Evaluation System</span>
+          <span class="brand-text">BISU FACULTY EVALUATION SYSTEM</span>
         </a>
 
         <form method="post" action="{% url 'logout' %}" class="logout-form d-none d-sm-inline-flex m-0">
@@ -437,6 +437,10 @@
           <a href="{% url 'admin_evaluation_progress' %}" class="nav-link {% if active == 'progress' %}active{% endif %}">
             <i data-lucide="activity" class="nav-icon"></i>
             <span class="nav-label">Evaluation Progress</span>
+          </a>
+          <a href="{% url 'admin_faculty_reports' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
+            <i data-lucide="file-down" class="nav-icon"></i>
+            <span class="nav-label">Faculty Reports</span>
           </a>
         </nav>
 
@@ -497,6 +501,10 @@
           <a href="{% url 'admin_evaluation_progress' %}" class="nav-link {% if active == 'progress' %}active{% endif %}">
             <i data-lucide="activity" class="nav-icon"></i>
             <span>Evaluation Progress</span>
+          </a>
+          <a href="{% url 'admin_faculty_reports' %}" class="nav-link {% if active == 'reports' %}active{% endif %}">
+            <i data-lucide="file-down" class="nav-icon"></i>
+            <span>Faculty Reports</span>
           </a>
           <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
             <i data-lucide="user" class="nav-icon"></i>

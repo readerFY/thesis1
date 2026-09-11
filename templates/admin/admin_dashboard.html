@@ -65,11 +65,12 @@ TES{% endblock %} {% block content %}
   .kpi-card {
     min-height: 132px;
     border-radius: 14px;
-    padding: 16px 18px;
+    padding: 20px 18px;
     border: 1px solid rgba(129, 0, 123, 0.14);
     box-shadow: 0 12px 24px rgba(26, 35, 68, 0.08);
     display: flex;
     flex-direction: column;
+    justify-content: center;
   }
   .kpi-card.faculty {
     background: linear-gradient(135deg, #fdf2fc 0%, #f8e7f6 100%);
@@ -91,16 +92,16 @@ TES{% endblock %} {% block content %}
     font-size: 30px;
     font-weight: 900;
     color: #1f1b2c;
-    margin-top: 8px;
+    margin-top: 7px;
     line-height: 1.1;
   }
   .kpi-note {
-    margin-top: 6px;
+    margin-top: 7px;
     color: #5d6b7d;
     font-size: 13px;
   }
   .kpi-meta-row {
-    margin-top: 12px;
+    margin-top: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -139,6 +140,9 @@ TES{% endblock %} {% block content %}
   .section-chart-wrap {
     margin-top: 12px;
     height: 300px;
+  }
+  .section-chart-wrap canvas {
+    border-radius: 14px;
   }
   .section-chart-wrap.compact {
     height: 220px;
@@ -212,7 +216,8 @@ TES{% endblock %} {% block content %}
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 25px;
+    font-size: 21px;
+    line-height: 1;
     font-weight: 900;
     color: #334155;
   }
@@ -448,6 +453,32 @@ TES{% endblock %} {% block content %}
         const zeroValues = rankingValues.map(function () {
           return 0;
         });
+        const rankingBarFill = function (context) {
+          const chart = context.chart;
+          const chartArea = chart.chartArea;
+          const isHovered = chart.getActiveElements().some(function (element) {
+            return element.datasetIndex === context.datasetIndex && element.index === context.dataIndex;
+          });
+          if (!chartArea) {
+            return isHovered ? "rgba(129, 0, 123, 0.32)" : "rgba(37, 99, 235, 0.18)";
+          }
+          const gradient = chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          if (isHovered) {
+            gradient.addColorStop(0, "rgba(129, 0, 123, 0.42)");
+            gradient.addColorStop(1, "rgba(129, 0, 123, 0.08)");
+            return gradient;
+          }
+          gradient.addColorStop(0, "rgba(59, 130, 246, 0.34)");
+          gradient.addColorStop(1, "rgba(239, 246, 255, 0.76)");
+          return gradient;
+        };
+        const rankingBarBorder = function (context) {
+          const activeElements = context.chart.getActiveElements();
+          const isHovered = activeElements.some(function (element) {
+            return element.datasetIndex === context.datasetIndex && element.index === context.dataIndex;
+          });
+          return isHovered ? "#81007b" : "#2563eb";
+        };
         const chart = new Chart(rankingCanvas.getContext("2d"), {
           type: "bar",
           data: {
@@ -456,15 +487,22 @@ TES{% endblock %} {% block content %}
               {
                 label: "Average SET Rating (%)",
                 data: zeroValues,
-                backgroundColor: rankingValues.map(function (_value, idx) {
-                  return idx === 0 ? "rgba(22, 163, 74, 0.82)" : "rgba(59, 130, 246, 0.78)";
-                }),
-                borderColor: rankingValues.map(function (_value, idx) {
-                  return idx === 0 ? "#15803d" : "#2563eb";
-                }),
-                borderWidth: 1,
-                borderRadius: 8,
-                maxBarThickness: 44,
+                backgroundColor: rankingBarFill,
+                borderColor: rankingBarBorder,
+                borderWidth: {
+                  top: 3,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                },
+                borderRadius: {
+                  topLeft: 8,
+                  topRight: 8,
+                  bottomLeft: 0,
+                  bottomRight: 0,
+                },
+                borderSkipped: false,
+                maxBarThickness: 42,
               },
             ],
           },
@@ -483,7 +521,18 @@ TES{% endblock %} {% block content %}
             },
             scales: {
               x: {
+                border: {
+                  display: false,
+                },
+                grid: {
+                  display: false,
+                },
                 ticks: {
+                  color: "#7b8190",
+                  font: {
+                    size: 11,
+                    weight: "600",
+                  },
                   maxRotation: 32,
                   minRotation: 32,
                 },
@@ -492,7 +541,20 @@ TES{% endblock %} {% block content %}
                 beginAtZero: true,
                 min: 0,
                 max: 100,
+                border: {
+                  display: false,
+                },
+                grid: {
+                  color: "rgba(148, 163, 184, 0.18)",
+                  drawTicks: false,
+                },
                 ticks: {
+                  color: "#7b8190",
+                  padding: 10,
+                  font: {
+                    size: 11,
+                    weight: "600",
+                  },
                   callback: function (value) {
                     return value + "%";
                   },
@@ -504,11 +566,35 @@ TES{% endblock %} {% block content %}
                 display: false,
               },
               tooltip: {
+                backgroundColor: "#ffffff",
+                titleColor: "#475569",
+                bodyColor: "#0f172a",
+                borderColor: "rgba(129, 0, 123, 0.16)",
+                borderWidth: 1,
+                cornerRadius: 12,
+                displayColors: false,
+                padding: 12,
+                titleFont: {
+                  size: 12,
+                  weight: "700",
+                },
+                bodyFont: {
+                  size: 14,
+                  weight: "800",
+                },
                 callbacks: {
+                  title: function (items) {
+                    return items.length ? items[0].label : "";
+                  },
                   label: function (context) {
                     const idx = context.dataIndex;
                     const responses = rankingResponses[idx] || 0;
-                    return context.parsed.y + "% | Responses: " + responses;
+                    return context.parsed.y + "% SET rating";
+                  },
+                  afterLabel: function (context) {
+                    const idx = context.dataIndex;
+                    const responses = rankingResponses[idx] || 0;
+                    return "Responses: " + responses;
                   },
                 },
               },

@@ -1,6 +1,5 @@
-{% extends "teacher/base_teacher.html" %}
-{% block title %}Evaluation Report | BISU TES{% endblock %}
-{% block content %}
+{% extends "teacher/base_teacher.html" %} {% block title %}Evaluation Report |
+BISU TES{% endblock %} {% block content %}
 <style>
   .comment-subject-groups {
     margin-top: 0.9rem;
@@ -19,10 +18,71 @@
   .teacher-report-page {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 14px;
   }
   .teacher-report-page > .card {
     margin: 0;
+  }
+  .teacher-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(
+        260px 160px at 98% 0%,
+        rgba(246, 195, 67, 0.2),
+        transparent 72%
+      ),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+  .teacher-hero::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -80px;
+    bottom: -95px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      rgba(129, 0, 123, 0.17) 0%,
+      rgba(129, 0, 123, 0) 72%
+    );
+  }
+  .teacher-hero-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .teacher-hero-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(22px, 3.2vw, 28px);
+    line-height: 1.14;
+    letter-spacing: 0.01em;
+  }
+  .teacher-hero-subtitle {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 14px;
+    max-width: 700px;
+  }
+  .teacher-report-head-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-left: auto;
   }
   .teacher-report-page .table-wrap,
   .teacher-report-page .kpi-grid {
@@ -70,7 +130,6 @@
     justify-content: flex-end;
     gap: 0.5rem;
     flex-wrap: wrap;
-    margin-top: 1rem;
   }
   .report-export-btn {
     width: 42px;
@@ -109,6 +168,12 @@
     background: rgba(128, 0, 128, 0.35);
     border-radius: 999px;
   }
+  .teacher-report-page .kpi .value.descriptive-rating-value {
+    font-size: 0.95rem;
+    line-height: 1.18;
+    font-weight: 800 !important;
+    text-transform: uppercase;
+  }
   .comment-filter-tabs {
     display: inline-flex;
     align-items: center;
@@ -137,6 +202,13 @@
     .teacher-report-page {
       gap: 0.85rem;
     }
+    .teacher-hero-head {
+      align-items: stretch;
+    }
+    .teacher-report-head-actions {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
     .subject-report-row {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -147,219 +219,277 @@
 </style>
 
 <div class="teacher-report-page">
-  <div class="card shadow-sm">
-    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+  <div class="teacher-hero shadow-sm">
+    <div class="teacher-hero-head">
       <div>
-        <h2 class="section-title">Evaluation Report</h2>
+        <h2 class="teacher-hero-title">Evaluation Report</h2>
         {% if period and selected_release %}
-        <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
-        <div class="muted section-subtitle">
-          Released on {{ selected_release.sent_at|date:"M d, Y h:i A" }}
-          {% if selected_release.sent_by %}by {{ selected_release.sent_by.get_full_name|default:selected_release.sent_by.username }}{% endif %}
+        <div class="teacher-hero-subtitle">
+          Period: <b>{{ period.display_label }}</b>
+        </div>
+        <div class="teacher-hero-subtitle">
+          Released on {{ selected_release.sent_at|date:"M d, Y h:i A" }}{{ selected_release_sender }}
         </div>
         {% elif released_reports %}
-        <div class="muted section-subtitle">Select a released period to view your report.</div>
+        <div class="teacher-hero-subtitle">
+          Select a released period to view your report.
+        </div>
         {% else %}
-        <div class="muted section-subtitle"><b>No evaluation report has been released yet.</b></div>
+        <div class="teacher-hero-subtitle">
+          <b>No evaluation report has been released yet.</b>
+        </div>
         {% endif %}
       </div>
 
-      {% if released_reports %}
-      {% include "includes/period_filter_pill.html" with period_filter_options=released_period_options period_filter_selected_id=selected_period_id %}
-      {% else %}
-      <span class="badge rounded-pill text-bg-primary">Evaluation Report</span>
-      {% endif %}
+      <div class="teacher-report-head-actions">
+        {% if released_reports %}
+        {% include "includes/period_filter_pill.html" with period_filter_options=released_period_options period_filter_selected_id=selected_period_id %}
+        {% else %}
+        <span class="badge rounded-pill text-bg-primary"
+          >Evaluation Report</span
+        >
+        {% endif %} {% if period and ifer %}
+        <div class="report-export-actions">
+          <a
+            class="btn btn-outline-secondary report-export-btn"
+            href="{% url 'teacher_ifer_report_export_docx' 'c' %}{% if period %}?period={{ period.id }}{% endif %}"
+            aria-label="Export Annex C Word"
+            title="Export Annex C Word"
+          >
+            <i data-lucide="file-text"></i>
+          </a>
+          <a
+            class="btn btn-outline-secondary report-export-btn"
+            href="{% url 'teacher_ifer_report_export_docx' 'd' %}{% if period %}?period={{ period.id }}{% endif %}"
+            aria-label="Export Development Plan Word"
+            title="Export Development Plan Word"
+          >
+            <i data-lucide="clipboard-check"></i>
+          </a>
+        </div>
+        {% endif %}
+      </div>
     </div>
-
-    {% if period and ifer %}
-    <div class="report-export-actions">
-      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_docx' 'c' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export Annex C Word" title="Export Annex C Word">
-        <i data-lucide="file-text"></i>
-      </a>
-      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_docx' 'd' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export Development Plan Word" title="Export Development Plan Word">
-        <i data-lucide="clipboard-check"></i>
-      </a>
-      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_pdf' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export PDF" title="Export PDF">
-        <i data-lucide="file-down"></i>
-      </a>
-      <a class="btn btn-outline-secondary report-export-btn" href="{% url 'teacher_ifer_report_export_excel' %}{% if period %}?period={{ period.id }}{% endif %}" aria-label="Export Excel" title="Export Excel">
-        <i data-lucide="table"></i>
-      </a>
-    </div>
-    {% endif %}
   </div>
 
   {% if period and ifer %}
   <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">A. Summary of Average SET Rating</h3>
-  <div class="table-wrap table-responsive">
-    <table class="table table-hover align-middle">
-      <thead>
-        <tr>
-          <th>Seq</th>
-          <th>Course Code</th>
-          <th>Class Section</th>
-          <th>No. of Students</th>
-          <th>Average SET Rating</th>
-          <th>Weighted SET Score</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in ifer.rows %}
-        <tr>
-          <td>{{ row.seq }}</td>
-          <td>{{ row.offering.course_code }}</td>
-          <td>{% if row.offering.year_level or row.offering.section %}{{ row.offering.year_level }}{{ row.offering.section }}{% else %}-{% endif %}</td>
-          <td>{{ row.num_students }}</td>
-          <td>{{ row.avg_set_rating|floatformat:2 }}</td>
-          <td>{{ row.weighted_set_score|floatformat:2 }}</td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="6" class="muted">No SET submissions yet.</td>
-        </tr>
-        {% endfor %}
-        <tr>
-          <td colspan="3"><b>TOTAL</b></td>
-          <td><b>{{ ifer.total_students }}</b></td>
-          <td><b>--</b></td>
-          <td><b>{{ ifer.total_weighted_set_score|floatformat:2 }}</b></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">B. SET and SEF Ratings</h3>
-  <div class="kpi-grid">
-    <div class="kpi card h-100">
-      <div class="label">Overall SET Rating</div>
-      <div class="value">{{ ifer.overall_set_rating|floatformat:2 }}</div>
-      <div class="hint">Computed from weighted class SET values</div>
-    </div>
-    <div class="kpi card h-100">
-      <div class="label">SEF Rating</div>
-      <div class="value">{{ ifer.sef_rating|floatformat:2 }}</div>
-      <div class="hint">Based on supervisor evaluations</div>
-    </div>
-  </div>
-</div>
-
-<div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">C. Sentiment Summary</h3>
-  <div class="table-wrap table-responsive">
-    <table class="table table-hover align-middle">
-      <thead>
-        <tr>
-          <th>Source</th>
-          <th>Total</th>
-          <th>Positive</th>
-          <th>Negative</th>
-          <th>Positive %</th>
-          <th>Negative %</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Student (SET)</td>
-          <td>{{ ifer.sentiment_summary.student.total }}</td>
-          <td>{{ ifer.sentiment_summary.student.positive }}</td>
-          <td>{{ ifer.sentiment_summary.student.negative }}</td>
-          <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
-          <td>{{ ifer.sentiment_summary.student.negative_rate|floatformat:2 }}%</td>
-        </tr>
-        <tr>
-          <td>Supervisor (SEF)</td>
-          <td>{{ ifer.sentiment_summary.supervisor.total }}</td>
-          <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
-          <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
-          <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
-          <td>{{ ifer.sentiment_summary.supervisor.negative_rate|floatformat:2 }}%</td>
-        </tr>
-        <tr>
-          <td><b>Overall</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.total }}</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.negative_rate|floatformat:2 }}%</b></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="muted mt-2">
-    Average sentiment confidence: <b>{{ ifer.sentiment_summary.overall.avg_confidence|floatformat:2 }}</b>
-  </div>
-</div>
-
-<div class="card shadow-sm teacher-comments-card">
-  <h3 class="section-title fs-5 mb-0">D. Comments and Suggestions</h3>
-  {% if ifer.anonymous_comments %}
-  <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
-    <button type="button" class="comment-filter-tab active" data-comment-filter="all">
-      All
-    </button>
-    <button type="button" class="comment-filter-tab" data-comment-filter="positive">
-      Positive
-    </button>
-    <button type="button" class="comment-filter-tab" data-comment-filter="negative">
-      Negative
-    </button>
-  </div>
-  <div class="teacher-comments-scroll mt-3">
-    <div class="comment-subject-groups is-flat">
-      <div class="comment-subject-group">
-        <ul class="list-group list-group-flush">
-          {% for comment in ifer.anonymous_comments_with_sentiment %}
-          <li
-            class="list-group-item px-0 js-comment-item"
-            data-comment-sentiment="{{ comment.sentiment }}"
-          >
-            {{ comment.text }}
-          </li>
+    <h3 class="section-title fs-5 mb-0">Summary of Average SET Rating</h3>
+    <div class="table-wrap table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>Seq</th>
+            <th>Course Code</th>
+            <th>Class Section</th>
+            <th>No. of Students</th>
+            <th>Average SET Rating</th>
+            <th>Weighted SET Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in ifer.rows %}
+          <tr>
+            <td>{{ row.seq }}</td>
+            <td>{{ row.offering.course_code }}</td>
+            <td>
+              {% if row.offering.year_level or row.offering.section %}
+              {{ row.offering.year_level }}{{ row.offering.section }}
+              {% else %}
+              -
+              {% endif %}
+            </td>
+            <td>{{ row.num_students }}</td>
+            <td>{{ row.avg_set_rating|floatformat:2 }}</td>
+            <td>{{ row.weighted_set_score|floatformat:2 }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="muted">No SET submissions yet.</td>
+          </tr>
           {% endfor %}
-        </ul>
-        <div class="muted comment-filter-empty js-comment-filter-empty">No comments found for this sentiment.</div>
+          <tr>
+            <td colspan="3"><b>TOTAL</b></td>
+            <td><b>{{ ifer.total_students }}</b></td>
+            <td><b>--</b></td>
+            <td><b>{{ ifer.total_weighted_set_score|floatformat:2 }}</b></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <h3 class="section-title fs-5 mb-0">SET and SEF Ratings</h3>
+    <div class="kpi-grid">
+      <div class="kpi card h-100">
+        <div class="label">Overall SET Rating</div>
+        <div class="value">{{ ifer.overall_set_rating|floatformat:2 }}</div>
+        <div class="hint">Computed from weighted class SET values</div>
+      </div>
+      <div class="kpi card h-100">
+        <div class="label">SEF Rating</div>
+        <div class="value">{{ ifer.sef_rating|floatformat:2 }}</div>
+        <div class="hint">Based on supervisor evaluations</div>
+      </div>
+      <div class="kpi card h-100">
+        <div class="label">Descriptive Rating</div>
+        <div class="value descriptive-rating-value">
+          {{ ifer.descriptive_rating }}
+        </div>
+        <div class="hint">
+          Numerical Rating: {{ ifer.numerical_rating|floatformat:2 }}
+        </div>
       </div>
     </div>
   </div>
-  {% else %}
-  <div class="muted mt-2">No comments available yet.</div>
-  {% endif %}
-</div>
 
-<div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">Faculty Evaluation and Development Plan</h3>
-  {% if development_plan and development_plan.status == "submitted" %}
-  <div class="comment-subject-groups">
-    <div class="comment-subject-group">
-      <div class="subject-report-title">Areas for Improvement</div>
-      <div class="mt-2">{{ development_plan.areas_for_improvement|linebreaksbr }}</div>
+  <div class="card shadow-sm">
+    <h3 class="section-title fs-5 mb-0">Sentiment Summary</h3>
+    <div class="table-wrap table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Total</th>
+            <th>Positive</th>
+            <th>Negative</th>
+            <th>Positivity Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Student (SET)</td>
+            <td>{{ ifer.sentiment_summary.student.total }}</td>
+            <td>{{ ifer.sentiment_summary.student.positive }}</td>
+            <td>{{ ifer.sentiment_summary.student.negative }}</td>
+            <td>
+              {{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%
+            </td>
+          </tr>
+          <tr>
+            <td>Supervisor (SEF)</td>
+            <td>{{ ifer.sentiment_summary.supervisor.total }}</td>
+            <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
+            <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
+            <td>
+              {{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%
+            </td>
+          </tr>
+          <tr>
+            <td><b>Overall</b></td>
+            <td><b>{{ ifer.sentiment_summary.overall.total }}</b></td>
+            <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
+            <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
+            <td>
+              <b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-    <div class="comment-subject-group">
-      <div class="subject-report-title">Proposed Learning and Development Activities</div>
-      <div class="mt-2">{{ development_plan.development_activities|linebreaksbr }}</div>
-    </div>
-    <div class="comment-subject-group">
-      <div class="subject-report-title">Action Plan</div>
-      <div class="mt-2">{{ development_plan.action_plan|linebreaksbr }}</div>
+    <div class="muted mt-2">
+      Average sentiment confidence:
+      <b>{{ ifer.sentiment_summary.overall.avg_confidence|floatformat:2 }}</b>
     </div>
   </div>
-  <div class="muted mt-2">
-    Prepared by
-    {% if development_plan.chairperson %}
-      {{ development_plan.chairperson.get_full_name|default:development_plan.chairperson.username }}
+
+  <div class="card shadow-sm teacher-comments-card">
+    <h3 class="section-title fs-5 mb-0">
+      Summary of Qualitative Comments and Suggestions
+    </h3>
+    {% if ifer.anonymous_comments %}
+    <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
+      <button
+        type="button"
+        class="comment-filter-tab active"
+        data-comment-filter="all"
+      >
+        All
+      </button>
+      <button
+        type="button"
+        class="comment-filter-tab"
+        data-comment-filter="positive"
+      >
+        Positive
+      </button>
+      <button
+        type="button"
+        class="comment-filter-tab"
+        data-comment-filter="negative"
+      >
+        Negative
+      </button>
+    </div>
+    <div class="teacher-comments-scroll mt-3">
+      <div class="comment-subject-groups is-flat">
+        <div class="comment-subject-group">
+          <ul class="list-group list-group-flush">
+            {% for comment in ifer.anonymous_comments_with_sentiment %}
+            <li
+              class="list-group-item px-0 js-comment-item"
+              data-comment-sentiment="{{ comment.sentiment }}"
+            >
+              {{ comment.text }}
+            </li>
+            {% endfor %}
+          </ul>
+          <div class="muted comment-filter-empty js-comment-filter-empty">
+            No comments found for this sentiment.
+          </div>
+        </div>
+      </div>
+    </div>
     {% else %}
-      Chairperson
+    <div class="muted mt-2">No comments available yet.</div>
     {% endif %}
-    {% if development_plan.submitted_at %}on {{ development_plan.submitted_at|date:"M d, Y h:i A" }}{% endif %}
   </div>
-  {% else %}
-  <div class="muted mt-2">No faculty evaluation and development plan has been released for this period.</div>
+
+  <div class="card shadow-sm">
+    <h3 class="section-title fs-5 mb-0">
+      Faculty Evaluation and Development Plan
+    </h3>
+    {% if development_plan and development_plan.status == "submitted" %}
+    <div class="comment-subject-groups">
+      <div class="comment-subject-group">
+        <div class="subject-report-title">Areas for Improvement</div>
+        <div class="mt-2">
+          {{ development_plan.areas_for_improvement|linebreaksbr }}
+        </div>
+      </div>
+      <div class="comment-subject-group">
+        <div class="subject-report-title">
+          Proposed Learning and Development Activities
+        </div>
+        <div class="mt-2">
+          {{ development_plan.development_activities|linebreaksbr }}
+        </div>
+      </div>
+      <div class="comment-subject-group">
+        <div class="subject-report-title">Action Plan</div>
+        <div class="mt-2">{{ development_plan.action_plan|linebreaksbr }}</div>
+      </div>
+    </div>
+    <div class="muted mt-2">
+      Prepared by
+      {% if development_plan.chairperson %}
+      {{ development_plan.chairperson.get_full_name|default:development_plan.chairperson.username }}
+      {% else %}
+      Chairperson
+      {% endif %}
+      {% if development_plan.submitted_at %}
+      on {{ development_plan.submitted_at|date:"M d, Y h:i A" }}
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="muted mt-2">
+      No faculty evaluation and development plan has been released for this
+      period.
+    </div>
+    {% endif %}
+  </div>
   {% endif %}
-</div>
-{% endif %}
 </div>
 <script>
   (function () {

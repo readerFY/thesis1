@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Register | Instructor Evaluation System</title>
+    <title>Register | Faculty Evaluation System</title>
     {% include "includes/bootstrap5_assets.html" %}
     {% include "includes/password_toggle_assets.html" %}
 
@@ -109,7 +109,7 @@
             <div class="card-body p-4 p-sm-5">
               <div class="text-center mb-4">
                 <img class="brand-logo mb-3" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Instructor Evaluation System</h1>
+                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Faculty Evaluation System</h1>
                 <p class="text-secondary small mb-3">
                   Bohol Island State University - Candijay Campus
                 </p>
@@ -255,7 +255,7 @@
               </div>
 
               <p class="text-center text-secondary small mt-4 mb-0">
-                Integrated Feedback &amp; Sentiment Analysis for Instructor Performance Evaluation
+                Integrated Feedback &amp; Sentiment Analysis for Faculty Performance Evaluation
               </p>
             </div>
           </div>
@@ -360,7 +360,7 @@
 
             if (data.is_authorized && roleLabels[role]) {
               if (role === "teacher") {
-                roleHint.textContent = "Authorized role detected: instructor. College, department, and course are required.";
+                roleHint.textContent = "Authorized role detected: faculty. College, department, and course are required.";
               } else if (["admin", "supervisor", "superadmin"].includes(role)) {
                 roleHint.textContent = `Authorized role detected: ${roleLabels[role]}. Course is not required.`;
               } else if (role === "student") {

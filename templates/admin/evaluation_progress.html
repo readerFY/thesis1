@@ -18,12 +18,27 @@
     padding: 0.9rem;
     background: #fff;
   }
+  .progress-kpi:nth-child(1) {
+    border-color: rgba(129, 0, 123, 0.18);
+    background: linear-gradient(135deg, #fff1fc 0%, #f8e7f6 100%);
+  }
+  .progress-kpi:nth-child(2) {
+    border-color: rgba(37, 99, 235, 0.18);
+    background: linear-gradient(135deg, #eef8ff 0%, #e4f0ff 100%);
+  }
+  .progress-kpi:nth-child(3) {
+    border-color: rgba(6, 95, 70, 0.18);
+    background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
+  }
+  .progress-kpi:nth-child(4) {
+    border-color: rgba(245, 158, 11, 0.26);
+    background: linear-gradient(135deg, #fffaf0 0%, #fef3c7 100%);
+  }
   .progress-kpi-label {
     color: #64748b;
     font-size: 0.74rem;
     font-weight: 800;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
   .progress-kpi-value {
     margin-top: 0.35rem;
@@ -31,15 +46,119 @@
     font-size: 1.45rem;
     font-weight: 800;
   }
+  .progress-kpi:nth-child(1) .progress-kpi-value {
+    color: #81007b;
+  }
+  .progress-kpi:nth-child(2) .progress-kpi-value {
+    color: #1e40af;
+  }
+  .progress-kpi:nth-child(3) .progress-kpi-value {
+    color: #047857;
+  }
+  .progress-kpi:nth-child(4) .progress-kpi-value {
+    color: #92400e;
+  }
   .progress-filters {
     display: grid;
-    grid-template-columns: minmax(220px, 1.4fr) repeat(6, minmax(130px, 1fr));
+    grid-template-columns: minmax(220px, 1fr) repeat(6, minmax(82px, 104px));
     gap: 0.65rem;
     align-items: end;
+    padding: 0.85rem;
+    border: 1px solid rgba(37, 99, 235, 0.16);
+    border-radius: 0.85rem;
+    background: linear-gradient(135deg, #eef8ff 0%, #eaf3ff 100%);
+  }
+  .progress-filters label {
+    color: #1e3a8a !important;
+  }
+  .progress-filters .form-control,
+  .progress-filters .form-select {
+    font-size: 0.82rem;
+    min-height: 38px;
+  }
+  .progress-filters .form-control {
+    border-color: rgba(37, 99, 235, 0.16);
+    background-color: #f8fbff;
+  }
+  .progress-filters .form-select {
+    padding-left: 0.65rem;
+    padding-right: 1.85rem;
+    border-color: rgba(37, 99, 235, 0.16);
+    background-color: #f8fbff;
+  }
+  .status-filter-control-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .filter-reset-btn {
+    border: 1px solid rgba(37, 99, 235, 0.22);
+    border-radius: 999px;
+    background: #f8fbff;
+    color: #1e40af;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 38px;
+    padding: 0;
+  }
+  .filter-reset-btn i,
+  .filter-reset-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .progress-filter-select-wrap {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.375rem;
+  }
+  .progress-filter-select-wrap .form-select {
+    color: transparent;
+  }
+  .progress-filter-select-wrap .form-select option {
+    color: #212529;
+  }
+  .progress-filter-select-text {
+    position: absolute;
+    top: 50%;
+    left: 0.65rem;
+    right: 1.85rem;
+    overflow: hidden;
+    color: #212529;
+    font-size: 0.82rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+  .progress-filter-select-text span {
+    display: inline-block;
+    min-width: 100%;
+  }
+  .progress-filter-select-wrap.is-overflowing:hover .progress-filter-select-text span,
+  .progress-filter-select-wrap.is-overflowing:focus-within .progress-filter-select-text span {
+    animation: filterTextMarquee 4.5s ease-in-out infinite;
+  }
+  @keyframes filterTextMarquee {
+    0%,
+    18% {
+      transform: translateX(0);
+    }
+    55%,
+    72% {
+      transform: translateX(var(--filter-marquee-distance, -55%));
+    }
+    100% {
+      transform: translateX(0);
+    }
   }
   .progress-status {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    width: 190px;
     min-height: 28px;
     border-radius: 999px;
     padding: 0.2rem 0.55rem;
@@ -82,6 +201,27 @@
     border-radius: inherit;
     background: linear-gradient(90deg, var(--p), #2563eb);
   }
+  .evaluation-monitoring-table th {
+    font-size: 0.95rem;
+    font-weight: 900;
+    color: #0f172a;
+  }
+  .sent-action-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    color: #fff;
+    background: #07933e;
+  }
+  .sent-action-icon i,
+  .sent-action-icon svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 3.2;
+  }
   .completion-cell {
     min-width: 180px;
   }
@@ -114,18 +254,6 @@
     color: #64748b;
     font-size: 0.78rem;
     font-weight: 600;
-  }
-  .type-pill {
-    display: inline-flex;
-    min-width: 46px;
-    justify-content: center;
-    border-radius: 999px;
-    padding: 0.22rem 0.55rem;
-    font-size: 0.72rem;
-    font-weight: 900;
-    color: var(--bisu-purple-dark);
-    background: rgba(129, 0, 123, 0.1);
-    border: 1px solid rgba(129, 0, 123, 0.2);
   }
   .incomplete-analysis-modal .modal-content {
     overflow: hidden;
@@ -172,12 +300,10 @@
 
 <div class="progress-page">
   <section class="card shadow-sm">
-    <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
+    <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
       <div>
         <h2 class="section-title">Evaluation Progress</h2>
-        {% if period %}
-        <div class="muted">Period: <b>{{ period.display_label }}</b></div>
-        {% else %}
+        {% if not period %}
         <div class="muted"><b>No evaluation period selected.</b></div>
         {% endif %}
       </div>
@@ -205,11 +331,11 @@
   </section>
 
   <section class="card shadow-sm">
-    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+    <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
       <div>
-        <h3 class="section-title fs-5">Evaluation Monitoring</h3>
+        <h3 class="section-title fs-5 mb-0">Evaluation Monitoring</h3>
       </div>
-      {% if period and can_run_sentiment_analysis %}
+      {% if period %}
       <form method="post" action="{% url 'admin_run_sentiment_analysis' %}" class="m-0">
         {% csrf_token %}
         <input type="hidden" name="period_id" value="{{ period.id }}" />
@@ -220,9 +346,13 @@
         <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
         <input type="hidden" name="section" value="{{ section_filter }}" />
         <input type="hidden" name="status" value="{{ status_filter }}" />
-        <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
+        <button
+          type="submit"
+          class="btn btn-primary d-inline-flex align-items-center gap-2"
+          {% if not can_run_sentiment_analysis %}disabled title="No evaluations are ready for analysis yet"{% endif %}
+        >
           <i data-lucide="play"></i>
-          <span>Run All Ready</span>
+          <span>Analyze All</span>
         </button>
       </form>
       {% endif %}
@@ -245,50 +375,67 @@
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Type</label>
+        <div class="progress-filter-select-wrap js-progress-filter-select-wrap">
         <select class="form-select js-progress-filter-control" name="evaluation_type">
           <option value="all" {% if evaluation_type_filter == "all" %}selected{% endif %}>All</option>
           <option value="set" {% if evaluation_type_filter == "set" %}selected{% endif %}>SET</option>
           <option value="sef" {% if evaluation_type_filter == "sef" %}selected{% endif %}>SEF</option>
         </select>
+        <span class="progress-filter-select-text js-progress-filter-select-text" aria-hidden="true"><span></span></span>
+        </div>
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Instructor</label>
+        <div class="progress-filter-select-wrap js-progress-filter-select-wrap">
         <select class="form-select js-progress-filter-control" name="teacher">
-          <option value="">All</option>
+          <option value="" {% if not teacher_filter %}selected{% endif %}>All</option>
           {% for teacher in teacher_options %}
           <option value="{{ teacher.id }}" {% if teacher_filter == teacher.id|stringformat:"s" %}selected{% endif %}>{{ teacher.name }}</option>
           {% endfor %}
         </select>
+        <span class="progress-filter-select-text js-progress-filter-select-text" aria-hidden="true"><span></span></span>
+        </div>
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Course</label>
+        <div class="progress-filter-select-wrap js-progress-filter-select-wrap">
         <select class="form-select js-progress-filter-control" name="course">
-          <option value="">All</option>
+          <option value="" {% if not course_filter %}selected{% endif %}>All</option>
           {% for course in course_options %}
           <option value="{{ course.id }}" {% if course_filter == course.id|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
           {% endfor %}
         </select>
+        <span class="progress-filter-select-text js-progress-filter-select-text" aria-hidden="true"><span></span></span>
+        </div>
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Year</label>
+        <div class="progress-filter-select-wrap js-progress-filter-select-wrap">
         <select class="form-select js-progress-filter-control" name="year_level">
-          <option value="">All</option>
+          <option value="" {% if not year_level_filter %}selected{% endif %}>All</option>
           {% for year_level in year_level_options %}
           <option value="{{ year_level }}" {% if year_level_filter == year_level %}selected{% endif %}>{{ year_level }}</option>
           {% endfor %}
         </select>
+        <span class="progress-filter-select-text js-progress-filter-select-text" aria-hidden="true"><span></span></span>
+        </div>
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Section</label>
+        <div class="progress-filter-select-wrap js-progress-filter-select-wrap">
         <select class="form-select js-progress-filter-control" name="section">
-          <option value="">All</option>
+          <option value="" {% if not section_filter %}selected{% endif %}>All</option>
           {% for section in section_options %}
           <option value="{{ section }}" {% if section_filter == section %}selected{% endif %}>{{ section }}</option>
           {% endfor %}
         </select>
+        <span class="progress-filter-select-text js-progress-filter-select-text" aria-hidden="true"><span></span></span>
+        </div>
       </div>
       <div>
         <label class="form-label small fw-bold text-muted">Status</label>
+        <div class="status-filter-control-row">
+        <div class="progress-filter-select-wrap js-progress-filter-select-wrap">
         <select class="form-select js-progress-filter-control" name="status">
           <option value="all" {% if status_filter == "all" %}selected{% endif %}>All</option>
           <option value="collecting" {% if status_filter == "collecting" %}selected{% endif %}>Collecting</option>
@@ -301,16 +448,21 @@
           <option value="ready_send" {% if status_filter == "ready_send" %}selected{% endif %}>Ready to Send</option>
           <option value="sent" {% if status_filter == "sent" %}selected{% endif %}>Sent</option>
         </select>
+        <span class="progress-filter-select-text js-progress-filter-select-text" aria-hidden="true"><span></span></span>
+        </div>
+        <button type="button" class="filter-reset-btn js-reset-progress-filters" title="Reset filters" aria-label="Reset filters">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+        </div>
       </div>
     </form>
 
     {% if subject_rows %}
     <div class="table-responsive mt-3">
-      <table class="table table-hover align-middle">
+      <table class="table table-hover align-middle evaluation-monitoring-table">
         <thead>
           <tr>
-            <th>Type</th>
-            <th>Subject / Scope</th>
+            <th>Scope</th>
             <th>Instructor</th>
             <th>Class</th>
             <th>Completion</th>
@@ -321,7 +473,6 @@
         <tbody>
           {% for row in subject_rows %}
           <tr>
-            <td><span class="type-pill">{{ row.row_type }}</span></td>
             <td>
               <div class="subject-title">{{ row.subject_code }}</div>
               <div class="subject-subtitle">{{ row.subject_title }}</div>
@@ -347,10 +498,7 @@
                   <div class="progress-bar-fill js-progress-bar-fill" data-progress="{{ row.percentage|floatformat:2 }}"></div>
                 </div>
                 <div class="completion-meta">
-                  {{ row.completion_label }}
-                  {% if row.pending_students %}
-                  | {{ row.pending_students }} pending
-                  {% endif %}
+                  {{ row.submitted }}/{{ row.total }}
                 </div>
               </button>
               <div class="d-none" id="pending-details-{{ forloop.counter }}">
@@ -384,7 +532,11 @@
               <span class="progress-status {{ row.status }}">{{ row.status_label }}</span>
             </td>
             <td class="text-end">
-              {% if row.can_analyze %}
+              {% if row.status == "sent" %}
+              <span class="sent-action-icon" title="Sent" aria-label="Sent">
+                <i data-lucide="check"></i>
+              </span>
+              {% elif row.can_analyze %}
               <form
                 method="post"
                 action="{% url 'admin_run_sentiment_analysis' %}"
@@ -490,10 +642,48 @@
     if (filterForm) {
       const filterControls = Array.from(filterForm.querySelectorAll(".js-progress-filter-control"));
       filterControls.forEach((control) => {
+        const wrapper = control.closest(".js-progress-filter-select-wrap");
+        const marqueeText = wrapper ? wrapper.querySelector(".js-progress-filter-select-text span") : null;
+        const syncMarqueeText = () => {
+          if (!marqueeText) return;
+          const selectedOption = control.options[control.selectedIndex];
+          marqueeText.textContent = selectedOption ? selectedOption.textContent.trim() : "";
+          requestAnimationFrame(() => {
+            const textBox = marqueeText.parentElement;
+            const overflow = textBox && marqueeText.scrollWidth > textBox.clientWidth;
+            wrapper.classList.toggle("is-overflowing", Boolean(overflow));
+            wrapper.style.setProperty(
+              "--filter-marquee-distance",
+              overflow ? `${textBox.clientWidth - marqueeText.scrollWidth - 8}px` : "0px"
+            );
+          });
+        };
+        syncMarqueeText();
         control.addEventListener("change", () => {
+          syncMarqueeText();
           filterForm.requestSubmit ? filterForm.requestSubmit() : filterForm.submit();
         });
       });
+
+      const resetButton = filterForm.querySelector(".js-reset-progress-filters");
+      if (resetButton) {
+        resetButton.addEventListener("click", () => {
+          const defaults = {
+            q: "",
+            evaluation_type: "all",
+            teacher: "",
+            course: "",
+            year_level: "",
+            section: "",
+            status: "all",
+          };
+          Object.entries(defaults).forEach(([name, value]) => {
+            const field = filterForm.elements[name];
+            if (field) field.value = value;
+          });
+          filterForm.requestSubmit ? filterForm.requestSubmit() : filterForm.submit();
+        });
+      }
     }
 
     const pendingModal = document.getElementById("pendingSubmissionsModal");

@@ -29,6 +29,11 @@ urlpatterns = [
         views.supervisor_development_plan,
         name="supervisor_development_plan",
     ),
+    path(
+        "supervisor/development-plan/<int:teacher_id>/download/",
+        views.supervisor_development_plan_download,
+        name="supervisor_development_plan_download",
+    ),
     path("supervisor/curriculum/", views.supervisor_curriculum, name="supervisor_curriculum"),
     path("supervisor/curriculum/add/", views.supervisor_curriculum_add, name="supervisor_curriculum_add"),
     path("supervisor/curriculum/<int:pk>/edit/", views.supervisor_curriculum_edit, name="supervisor_curriculum_edit"),

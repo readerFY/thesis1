@@ -235,6 +235,51 @@
     margin-top: 12px;
     width: min(100%, 420px);
   }
+
+  .catalog-search-box {
+    position: relative;
+  }
+
+  .catalog-search-box .form-control {
+    padding-right: 44px;
+  }
+
+  .catalog-search-icon {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    width: 18px;
+    height: 18px;
+    color: var(--p);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .curriculum-add-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    border: 0;
+    background: #90008b;
+    color: #fff;
+    box-shadow: 0 12px 24px rgba(129, 0, 123, 0.22);
+    transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .curriculum-add-btn:hover,
+  .curriculum-add-btn:focus {
+    background: #7c0078;
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 16px 28px rgba(129, 0, 123, 0.28);
+  }
+
+  .curriculum-add-btn i,
+  .curriculum-add-btn svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 2.1;
+  }
 </style>
 
 {% if not selected_curriculum %}
@@ -245,7 +290,7 @@
       <div class="muted">Manage curriculum records for {% if course_scope.code %}{{ course_scope.code }} - {% endif %}{{ course_scope.name }}.</div>
     </div>
     <div class="catalog-actions">
-      <button type="button" class="detail-icon-btn js-open-modal" data-modal-target="curriculum-add-modal" title="Add Curriculum" aria-label="Add Curriculum">
+      <button type="button" class="detail-icon-btn curriculum-add-btn js-open-modal" data-modal-target="curriculum-add-modal" title="Add Curriculum" aria-label="Add Curriculum">
         <i data-lucide="plus"></i>
       </button>
     </div>
@@ -253,7 +298,10 @@
 
   <form method="get" class="catalog-search-form">
     <label class="edit-label" for="curriculum-search">Search</label>
-    <input class="form-control" id="curriculum-search" name="q" value="{{ q }}" placeholder="Search curriculum or subject..." />
+    <div class="catalog-search-box">
+      <input class="form-control" id="curriculum-search" name="q" value="{{ q }}" placeholder="Search curriculum or subject..." />
+      <i class="catalog-search-icon" data-lucide="search" aria-hidden="true"></i>
+    </div>
   </form>
 
   <div class="table-responsive mt-3">
@@ -360,7 +408,6 @@
   <div class="text-secondary">No subjects yet in this curriculum.</div>
 </div>
 {% endfor %}
-{% include "includes/pagination_controls.html" %}
 {% endif %}
 
 <div class="edit-modal" id="curriculum-add-modal" aria-hidden="true">

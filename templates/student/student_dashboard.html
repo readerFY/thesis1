@@ -79,9 +79,13 @@
   }
 
   .kpi-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
     border-radius: 15px;
     border: 1px solid rgba(129, 0, 123, 0.14);
-    padding: 14px 15px;
+    padding: 12px 15px;
     box-shadow: 0 10px 22px rgba(26, 35, 68, 0.07);
   }
 
@@ -101,16 +105,39 @@
     font-weight: 900;
   }
 
-  .kpi-value {
+  .kpi-value-row {
     margin-top: 4px;
+  }
+
+  .kpi-value {
     font-size: clamp(30px, 4.3vw, 38px);
     line-height: 1;
     font-weight: 900;
     color: #111827;
   }
 
+  .kpi-value-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #650060;
+    background: rgba(129, 0, 123, 0.1);
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    margin-top: 2px;
+  }
+
+  .kpi-value-icon i,
+  .kpi-value-icon svg {
+    width: 31px;
+    height: 31px;
+    stroke-width: 2.6;
+  }
+
   .kpi-note {
-    margin-top: 6px;
+    margin-top: 3px;
     color: #475569;
     font-size: 13px;
   }
@@ -237,6 +264,122 @@
     padding: 10px 12px;
   }
 
+  .student-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 16px;
+    margin-top: 1cm;
+  }
+
+  .student-info-card {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 72px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+    cursor: pointer;
+    transition:
+      transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+      gap 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .student-info-card:hover,
+  .student-info-card:focus {
+    transform: translateY(-2px);
+    justify-content: flex-start;
+    gap: 14px;
+    outline: none;
+  }
+
+  .student-info-icon {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #650060;
+    background: #fbebff;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.06);
+    flex: 0 0 auto;
+    transition:
+      background 0.24s ease,
+      border-color 0.24s ease,
+      box-shadow 0.24s ease,
+      transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .student-info-card:hover .student-info-icon,
+  .student-info-card:focus .student-info-icon {
+    background: #f7dfff;
+    border-color: rgba(129, 0, 123, 0.24);
+    box-shadow: 0 12px 22px rgba(129, 0, 123, 0.14);
+    transform: scale(1.03);
+  }
+
+  .student-info-icon i,
+  .student-info-icon svg {
+    width: 32px;
+    height: 32px;
+    stroke-width: 2.4;
+  }
+
+  .student-info-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: 15px;
+    line-height: 1.25;
+    font-weight: 900;
+  }
+
+  .student-info-body {
+    max-width: min(250px, calc(100vw - 130px));
+    overflow: hidden;
+    opacity: 1;
+    transform: translateX(0);
+    white-space: normal;
+    transition:
+      max-width 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.28s ease,
+      transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .student-info-card:hover .student-info-body,
+  .student-info-card:focus .student-info-body {
+    max-width: min(330px, calc(100vw - 130px));
+  }
+
+  .student-info-text {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.45;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(-8px);
+    transition:
+      max-height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+      margin 0.24s ease,
+      opacity 0.24s ease,
+      transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .student-info-card:hover .student-info-text,
+  .student-info-card:focus .student-info-text {
+    margin-top: 4px;
+    max-height: 48px;
+    opacity: 1;
+    transform: translateX(0);
+  }
+
   .closed-action-wrap {
     position: relative;
   }
@@ -309,36 +452,41 @@
   .history-table-wrap {
     margin-top: 6px;
     overflow-x: auto;
+    border-radius: 14px;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    background: #fff;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
+    -webkit-overflow-scrolling: touch;
   }
 
   .history-table {
     width: 100%;
+    min-width: 760px;
     margin-bottom: 0;
     border-collapse: separate;
     border-spacing: 0;
-    min-width: 720px;
     font-size: 13px;
   }
 
   .history-table th,
   .history-table td {
-    padding: 11px 10px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 11px 12px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     text-align: left;
+    vertical-align: middle;
   }
 
   .history-table th {
-    position: sticky;
-    top: 0;
     background: #f8f7ff;
     color: #5b6475;
-    font-size: 11px;
+    font-size: 10px;
+    font-weight: 900;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    font-weight: 900;
+    white-space: nowrap;
   }
 
-  .history-table tr:last-child td {
+  .history-table tbody tr:last-child td {
     border-bottom: 0;
   }
 
@@ -353,21 +501,36 @@
 
   .history-rating {
     display: inline-flex;
-    min-width: 56px;
+    min-width: 50px;
     justify-content: center;
-    padding: 4px 8px;
+    padding: 3px 7px;
     border-radius: 999px;
     border: 1px solid rgba(59, 130, 246, 0.24);
     background: rgba(59, 130, 246, 0.1);
     color: #1d4ed8;
     font-weight: 800;
-    font-size: 12px;
+    font-size: 11px;
   }
 
   .history-rating.empty {
     border-color: rgba(148, 163, 184, 0.24);
     background: rgba(241, 245, 249, 0.86);
     color: #64748b;
+  }
+
+  @media (max-width: 575.98px) {
+    .history-table-wrap {
+      border-radius: 12px;
+    }
+
+    .history-table {
+      min-width: 720px;
+    }
+
+    .history-table th,
+    .history-table td {
+      padding: 10px;
+    }
   }
 
   .enroll-modal-card {
@@ -442,6 +605,14 @@
     .subject-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .student-info-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .student-info-card {
+      justify-content: flex-start;
+    }
   }
 
   @media (max-width: 860px) {
@@ -453,6 +624,11 @@
   @media (max-width: 575.98px) {
     .subject-grid {
       grid-template-columns: 1fr;
+    }
+
+    .student-info-card:hover .student-info-body,
+    .student-info-card:focus .student-info-body {
+      max-width: calc(100vw - 150px);
     }
   }
 </style>
@@ -476,16 +652,26 @@
 
   <section class="kpi-grid">
     <article class="kpi-card pending card h-100">
-      <div class="kpi-label">Pending Subjects</div>
-      <div class="kpi-value">{{ pending_count }}</div>
+      <span class="kpi-value-icon">
+        <i data-lucide="clipboard-list"></i>
+      </span>
+      <div>
+        <div class="kpi-label">Pending Subjects</div>
+        <div class="kpi-value">{{ pending_count }}</div>
+      </div>
     </article>
 
     <article class="kpi-card submitted card h-100">
-      <div class="kpi-label">Submitted Evaluations</div>
-      <div class="kpi-value">{{ submission_count }}</div>
-      {% if latest_submission %}
-      <div class="kpi-note">Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}</div>
-      {% endif %}
+      <span class="kpi-value-icon">
+        <i data-lucide="circle-check"></i>
+      </span>
+      <div>
+        <div class="kpi-label">Submitted Evaluations</div>
+        <div class="kpi-value">{{ submission_count }}</div>
+        {% if latest_submission %}
+        <div class="kpi-note">Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}</div>
+        {% endif %}
+      </div>
     </article>
   </section>
 
@@ -506,7 +692,6 @@
         <div class="subject-meta small">
           <div>Instructor: <b>{{ e.offering.instructor.get_full_name|default:e.offering.instructor.username }}</b></div>
           <div class="subject-period-row">
-            <span>Period: <b>{{ e.period.display_label }}</b></span>
             {% if e.period.is_open %}
             <span class="subject-period-status open">Open</span>
             {% else %}
@@ -533,6 +718,36 @@
       No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter the official evaluation code from your admin/secretary.
     </div>
     {% endif %}
+  </section>
+
+  <section class="student-info-grid">
+    <article class="student-info-card" tabindex="0">
+      <span class="student-info-icon">
+        <i data-lucide="lightbulb"></i>
+      </span>
+      <div class="student-info-body">
+        <h3 class="student-info-title">Why Your Feedback Matters</h3>
+        <p class="student-info-text">Your feedback helps improve teaching practices and student learning experiences.</p>
+      </div>
+    </article>
+    <article class="student-info-card" tabindex="0">
+      <span class="student-info-icon">
+        <i data-lucide="shield"></i>
+      </span>
+      <div class="student-info-body">
+        <h3 class="student-info-title">Privacy &amp; Responsible Feedback</h3>
+        <p class="student-info-text">Provide honest, respectful, and experience-based feedback.</p>
+      </div>
+    </article>
+    <article class="student-info-card" tabindex="0">
+      <span class="student-info-icon">
+        <i data-lucide="calendar"></i>
+      </span>
+      <div class="student-info-body">
+        <h3 class="student-info-title">Evaluation Reminder</h3>
+        <p class="student-info-text">Complete all pending evaluations within the scheduled evaluation period.</p>
+      </div>
+    </article>
   </section>
 </div>
 {% endif %}
@@ -596,7 +811,7 @@
     </div>
 
     {% if submission_history %}
-    <div class="history-table-wrap table-responsive">
+    <div class="history-table-wrap">
       <table class="history-table table table-hover align-middle">
         <thead>
           <tr>
@@ -632,7 +847,6 @@
         </tbody>
       </table>
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=history_page_obj total_rows=history_total_rows pagination_query=history_pagination_query pagination_page_param=history_pagination_page_param pagination_label="submission" pagination_aria_label="Submission history pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">No submissions yet. Start by adding a subject with an evaluation code.</div>
     {% endif %}

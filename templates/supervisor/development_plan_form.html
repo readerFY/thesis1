@@ -15,12 +15,17 @@
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 0.75rem;
     margin-top: 0.9rem;
+    align-items: stretch;
   }
   .summary-item {
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 0.75rem;
     background: #fff;
+    min-height: 92px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .summary-label {
     color: var(--muted);
@@ -32,6 +37,17 @@
     color: #0f172a;
     font-weight: 800;
     margin-top: 0.2rem;
+  }
+  .summary-item.descriptive-rating-card .summary-value {
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+  .numerical-rating-note {
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 0.22rem;
   }
   .annex-d-form textarea {
     min-height: 130px;
@@ -94,10 +110,55 @@
     background: rgba(128, 0, 128, 0.35);
     border-radius: 999px;
   }
+  .comment-filter-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-top: 0.85rem;
+  }
+  .comment-filter-tab {
+    border: 1px solid rgba(129, 0, 123, 0.22);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--p);
+    padding: 0.35rem 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .comment-filter-tab.active {
+    background: var(--p);
+    color: #fff;
+  }
+  .comment-filter-empty {
+    display: none;
+  }
   .field-error {
     color: #b91c1c;
     font-size: 0.82rem;
     margin-top: 0.3rem;
+  }
+  .back-icon-link {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .back-icon-link:hover {
+    background: #f8fafc;
+    color: var(--p2);
+  }
+  .back-icon-link i,
+  .back-icon-link svg {
+    width: 15px;
+    height: 15px;
   }
 </style>
 
@@ -108,7 +169,9 @@
         <h2 class="section-title">Faculty Evaluation and Development Plan</h2>
         <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
       </div>
-      <a class="btn btn-outline-secondary" href="{{ back_url }}">Back</a>
+      <a class="back-icon-link" href="{{ back_url }}" aria-label="Back" title="Back">
+        <i data-lucide="arrow-left"></i>
+      </a>
     </div>
 
     <div class="summary-grid">
@@ -124,9 +187,10 @@
         <div class="summary-label">SEF Rating</div>
         <div class="summary-value">{{ ifer.sef_rating|floatformat:2 }}</div>
       </div>
-      <div class="summary-item">
-        <div class="summary-label">Status</div>
-        <div class="summary-value">{{ plan.get_status_display }}</div>
+      <div class="summary-item descriptive-rating-card">
+        <div class="summary-label">Descriptive Rating</div>
+        <div class="summary-value">{{ ifer.descriptive_rating }}</div>
+        <div class="numerical-rating-note">Numerical: {{ ifer.numerical_rating|floatformat:2 }}</div>
       </div>
     </div>
   </div>
@@ -199,6 +263,11 @@
             <div class="summary-label">SEF Rating</div>
             <div class="summary-value">{{ ifer.sef_rating|floatformat:2 }}</div>
           </div>
+          <div class="summary-item descriptive-rating-card">
+            <div class="summary-label">Descriptive Rating</div>
+            <div class="summary-value">{{ ifer.descriptive_rating }}</div>
+            <div class="numerical-rating-note">Numerical: {{ ifer.numerical_rating|floatformat:2 }}</div>
+          </div>
         </div>
       </div>
 
@@ -212,8 +281,7 @@
                 <th>Total</th>
                 <th>Positive</th>
                 <th>Negative</th>
-                <th>Positive %</th>
-                <th>Negative %</th>
+                <th>Positivity Rate</th>
               </tr>
             </thead>
             <tbody>
@@ -223,7 +291,6 @@
                 <td>{{ ifer.sentiment_summary.student.positive }}</td>
                 <td>{{ ifer.sentiment_summary.student.negative }}</td>
                 <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
-                <td>{{ ifer.sentiment_summary.student.negative_rate|floatformat:2 }}%</td>
               </tr>
               <tr>
                 <td>Supervisor (SEF)</td>
@@ -231,7 +298,6 @@
                 <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
                 <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
                 <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
-                <td>{{ ifer.sentiment_summary.supervisor.negative_rate|floatformat:2 }}%</td>
               </tr>
               <tr>
                 <td><b>Overall</b></td>
@@ -239,7 +305,6 @@
                 <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
                 <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
                 <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
-                <td><b>{{ ifer.sentiment_summary.overall.negative_rate|floatformat:2 }}%</b></td>
               </tr>
             </tbody>
           </table>
@@ -249,13 +314,24 @@
       <div class="reference-subsection">
         <h4 class="section-title fs-6 mb-2">Qualitative Comments and Suggestions</h4>
         {% if ifer.anonymous_comments %}
+        <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
+          <button type="button" class="comment-filter-tab active" data-comment-filter="all">All</button>
+          <button type="button" class="comment-filter-tab" data-comment-filter="positive">Positive</button>
+          <button type="button" class="comment-filter-tab" data-comment-filter="negative">Negative</button>
+        </div>
         <div class="d-flex flex-column gap-2 annex-comments-scroll">
           <div class="comment-group">
             <ul class="list-group list-group-flush mt-2">
-              {% for comment in ifer.anonymous_comments %}
-              <li class="list-group-item px-0">{{ comment }}</li>
+              {% for comment in ifer.anonymous_comments_with_sentiment %}
+              <li
+                class="list-group-item px-0 js-comment-item"
+                data-comment-sentiment="{{ comment.sentiment }}"
+              >
+                {{ comment.text }}
+              </li>
               {% endfor %}
             </ul>
+            <div class="muted comment-filter-empty js-comment-filter-empty">No comments found for this sentiment.</div>
           </div>
         </div>
         {% else %}
@@ -274,7 +350,7 @@
     <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <h3 class="section-title fs-5 mb-0">C. Development Plan</h3>
+    <h3 class="section-title fs-5 mb-0">Development Plan</h3>
     <div class="muted section-subtitle">
       {% if is_plan_submitted %}
       This submitted development plan is locked for record keeping.
@@ -320,6 +396,34 @@
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".annex-d-form textarea").forEach(function (textarea) {
       textarea.classList.add("form-control");
+    });
+
+    const tabs = Array.from(document.querySelectorAll(".comment-filter-tab"));
+    const items = Array.from(document.querySelectorAll(".js-comment-item"));
+    const emptyState = document.querySelector(".js-comment-filter-empty");
+    if (!tabs.length || !items.length) return;
+
+    const applyFilter = function (filter) {
+      let visibleCount = 0;
+      items.forEach(function (item) {
+        const sentiment = item.dataset.commentSentiment || "other";
+        const isVisible = filter === "all" || sentiment === filter;
+        item.hidden = !isVisible;
+        if (isVisible) visibleCount += 1;
+      });
+      if (emptyState) {
+        emptyState.style.display = visibleCount ? "none" : "block";
+      }
+    };
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        tabs.forEach(function (item) {
+          item.classList.remove("active");
+        });
+        tab.classList.add("active");
+        applyFilter(tab.dataset.commentFilter || "all");
+      });
     });
   });
 </script>

@@ -1,5 +1,53 @@
 {% extends "teacher/base_teacher.html" %} {% block title %}Assigned Classes | BISU TES{% endblock %} {% block content %}
 <style>
+  .teacher-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .teacher-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+  .teacher-hero::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -80px;
+    bottom: -95px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(129, 0, 123, 0.17) 0%, rgba(129, 0, 123, 0) 72%);
+  }
+  .teacher-hero-head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .teacher-hero-title {
+    margin: 0;
+    color: var(--p2);
+    font-size: clamp(22px, 3.2vw, 28px);
+    line-height: 1.14;
+    letter-spacing: 0.01em;
+  }
+  .teacher-hero-subtitle {
+    margin-top: 6px;
+    color: #475569;
+    font-size: 14px;
+    max-width: 700px;
+  }
   .subject-grid {
     margin-top: 14px;
     display: grid;
@@ -170,6 +218,32 @@
     min-width: 420px;
     margin-bottom: 0;
   }
+  .assigned-class-filters {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-top: 10px;
+  }
+  .assigned-class-filter {
+    min-width: 145px;
+  }
+  .assigned-class-filter label {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .assigned-class-filter .form-select {
+    min-height: 32px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
   @media (max-width: 1399.98px) {
     .subject-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -181,23 +255,66 @@
     }
   }
   @media (max-width: 575.98px) {
+    .teacher-hero-head {
+      align-items: stretch;
+    }
     .subject-grid {
       grid-template-columns: 1fr;
     }
+    .assigned-class-filters {
+      justify-content: stretch;
+    }
+    .assigned-class-filter {
+      width: 100%;
+    }
   }
 </style>
-<div class="card shadow-sm">
-  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+<div class="teacher-shell container-fluid px-0">
+<div class="teacher-hero shadow-sm">
+  <div class="teacher-hero-head">
     <div>
-      <h2 class="section-title">Assigned Classes</h2>
-      {% if not period %}
-      <div class="muted section-subtitle"><b>No evaluation period is available.</b> Wait for the secretary to set one up.</div>
-      {% endif %}
+      <h2 class="teacher-hero-title">Assigned Classes</h2>
+      <div class="teacher-hero-subtitle">
+        {% if period %}
+        Manage your class enrollments for the selected evaluation period.
+        {% else %}
+        <b>No evaluation period is available.</b> Wait for the secretary to set one up.
+        {% endif %}
+      </div>
     </div>
-    <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
-      {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
-    </div>
+    {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
   </div>
+</div>
+
+<div class="card shadow-sm">
+
+  <form method="get" class="assigned-class-filters">
+      {% if selected_period_id %}
+      <input type="hidden" name="period" value="{{ selected_period_id }}" />
+      {% endif %}
+      <div class="assigned-class-filter">
+        <label for="assigned-course-filter">Course</label>
+        <select class="form-select form-select-sm" id="assigned-course-filter" name="course" onchange="this.form.submit()">
+          <option value="">All Courses</option>
+          {% for course in course_filter_options %}
+          <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:'s' %}selected{% endif %}>
+            {% if course.code %}{{ course.code }} - {% endif %}{{ course.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="assigned-class-filter">
+        <label for="assigned-year-level-filter">Year Level</label>
+        <select class="form-select form-select-sm" id="assigned-year-level-filter" name="year_level" onchange="this.form.submit()">
+          <option value="">All Year Levels</option>
+          {% for year_level in year_level_filter_options %}
+          <option value="{{ year_level }}" {% if selected_year_level == year_level %}selected{% endif %}>
+            {{ year_level }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </form>
 
   <div class="subject-grid">
     {% for r in rows %}
@@ -336,5 +453,6 @@
     <div class="muted alert alert-light mb-0">No assigned classes for the selected period.</div>
     {% endfor %}
   </div>
+</div>
 </div>
 {% endblock %}

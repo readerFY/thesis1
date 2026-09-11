@@ -10,6 +10,27 @@
   .section-subtitle {
     margin-top: 5px;
   }
+  .back-icon-link {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .back-icon-link:hover {
+    background: #f8fafc;
+    color: var(--p2);
+  }
+  .back-icon-link i,
+  .back-icon-link svg {
+    width: 15px;
+    height: 15px;
+  }
   .table-wrap {
     margin-top: 12px;
     overflow-x: auto;
@@ -144,12 +165,14 @@
       <div class="muted section-subtitle">Faculty: <b>{{ teacher.get_full_name|default:teacher.username }}</b></div>
       <div class="muted section-subtitle">Period: <b>{{ period.display_label }}</b></div>
     </div>
-    <a class="btn btn-outline-secondary" href="{{ next_url }}">Back</a>
+    <a class="back-icon-link" href="{{ next_url }}" aria-label="Back" title="Back">
+      <i data-lucide="arrow-left"></i>
+    </a>
   </div>
 </div>
 
 <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">A. Summary of Average SET Rating</h3>
+  <h3 class="section-title fs-5 mb-0">Summary of Average SET Rating</h3>
   <div class="table-wrap table-responsive">
     <table class="preview-table table table-hover align-middle">
       <thead>
@@ -189,7 +212,7 @@
 </div>
 
 <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">B. SET and SEF Ratings</h3>
+  <h3 class="section-title fs-5 mb-0">SET and SEF Ratings</h3>
   <div class="kpi-grid">
     <div class="kpi card h-100">
       <div class="label">Overall SET Rating</div>
@@ -205,7 +228,7 @@
 </div>
 
 <div class="card shadow-sm">
-  <h3 class="section-title fs-5 mb-0">C. Sentiment Summary</h3>
+  <h3 class="section-title fs-5 mb-0">Sentiment Summary</h3>
   <div class="table-wrap table-responsive">
     <table class="preview-table table table-hover align-middle">
       <thead>
@@ -214,8 +237,7 @@
           <th>Total</th>
           <th>Positive</th>
           <th>Negative</th>
-          <th>Positive %</th>
-          <th>Negative %</th>
+          <th>Positivity Rate</th>
         </tr>
       </thead>
       <tbody>
@@ -225,7 +247,6 @@
           <td>{{ ifer.sentiment_summary.student.positive }}</td>
           <td>{{ ifer.sentiment_summary.student.negative }}</td>
           <td>{{ ifer.sentiment_summary.student.positive_rate|floatformat:2 }}%</td>
-          <td>{{ ifer.sentiment_summary.student.negative_rate|floatformat:2 }}%</td>
         </tr>
         <tr>
           <td>Supervisor (SEF)</td>
@@ -233,7 +254,6 @@
           <td>{{ ifer.sentiment_summary.supervisor.positive }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.negative }}</td>
           <td>{{ ifer.sentiment_summary.supervisor.positive_rate|floatformat:2 }}%</td>
-          <td>{{ ifer.sentiment_summary.supervisor.negative_rate|floatformat:2 }}%</td>
         </tr>
         <tr>
           <td><b>Overall</b></td>
@@ -241,7 +261,6 @@
           <td><b>{{ ifer.sentiment_summary.overall.positive }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.negative }}</b></td>
           <td><b>{{ ifer.sentiment_summary.overall.positive_rate|floatformat:2 }}%</b></td>
-          <td><b>{{ ifer.sentiment_summary.overall.negative_rate|floatformat:2 }}%</b></td>
         </tr>
       </tbody>
     </table>
@@ -252,7 +271,7 @@
 </div>
 
 <div class="card shadow-sm preview-comments-card">
-  <h3 class="section-title fs-5 mb-0">D. Comments and Suggestions</h3>
+  <h3 class="section-title fs-5 mb-0">Qualitative Comments and Suggestions</h3>
   {% if ifer.anonymous_comments %}
   <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
     <button type="button" class="comment-filter-tab active" data-comment-filter="all">All</button>
@@ -334,7 +353,6 @@
     {% else %}
     <span class="muted">{{ approval_block_reason|default:"Approval is not available yet." }}</span>
     {% endif %}
-    <a class="btn btn-outline-secondary" href="{{ next_url }}">Back to Dashboard</a>
   </div>
 </div>
 <script>

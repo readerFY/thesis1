@@ -11,34 +11,29 @@
     margin-bottom: 10px;
   }
 
-  .eval-back-btn {
+  .back-icon-link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border-radius: 10px;
-    border: 1px solid rgba(129, 0, 123, 0.22);
+    border-radius: 9px;
+    border: 1px solid var(--border);
     background: #fff;
-    color: var(--p2);
+    color: var(--p);
     text-decoration: none;
-    transition:
-      transform 0.15s ease,
-      background 0.15s ease,
-      border-color 0.15s ease;
   }
 
-  .eval-back-btn:hover {
-    transform: translateY(-1px);
-    background: rgba(129, 0, 123, 0.06);
-    border-color: rgba(129, 0, 123, 0.34);
+  .back-icon-link:hover {
+    background: #f8fafc;
+    color: var(--p2);
   }
 
-  .eval-back-btn i,
-  .eval-back-btn svg {
-    width: 16px;
-    height: 16px;
+  .back-icon-link i,
+  .back-icon-link svg {
+    width: 15px;
+    height: 15px;
   }
 
   .eval-header {
@@ -287,7 +282,7 @@
 
 <div class="eval-shell container-fluid px-0">
   <div class="eval-top-actions d-flex align-items-center">
-    <a class="eval-back-btn btn btn-light" href="{% url 'supervisor_dashboard' %}" aria-label="Back" title="Back">
+    <a class="back-icon-link" href="{% url 'supervisor_dashboard' %}" aria-label="Back" title="Back">
       <i data-lucide="arrow-left"></i>
     </a>
   </div>
@@ -362,13 +357,16 @@
     {% endif %}
 
     <div class="comment-wrap">
-      <label class="comment-label" for="supervisorCommentInput">Other Comments and Suggestions (Optional)</label>
+      <label class="comment-label" for="supervisorCommentInput">Comments and Suggestions</label>
       <textarea
         id="supervisorCommentInput"
         class="form-control"
         name="text"
         placeholder="Write your comments and suggestions..."
       ></textarea>
+      <div class="muted small mt-2">
+        Please avoid placeholder comments like "none", "NA", or "N/A". Even a short thank you or word of appreciation will do.
+      </div>
     </div>
 
     <div class="eval-actions">

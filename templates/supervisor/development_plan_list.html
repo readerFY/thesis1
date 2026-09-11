@@ -32,35 +32,80 @@
   }
   .annex-list-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1rem;
     margin-top: 1rem;
   }
   .annex-plan-card {
     border: 1px solid var(--border);
-    border-radius: 8px;
-    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
   }
   .annex-plan-card .card-body {
-    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 178px;
+    padding: 14px;
   }
-  .annex-plan-card h4 {
-    margin: 0 0 0.75rem;
-    color: #0f172a;
-    font-size: 1rem;
+  .annex-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 96px;
+    margin: 0 0 14px;
+    padding: 18px 22px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f4e4fb 0%, #e8cff4 100%);
+    color: #4f0a4d;
+  }
+  .annex-title-row h4 {
+    margin: 0;
+    color: #4f0a4d;
+    font-size: 16px;
     font-weight: 900;
-  }
-  .annex-meta {
-    color: var(--muted);
-    font-size: 0.9rem;
-    line-height: 1.55;
+    line-height: 1.25;
   }
   .annex-action-row {
     display: flex;
     gap: 0.5rem;
     align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
-    margin-top: 1rem;
+    margin-top: auto;
+    padding-top: 18px;
+  }
+  .annex-action-row .btn {
+    min-width: 132px;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .annex-status-note {
+    color: #7c2d72;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+  }
+  @media (max-width: 1200px) {
+    .annex-list-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 920px) {
+    .annex-list-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 575.98px) {
+    .annex-list-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 
@@ -90,16 +135,8 @@
       {% for row in development_plan_rows %}
       <div class="annex-plan-card card h-100">
         <div class="card-body">
-          <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
-          <div class="annex-meta">
-            <div>College: <b>{{ row.college|default:"-" }}</b></div>
-            <div>Department: <b>{{ row.department|default:"-" }}</b></div>
-            <div>Course: <b>{{ row.course|default:"-" }}</b></div>
-            <div>Collection: <b>{% if row.is_collection_complete %}Complete{% else %}Pending{% endif %}</b></div>
-            <div>SET Analysis: <b>{% if row.is_set_ready %}Ready{% else %}Pending{% endif %}</b></div>
-            <div>SEF Evaluation: <b>{% if row.has_supervisor_evaluation %}Submitted{% else %}Pending{% endif %}</b></div>
-            <div>Sentiment Analysis: <b>{% if row.is_sentiment_analyzed %}Complete{% else %}Pending{% endif %}</b></div>
-            <div>Development Plan: <b>{% if row.is_submitted %}Submitted{% else %}Pending{% endif %}</b></div>
+          <div class="annex-title-row">
+            <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
           </div>
 
           <div class="annex-action-row">
@@ -111,7 +148,9 @@
             <button class="btn btn-primary" type="button" disabled>Create Plan</button>
             {% endif %}
           </div>
-          <div class="muted mt-2">{{ row.status_note }}</div>
+          {% if not row.can_create %}
+          <div class="annex-status-note mt-2">Not yet ready.</div>
+          {% endif %}
         </div>
       </div>
       {% endfor %}
