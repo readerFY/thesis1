@@ -2,7 +2,6 @@ import csv
 import html
 import io
 import os
-import random
 import textwrap
 from datetime import datetime
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -83,6 +82,17 @@ from .models import (
     user_has_role,
 )
 from .report_docx_exports import build_annex_docx_context, render_annex_docx
+from .view_helpers.comments import (
+    SENTIMENT_MIXED_CONFIDENCE_THRESHOLD,
+    collect_all_anonymous_comments as _collect_all_anonymous_comments,
+    collect_all_anonymous_comments_with_sentiment as _collect_all_anonymous_comments_with_sentiment,
+    collect_anonymous_comments_by_sentiment as _collect_anonymous_comments_by_sentiment,
+    collect_comments_by_subject as _collect_comments_by_subject,
+    collect_random_anonymous_comments as _collect_random_anonymous_comments,
+    collect_report_comments as _collect_report_comments,
+    flatten_comment_groups as _flatten_comment_groups,
+    is_placeholder_comment as _is_placeholder_comment,
+)
 from .view_helpers.pagination import (
     paginate as _paginate,
     prefixed_pagination_context as _prefixed_pagination_context,
@@ -99,10 +109,7 @@ from .view_helpers.roles import (
 
 # Temporary toggle: keep this False while keyword/aspect extraction is disabled.
 ENABLE_ASPECT_EXTRACTION = False
-# Kept for compatibility with older helper signatures; the active model is binary.
-SENTIMENT_MIXED_CONFIDENCE_THRESHOLD = 0.65
 SENTIMENT_PENDING_LABEL = "pending"
-PLACEHOLDER_COMMENT_TEXTS = {"no additional comments.", "none", "n/a", "na"}
 
 
 def _pending_sentiment_filter():
@@ -111,14 +118,6 @@ def _pending_sentiment_filter():
 
 def _analyzed_sentiment_filter():
     return Q(predicted_label__iexact="positive") | Q(predicted_label__iexact="negative")
-
-
-def _normalize_comment_text(value):
-    return " ".join((value or "").split())
-
-
-def _is_placeholder_comment(value):
-    return _normalize_comment_text(value).lower() in PLACEHOLDER_COMMENT_TEXTS
 
 
 class RoleAwareLoginView(LoginView):
@@ -2506,238 +2505,6 @@ def _build_pdf_compact_table_lines(headers, rows, column_widths):
     else:
         lines.append("(No rows available)")
     return lines
-
-
-def _collect_report_comments(teacher, period, evaluator_role, limit=5):
-    feedback_qs = Feedback.objects.filter(
-        teacher=teacher,
-        evaluator_role=evaluator_role,
-    ).order_by("-created_at", "-id")
-    if period:
-        feedback_qs = feedback_qs.filter(period=period)
-
-    comments = []
-    seen = set()
-    for raw_text in feedback_qs.values_list("text", flat=True):
-        clean_text = " ".join((raw_text or "").split())
-        if not clean_text:
-            continue
-        if _is_placeholder_comment(clean_text):
-            continue
-        dedupe_key = clean_text.lower()
-        if dedupe_key in seen:
-            continue
-        seen.add(dedupe_key)
-        comments.append(clean_text)
-        if len(comments) >= limit:
-            break
-
-    if not comments:
-        comments.append("No comments submitted.")
-    return comments
-
-
-def _collect_random_anonymous_comments(teacher, period, limit=5, feedback_qs=None):
-    if feedback_qs is None:
-        feedback_qs = Feedback.objects.filter(teacher=teacher)
-        if period:
-            feedback_qs = feedback_qs.filter(period=period)
-
-    comments = []
-    seen = set()
-    for raw_text in feedback_qs.values_list("text", flat=True):
-        clean_text = " ".join((raw_text or "").split())
-        if not clean_text:
-            continue
-        if _is_placeholder_comment(clean_text):
-            continue
-        dedupe_key = clean_text.lower()
-        if dedupe_key in seen:
-            continue
-        seen.add(dedupe_key)
-        comments.append(clean_text)
-
-    if not comments:
-        return []
-
-    if limit is None:
-        return comments
-
-    random.shuffle(comments)
-    return comments[: max(1, int(limit or 5))]
-
-
-def _collect_all_anonymous_comments(feedback_qs):
-    comments = []
-    for raw_text in feedback_qs.order_by("created_at", "id").values_list("text", flat=True):
-        clean_text = " ".join((raw_text or "").split())
-        if not clean_text:
-            continue
-        if _is_placeholder_comment(clean_text):
-            continue
-        comments.append(clean_text)
-    return comments
-
-
-def _collect_all_anonymous_comments_with_sentiment(feedback_qs):
-    comments = []
-    for raw_text, predicted_label in feedback_qs.order_by("created_at", "id").values_list("text", "predicted_label"):
-        clean_text = " ".join((raw_text or "").split())
-        if not clean_text:
-            continue
-        if _is_placeholder_comment(clean_text):
-            continue
-        label = (predicted_label or "").strip().lower()
-        if label not in {"positive", "negative"}:
-            label = "other"
-        comments.append({"text": clean_text, "sentiment": label})
-    return comments
-
-
-def _collect_anonymous_comments_by_sentiment(
-    teacher,
-    period,
-    feedback_qs=None,
-    limit_per_bucket=3,
-    mixed_confidence_threshold=SENTIMENT_MIXED_CONFIDENCE_THRESHOLD,
-):
-    """
-    Split anonymous comments by predicted sentiment using existing label/confidence.
-    The active sentiment model is binary, so analyzed comments remain under their
-    predicted positive/negative label. The other bucket is kept only as a fallback
-    for unlabeled or pending legacy rows.
-    """
-    if feedback_qs is None:
-        feedback_qs = Feedback.objects.filter(teacher=teacher)
-        if period:
-            feedback_qs = feedback_qs.filter(period=period)
-
-    bucket_all = {"positive": [], "negative": [], "other": []}
-    seen = set()
-    for raw_text, predicted_label, confidence in feedback_qs.values_list("text", "predicted_label", "confidence"):
-        clean_text = " ".join((raw_text or "").split())
-        if not clean_text:
-            continue
-        if _is_placeholder_comment(clean_text):
-            continue
-
-        dedupe_key = clean_text.lower()
-        if dedupe_key in seen:
-            continue
-        seen.add(dedupe_key)
-
-        label = (predicted_label or "").strip().lower()
-        if label in {"positive", "negative"}:
-            bucket = label
-        else:
-            bucket = "other"
-        bucket_all[bucket].append(clean_text)
-
-    bucket_counts = {key: len(value) for key, value in bucket_all.items()}
-    bucket_sample = {}
-    max_take = None if limit_per_bucket is None else max(1, int(limit_per_bucket or 3))
-    for key, comments in bucket_all.items():
-        sampled = list(comments)
-        if max_take is not None:
-            random.shuffle(sampled)
-            sampled = sampled[:max_take]
-        bucket_sample[key] = sampled
-
-    return {
-        "positive_comments": bucket_sample["positive"],
-        "negative_comments": bucket_sample["negative"],
-        "other_comments": bucket_sample["other"],
-        "positive_count": bucket_counts["positive"],
-        "negative_count": bucket_counts["negative"],
-        "other_count": bucket_counts["other"],
-        "mixed_confidence_threshold": float(mixed_confidence_threshold or 0.0),
-    }
-
-
-def _collect_comments_by_subject(feedback_qs):
-    groups = {}
-    ordered_keys = []
-
-    feedback_qs = feedback_qs.select_related("offering", "offering__subject").order_by(
-        "offering__subject__subject_code",
-        "offering__year_level",
-        "offering__section",
-        "evaluator_role",
-        "created_at",
-        "id",
-    )
-
-    for feedback in feedback_qs:
-        clean_text = " ".join((feedback.text or "").split())
-        if not clean_text:
-            continue
-        if _is_placeholder_comment(clean_text):
-            continue
-
-        offering = feedback.offering
-        if offering:
-            subject_code = offering.course_code or "-"
-            subject_name = offering.course_name or "Subject"
-            section_parts = [
-                (offering.year_level or "").strip(),
-                (offering.section or "").strip(),
-            ]
-            section_label = "".join(part for part in section_parts if part) or "-"
-            key = f"offering-{offering.id}"
-            title = f"{subject_code} - {subject_name}"
-            subtitle = f"Section: {section_label}"
-        else:
-            key = "supervisor"
-            title = "Supervisor Evaluation"
-            subtitle = "SEF comments and suggestions"
-
-        if key not in groups:
-            groups[key] = {
-                "title": title,
-                "subtitle": subtitle,
-                "comments": [],
-                "_seen": set(),
-            }
-            ordered_keys.append(key)
-
-        dedupe_key = clean_text.lower()
-        if dedupe_key in groups[key]["_seen"]:
-            continue
-        groups[key]["_seen"].add(dedupe_key)
-        groups[key]["comments"].append(clean_text)
-
-    result = []
-    display_keys = [key for key in ordered_keys if key != "supervisor"]
-    if "supervisor" in groups:
-        display_keys.append("supervisor")
-
-    for key in display_keys:
-        group = groups[key]
-        if group["comments"]:
-            result.append(
-                {
-                    "title": group["title"],
-                    "subtitle": group["subtitle"],
-                    "comments": group["comments"],
-                }
-            )
-    return result
-
-
-def _flatten_comment_groups(comment_groups):
-    comments = []
-    seen = set()
-    for group in comment_groups or []:
-        for comment in group.get("comments") or []:
-            clean_text = " ".join(str(comment or "").split())
-            if not clean_text:
-                continue
-            dedupe_key = clean_text.lower()
-            if dedupe_key in seen:
-                continue
-            seen.add(dedupe_key)
-            comments.append(clean_text)
-    return comments
 
 
 def _build_sentiment_summary(feedback_qs):
