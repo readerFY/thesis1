@@ -5,20 +5,17 @@ import os
 import random
 import textwrap
 from datetime import datetime
-from functools import wraps
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import re
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.messages import get_messages
-from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView
 from django.contrib.auth.models import User
-from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.db.models.deletion import ProtectedError
@@ -75,7 +72,6 @@ from .models import (
     EvaluationReportRelease,
     FacultyDevelopmentPlan,
     Feedback,
-    normalize_role_name,
     QuestionnaireQuestion,
     QuestionnaireResponse,
     UserRole,
@@ -84,10 +80,21 @@ from .models import (
     primary_role_for_user,
     role_label,
     role_names_for_user,
-    set_user_roles,
     user_has_role,
 )
 from .report_docx_exports import build_annex_docx_context, render_annex_docx
+from .view_helpers.pagination import (
+    paginate as _paginate,
+    prefixed_pagination_context as _prefixed_pagination_context,
+)
+from .view_helpers.roles import (
+    access_required,
+    is_admin_role as _is_admin_role,
+    is_secretary_role as _is_secretary_role,
+    is_superadmin_role as _is_superadmin_role,
+    role_of,
+    role_required,
+)
 
 
 # Temporary toggle: keep this False while keyword/aspect extraction is disabled.
@@ -95,7 +102,6 @@ ENABLE_ASPECT_EXTRACTION = False
 # Kept for compatibility with older helper signatures; the active model is binary.
 SENTIMENT_MIXED_CONFIDENCE_THRESHOLD = 0.65
 SENTIMENT_PENDING_LABEL = "pending"
-DEFAULT_PAGE_SIZE = 20
 PLACEHOLDER_COMMENT_TEXTS = {"no additional comments.", "none", "n/a", "na"}
 
 
@@ -113,92 +119,6 @@ def _normalize_comment_text(value):
 
 def _is_placeholder_comment(value):
     return _normalize_comment_text(value).lower() in PLACEHOLDER_COMMENT_TEXTS
-
-
-def _paginate(request, rows, per_page=DEFAULT_PAGE_SIZE, page_param="page"):
-    paginator = Paginator(rows, per_page)
-    page_obj = paginator.get_page(request.GET.get(page_param))
-    pagination_params = request.GET.copy()
-    pagination_params.pop(page_param, None)
-    if page_param != "page":
-        pagination_params.pop("page", None)
-    return {
-        "rows": list(page_obj.object_list),
-        "page_obj": page_obj,
-        "paginator": paginator,
-        "pagination_query": pagination_params.urlencode(),
-        "pagination_page_param": page_param,
-        "total_rows": paginator.count,
-    }
-
-
-def _prefixed_pagination_context(pagination, prefix):
-    return {
-        f"{prefix}_page_obj": pagination["page_obj"],
-        f"{prefix}_paginator": pagination["paginator"],
-        f"{prefix}_pagination_query": pagination["pagination_query"],
-        f"{prefix}_pagination_page_param": pagination["pagination_page_param"],
-        f"{prefix}_total_rows": pagination["total_rows"],
-    }
-
-
-def role_of(user):
-    if not getattr(user, "is_authenticated", False):
-        return "student"
-
-    existing_roles = role_names_for_user(user)
-    if not existing_roles:
-        default_role = "superadmin" if user.is_superuser else "admin" if user.is_staff else "student"
-        set_user_roles(user, [default_role])
-    return primary_role_for_user(user)
-
-
-def _logout_expired_session(request):
-    queued_messages = get_messages(request)
-    for _message in queued_messages:
-        pass
-    queued_messages.used = True
-    logout(request)
-    messages.warning(request, "Your session has expired. Please log in again.")
-    return redirect("login")
-
-
-def role_required(*allowed_roles):
-    allowed_role_names = {normalize_role_name(role_name) for role_name in allowed_roles if role_name}
-
-    def decorator(view_func):
-        @wraps(view_func)
-        def wrapped(request, *args, **kwargs):
-            if not request.user.is_authenticated:
-                return redirect("login")
-
-            primary_role = role_of(request.user)
-            has_allowed_role = primary_role in allowed_role_names or any(
-                user_has_role(request.user, role_name)
-                for role_name in allowed_role_names
-            )
-            if not has_allowed_role:
-                return _logout_expired_session(request)
-            return view_func(request, *args, **kwargs)
-
-        return wrapped
-
-    return decorator
-
-
-def access_required(check_func):
-    def decorator(view_func):
-        @wraps(view_func)
-        def wrapped(request, *args, **kwargs):
-            if not request.user.is_authenticated:
-                return redirect("login")
-            if not check_func(request.user):
-                return _logout_expired_session(request)
-            return view_func(request, *args, **kwargs)
-
-        return wrapped
-
-    return decorator
 
 
 class RoleAwareLoginView(LoginView):
@@ -270,18 +190,6 @@ def _form_error_summary(form, limit=4):
     for field_errors in form.errors.values():
         errors.extend(str(error) for error in field_errors)
     return " | ".join(errors[:limit]) if errors else "Please check the form values."
-
-
-def _is_admin_role(user):
-    return role_of(user) in {"admin", "superadmin"}
-
-
-def _is_superadmin_role(user):
-    return role_of(user) == "superadmin"
-
-
-def _is_secretary_role(user):
-    return role_of(user) == "admin"
 
 
 def _allowed_email_role_choices_for_actor(user):
