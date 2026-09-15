@@ -321,16 +321,16 @@
             <a
               class="report-icon-btn"
               href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              title="Export Annex C Word"
-              aria-label="Export Annex C Word"
+              title="Export Individual Faculty Evaluation Report Word"
+              aria-label="Export Individual Faculty Evaluation Report Word"
             >
               <i data-lucide="file-type-2"></i>
             </a>
             <a
               class="report-icon-btn"
               href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              title="Export Development Plan Word"
-              aria-label="Export Development Plan Word"
+              title="Export Faculty Evaluation and Development Acknowledgment Form Word"
+              aria-label="Export Faculty Evaluation and Development Acknowledgment Form Word"
             >
               <i data-lucide="file-type"></i>
             </a>
@@ -374,6 +374,7 @@
             {% if period %}
               {% if row.requires_approval %}
                 {% if row.is_report_approved %}
+                {% if not row.is_report_released %}
                 <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
                   {% csrf_token %}
                   <input type="hidden" name="period_id" value="{{ period.id }}" />
@@ -381,12 +382,13 @@
                   <button
                     class="report-icon-btn primary"
                     type="submit"
-                    title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                    aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                    title="Send Evaluation Report"
+                    aria-label="Send Evaluation Report"
                   >
                     <i data-lucide="send"></i>
                   </button>
                 </form>
+                {% endif %}
                 {% else %}
                 <button
                   class="report-icon-btn"
@@ -399,6 +401,7 @@
                 </button>
                 {% endif %}
               {% else %}
+              {% if not row.is_report_released %}
               <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
                 {% csrf_token %}
                 <input type="hidden" name="period_id" value="{{ period.id }}" />
@@ -406,12 +409,13 @@
                 <button
                   class="report-icon-btn primary"
                   type="submit"
-                  title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                  aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
+                  title="Send Evaluation Report"
+                  aria-label="Send Evaluation Report"
                 >
                   <i data-lucide="send"></i>
                 </button>
               </form>
+              {% endif %}
               {% endif %}
             {% else %}
             <button
@@ -492,12 +496,23 @@
             >
               <i data-lucide="table"></i>
             </a>
+            <a
+              class="report-icon-btn"
+              href="{% url 'admin_teacher_subject_set_detailed_rating_export' selected_teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+              title="Download Detailed SET Rating"
+              aria-label="Download Detailed SET Rating"
+            >
+              <i data-lucide="sheet"></i>
+            </a>
             {% else %}
             <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
               <i data-lucide="file-text"></i>
             </button>
             <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
               <i data-lucide="table"></i>
+            </button>
+            <button class="report-icon-btn" type="button" disabled title="Run analysis and approval first" aria-label="Run analysis and approval first">
+              <i data-lucide="sheet"></i>
             </button>
             {% endif %}
           </div>

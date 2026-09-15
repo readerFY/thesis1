@@ -267,7 +267,7 @@ BISU TES{% endblock %} {% block content %}
   }
   .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
   }
   .kpi {
@@ -283,6 +283,11 @@ BISU TES{% endblock %} {% block content %}
   .kpi:nth-child(2),
   .kpi:nth-child(4) {
     background: linear-gradient(135deg, #ecf8ff 0%, #e9f2ff 100%);
+  }
+  .kpi .value.descriptive-rating-value {
+    font-size: clamp(20px, 2vw, 28px);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
   }
   @media (max-width: 1100px) {
     .charts-grid {
@@ -331,6 +336,16 @@ BISU TES{% endblock %} {% block content %}
     <div class="label">Overall SEF Rating</div>
     {% if can_view_ratings %}
     <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
+    {% else %}
+    <div class="value">N/A</div>
+    <div class="hint">{{ rating_status_message }}</div>
+    {% endif %}
+  </div>
+  <div class="kpi card h-100">
+    <div class="label">Descriptive Rating</div>
+    {% if can_view_ratings %}
+    <div class="value descriptive-rating-value">{{ descriptive_rating }}</div>
+    <div class="hint">Numerical: {{ numerical_rating|floatformat:2 }}</div>
     {% else %}
     <div class="value">N/A</div>
     <div class="hint">{{ rating_status_message }}</div>

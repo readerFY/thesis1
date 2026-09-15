@@ -176,7 +176,7 @@
 
     <div class="summary-grid">
       <div class="summary-item">
-        <div class="summary-label">Faculty</div>
+        <div class="summary-label">{{ target_label|default:"faculty"|capfirst }}</div>
         <div class="summary-value">{{ teacher.get_full_name|default:teacher.username }}</div>
       </div>
       <div class="summary-item">
@@ -205,7 +205,7 @@
       aria-controls="annexCReference"
     >
       <span>
-        <span class="section-title fs-5 mb-0 d-block">Annex C Reference</span>
+        <span class="section-title fs-5 mb-0 d-block">Faculty Evaluation and Development Acknowledgment Form Reference</span>
         <span class="muted section-subtitle d-block">Computed evaluation summary and anonymized comments for preparing the development plan.</span>
       </span>
       <i data-lucide="chevron-down" class="toggle-icon"></i>

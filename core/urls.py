@@ -1,21 +1,29 @@
 from django.urls import path
 
-from . import views
+from . import views, views_dean_approvals, views_questionnaire, views_report_exports
+from .views_student import dashboard as student_dashboard_views
+from .views_teacher import profile as teacher_profile_views
+from .views_teacher import reports as teacher_report_views
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("landing/", views.home, name="landing"),
     path("profile/", views.user_profile, name="user_profile"),
-    path("teacher/profile/", views.teacher_profile, name="teacher_profile"),
+    path("teacher/profile/", teacher_profile_views.teacher_profile, name="teacher_profile"),
     path("signup/student/", views.signup, name="signup_student"),
     path("signup/", views.signup, name="signup"),
     path("signup/options/email-role/", views.signup_email_role, name="signup_email_role"),
     path("signup/options/departments/", views.signup_departments, name="signup_departments"),
     path("signup/options/courses/", views.signup_courses, name="signup_courses"),
     path("csv-template/<str:template_type>/", views.csv_template_download, name="csv_template_download"),
-    path("student/", views.student_dashboard, name="student_dashboard"),
+    path("student/", student_dashboard_views.student_dashboard, name="student_dashboard"),
     path("teacher/", views.teacher_dashboard, name="teacher_dashboard"),
     path("supervisor/", views.supervisor_dashboard, name="supervisor_dashboard"),
+    path(
+        "supervisor/report-approvals/",
+        views_dean_approvals.dean_report_approval_queue,
+        name="dean_report_approval_queue",
+    ),
     path("superadmin-dashboard/", views.superadmin_dashboard, name="superadmin_dashboard"),
     path("superadmin-dashboard/curriculum-assignments/", views.curriculum_assignment_list, name="curriculum_assignment_list"),
     path("supervisor/evaluate/<int:teacher_id>/", views.supervisor_evaluate_teacher, name="supervisor_evaluate_teacher"),
@@ -92,11 +100,11 @@ urlpatterns = [
     path("admin-dashboard/evaluation-periods/<int:pk>/edit/", views.evaluation_period_edit, name="evaluation_period_edit"),
     path("admin-dashboard/evaluation-periods/<int:pk>/delete/", views.evaluation_period_delete, name="evaluation_period_delete"),
     path("admin-dashboard/evaluation-periods/<int:pk>/toggle-open/", views.evaluation_period_toggle_open, name="evaluation_period_toggle_open"),
-    path("admin-dashboard/questionnaire/", views.questionnaire_list, name="questionnaire_list"),
-    path("admin-dashboard/questionnaire/add/", views.questionnaire_add, name="questionnaire_add"),
-    path("admin-dashboard/questionnaire/load-cmo/", views.questionnaire_load_cmo_defaults, name="questionnaire_load_cmo_defaults"),
-    path("admin-dashboard/questionnaire/<int:pk>/edit/", views.questionnaire_edit, name="questionnaire_edit"),
-    path("admin-dashboard/questionnaire/<int:pk>/delete/", views.questionnaire_delete, name="questionnaire_delete"),
+    path("admin-dashboard/questionnaire/", views_questionnaire.questionnaire_list, name="questionnaire_list"),
+    path("admin-dashboard/questionnaire/add/", views_questionnaire.questionnaire_add, name="questionnaire_add"),
+    path("admin-dashboard/questionnaire/load-cmo/", views_questionnaire.questionnaire_load_cmo_defaults, name="questionnaire_load_cmo_defaults"),
+    path("admin-dashboard/questionnaire/<int:pk>/edit/", views_questionnaire.questionnaire_edit, name="questionnaire_edit"),
+    path("admin-dashboard/questionnaire/<int:pk>/delete/", views_questionnaire.questionnaire_delete, name="questionnaire_delete"),
     path("admin-dashboard/reports/faculty/", views.admin_faculty_reports, name="admin_faculty_reports"),
     path(
         "admin-dashboard/reports/faculty/<int:teacher_id>/",
@@ -133,24 +141,39 @@ urlpatterns = [
         views.admin_teacher_subject_report_export_excel,
         name="admin_teacher_subject_report_export_excel",
     ),
+    path(
+        "admin-dashboard/reports/faculty/<int:teacher_id>/subjects/<int:offering_id>/export/set-detailed-rating/",
+        views_report_exports.admin_teacher_subject_set_detailed_rating_export,
+        name="admin_teacher_subject_set_detailed_rating_export",
+    ),
+    path(
+        "admin-dashboard/reports/faculty/<int:teacher_id>/export/all/",
+        views_report_exports.admin_faculty_report_download_all,
+        name="admin_faculty_report_download_all",
+    ),
+    path(
+        "admin-dashboard/reports/faculty/<int:teacher_id>/export/set-summary/",
+        views_report_exports.admin_faculty_set_summary_export,
+        name="admin_faculty_set_summary_export",
+    ),
     path("teacher/codes/", views.teacher_codes, name="teacher_codes"),
-    path("teacher/reports/ifer/", views.teacher_ifer_report, name="teacher_ifer_report"),
-    path("teacher/reports/ifer/export/pdf/", views.teacher_ifer_report_export_pdf, name="teacher_ifer_report_export_pdf"),
-    path("teacher/reports/ifer/export/<str:annex>/docx/", views.teacher_ifer_report_export_docx, name="teacher_ifer_report_export_docx"),
-    path("teacher/reports/ifer/export/excel/", views.teacher_ifer_report_export_excel, name="teacher_ifer_report_export_excel"),
+    path("teacher/reports/ifer/", teacher_report_views.teacher_ifer_report, name="teacher_ifer_report"),
+    path("teacher/reports/ifer/export/pdf/", views_report_exports.teacher_ifer_report_export_pdf, name="teacher_ifer_report_export_pdf"),
+    path("teacher/reports/ifer/export/<str:annex>/docx/", views_report_exports.teacher_ifer_report_export_docx, name="teacher_ifer_report_export_docx"),
+    path("teacher/reports/ifer/export/excel/", views_report_exports.teacher_ifer_report_export_excel, name="teacher_ifer_report_export_excel"),
     path(
         "teacher/reports/ifer/subjects/<int:offering_id>/export/pdf/",
-        views.teacher_subject_report_export_pdf,
+        views_report_exports.teacher_subject_report_export_pdf,
         name="teacher_subject_report_export_pdf",
     ),
     path(
         "teacher/reports/ifer/subjects/<int:offering_id>/export/excel/",
-        views.teacher_subject_report_export_excel,
+        views_report_exports.teacher_subject_report_export_excel,
         name="teacher_subject_report_export_excel",
     ),
     path("teacher/codes/<int:offering_id>/generate/", views.teacher_generate_code, name="teacher_generate_code"),
     path("teacher/codes/<int:code_id>/disable/", views.teacher_disable_code, name="teacher_disable_code"),
     path("teacher/classes/<int:offering_id>/import-students/", views.teacher_import_students, name="teacher_import_students"),
-    path("student/enter-code/", views.student_enter_code, name="student_enter_code"),
+    path("student/enter-code/", student_dashboard_views.student_enter_code, name="student_enter_code"),
     path("student/evaluate/<int:offering_id>/", views.student_evaluate_offering, name="student_evaluate_offering"),
 ]

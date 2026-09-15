@@ -80,6 +80,11 @@
     font-weight: 900;
     color: #111827;
   }
+  .kpi .value.descriptive-rating-value {
+    font-size: clamp(20px, 2vw, 28px);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
   .kpi .hint {
     margin-top: 5px;
     font-size: 12px;
@@ -223,6 +228,11 @@
       <div class="label">SEF Rating</div>
       <div class="value">{{ ifer.sef_rating|floatformat:2 }}</div>
       <div class="hint">Based on supervisor evaluations</div>
+    </div>
+    <div class="kpi card h-100">
+      <div class="label">Descriptive Rating</div>
+      <div class="value descriptive-rating-value">{{ ifer.descriptive_rating }}</div>
+      <div class="hint">Numerical Rating: {{ ifer.numerical_rating|floatformat:2 }}</div>
     </div>
   </div>
 </div>

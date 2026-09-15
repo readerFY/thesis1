@@ -1,0 +1,210 @@
+{% extends "supervisor/base_supervisor.html" %}
+
+{% block title %}Report Approvals | BISU TES{% endblock %}
+
+{% block content %}
+<style>
+  .approval-shell {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .approval-hero {
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 1.1rem;
+  }
+
+  .approval-hero-head,
+  .approval-title-row,
+  .approval-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .approval-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+
+  .approval-card {
+    min-height: 100%;
+    border-radius: 0.9rem;
+  }
+
+  .approval-card h4 {
+    margin: 0;
+    color: #111827;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .approval-meta {
+    display: grid;
+    gap: 0.35rem;
+    margin-top: 0.8rem;
+    color: #475569;
+    font-size: 0.86rem;
+  }
+
+  .approval-status {
+    margin-top: 0.9rem;
+    padding: 0.75rem;
+    border: 1px solid rgba(129, 0, 123, 0.12);
+    border-radius: 0.75rem;
+    background: #faf5ff;
+    color: #581c87;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .approved-check-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.12);
+    color: #15803d;
+  }
+
+  .approved-check-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .approval-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+
+  .approval-ready-btn {
+    --bs-btn-bg: #16a34a;
+    --bs-btn-border-color: #16a34a;
+    --bs-btn-hover-bg: #15803d;
+    --bs-btn-hover-border-color: #15803d;
+    color: #fff;
+  }
+
+  .pending-approval-btn {
+    --bs-btn-color: #64748b;
+    --bs-btn-bg: #f8fafc;
+    --bs-btn-border-color: #cbd5e1;
+    opacity: 1;
+  }
+
+  @media (max-width: 575.98px) {
+    .approval-actions .btn,
+    .approval-actions form {
+      width: 100%;
+    }
+
+    .approval-actions form .btn {
+      width: 100%;
+    }
+  }
+</style>
+
+<div class="approval-shell">
+  <section class="approval-hero shadow-sm">
+    <div class="approval-hero-head">
+      <div>
+        <h2 class="section-title">Report Approvals</h2>
+        <div class="muted mt-1">
+          Review faculty reports for your college before the secretary releases them.
+        </div>
+      </div>
+      {% include "includes/period_filter_pill.html" with period_filter_options=period_options period_filter_selected_id=selected_period_id %}
+    </div>
+  </section>
+
+  <section class="card shadow-sm">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+      <h3 class="section-title fs-5 mb-0">Approval Queue</h3>
+      <span class="pill badge rounded-pill">{{ approval_pending_count }} pending</span>
+    </div>
+
+    {% if approval_rows %}
+    <div class="approval-grid mt-3">
+      {% for row in approval_rows %}
+      <article class="approval-card card">
+        <div class="approval-title-row">
+          <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+          {% if row.is_approved %}
+          <span class="approved-check-icon" title="Approved" aria-label="Approved">
+            <i data-lucide="check"></i>
+          </span>
+          {% endif %}
+        </div>
+
+        <div class="approval-meta">
+          <div>Course: <b>{{ row.course|default:"-" }}</b></div>
+          <div>SET Rating: <b>{{ row.overall_set_rating|floatformat:2|default:"-" }}</b></div>
+          <div>SEF Rating: <b>{{ row.sef_rating|floatformat:2|default:"-" }}</b></div>
+          <div>Student responses: <b>{{ row.total_students }}</b></div>
+        </div>
+
+        {% if row.approval and row.approval.approved_at %}
+        <div class="approval-status">
+          Approved at {{ row.approval.approved_at|date:"M d, Y h:i A" }}
+        </div>
+        {% elif period and not row.is_set_ready %}
+        <div class="approval-status">Waiting for the secretary to run sentiment analysis.</div>
+        {% elif period and row.is_sentiment_analyzed and not row.has_supervisor_evaluation %}
+        <div class="approval-status">
+          Waiting for chairperson SEF evaluation{% if row.missing_sef_courses %} from {{ row.missing_sef_courses|join:", " }}{% endif %}.
+        </div>
+        {% elif period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
+        <div class="approval-status">Waiting for the chairperson to submit the faculty evaluation and development plan.</div>
+        {% elif period and not row.is_sentiment_analyzed %}
+        <div class="approval-status">Waiting for the secretary to run sentiment analysis.</div>
+        {% elif period and not row.is_viewed_for_approval %}
+        <div class="approval-status">View the report contents first to enable approval.</div>
+        {% endif %}
+
+        <div class="approval-actions">
+          {% if period %}
+          <a
+            class="btn btn-outline-secondary"
+            href="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
+          >
+            View Report
+          </a>
+          {% endif %}
+
+          {% if period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and not row.is_approved and row.is_viewed_for_approval %}
+          <form
+            method="post"
+            action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}?next={{ request.get_full_path|urlencode }}"
+            class="m-0"
+          >
+            {% csrf_token %}
+            <input type="hidden" name="period_id" value="{{ period.id }}" />
+            <button class="btn approval-ready-btn" type="submit">Approve</button>
+          </form>
+          {% elif row.is_approved %}
+          <span class="muted">Already approved</span>
+          {% else %}
+          <button class="btn pending-approval-btn" type="button" disabled>Pending Approval</button>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% include "includes/pagination_controls.html" with page_obj=approval_page_obj total_rows=approval_total_rows pagination_query=approval_pagination_query pagination_page_param=approval_pagination_page_param pagination_label="approval" pagination_aria_label="Report approval pagination" %}
+    {% else %}
+    <div class="muted alert alert-light mb-0 mt-3">No report approvals pending in your scope.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

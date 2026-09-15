@@ -410,7 +410,7 @@
   .preview-kpi-grid {
     margin-top: 12px;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
   }
   .preview-kpi {
@@ -432,6 +432,11 @@
     line-height: 1.05;
     font-weight: 900;
     color: #111827;
+  }
+  .preview-kpi .value.descriptive-rating-value {
+    font-size: clamp(20px, 2vw, 28px);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
   }
   .preview-kpi .hint {
     margin-top: 5px;
@@ -563,19 +568,6 @@
       <div class="value">{{ pending_count }}</div>
     </div>
 
-    {% if supervisor_type == "dean" %}
-    <div class="kpi card h-100">
-      <div class="label">Report Approvals</div>
-      <div class="value">{{ approval_count }}</div>
-      <div class="hint">Instructors awaiting dean approval this period.</div>
-      {% if latest_approval %}
-      <div class="hint">
-        Last approved: {{ latest_approval.approved_at|date:"M d, Y h:i A" }}
-      </div>
-      {% endif %}
-    </div>
-    {% endif %}
-
     <div class="kpi card h-100">
       <div class="label">My Submissions</div>
       <div class="value">{{ submission_count }}</div>
@@ -634,124 +626,6 @@
     {% endif %}
   </section>
 
-  {% if supervisor_type == "dean" %}
-  <section class="card shadow-sm">
-    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-      <h3 class="section-title fs-5 mb-0">Report Approval Queue</h3>
-      <span class="pill badge rounded-pill">{{ approval_pending_count }} pending</span>
-    </div>
-    <div class="muted section-subtitle">
-      Review home-college faculty report previews and approve them before secretary release.
-    </div>
-
-    {% if approval_rows %}
-    <div class="teacher-grid">
-      {% for row in approval_rows %}
-      <div class="faculty-card report-approval-card card h-100">
-        <div class="subject-body">
-        <div class="approval-title-row">
-          <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
-          {% if row.is_approved %}
-          <span class="approved-check-icon" title="Approved" aria-label="Approved">
-            <i data-lucide="check"></i>
-          </span>
-          {% endif %}
-        </div>
-        <div class="teacher-meta">
-          <div>Course: <b>{{ row.course|default:"-" }}</b></div>
-        </div>
-        <span id="preview-status-{{ row.teacher.id }}" class="is-hidden">{% if row.is_viewed_for_approval %}Viewed{% else %}Not yet viewed{% endif %}</span>
-
-        {% if row.approval and row.approval.approved_at %}
-        <div class="approved-at-block">
-          <div class="approved-at-label">Approved at</div>
-          <div class="approved-at-icon" aria-hidden="true">
-            <i data-lucide="calendar-clock"></i>
-          </div>
-          <div class="approved-at-value">
-            {{ row.approval.approved_at|date:"M d, Y" }} / {{ row.approval.approved_at|date:"h:i A" }}
-          </div>
-        </div>
-        {% endif %}
-
-        <div class="teacher-action-row">
-          {% if period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and not row.is_approved %}
-          <div class="approval-action-row">
-            <button
-              type="button"
-              class="btn btn-outline-secondary report-preview-action js-open-report-preview"
-              data-preview-url="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
-              data-teacher-id="{{ row.teacher.id }}"
-              data-teacher-name="{{ row.teacher.get_full_name|default:row.teacher.username|escape }}"
-              title="View Evaluation Report"
-              aria-label="View Evaluation Report"
-            >
-              <i data-lucide="eye"></i>
-            </button>
-            <form
-              id="approve-form-{{ row.teacher.id }}"
-              method="post"
-              action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}?next={{ request.get_full_path|urlencode }}"
-              class="m-0 {% if not row.is_viewed_for_approval %}is-hidden{% endif %}"
-            >
-              {% csrf_token %}
-              <input type="hidden" name="period_id" value="{{ period.id }}" />
-              <button class="btn approval-ready-btn approval-report-btn" type="submit">Approve</button>
-            </form>
-            <button
-              id="approve-disabled-{{ row.teacher.id }}"
-              class="btn pending-approval-btn approval-report-btn {% if row.is_viewed_for_approval %}is-hidden{% endif %}"
-              type="button"
-              disabled
-            >
-              Pending Approval
-            </button>
-          </div>
-          <div
-            id="approve-note-{{ row.teacher.id }}"
-            class="approval-wait-note {% if row.is_viewed_for_approval %}is-hidden{% endif %}"
-            
-          >
-            View the report contents first to enable approval.
-          </div>
-          {% elif row.is_approved %}
-          <span class="muted">Already approved</span>
-          {% elif period and not row.is_set_ready %}
-          <div class="approval-action-row">
-            <button class="btn pending-approval-btn approval-report-btn" type="button" disabled>Pending Approval</button>
-          </div>
-          <div class="approval-wait-note">Waiting for the secretary to run sentiment analysis.</div>
-          {% elif period and row.is_sentiment_analyzed and not row.has_supervisor_evaluation %}
-          <div class="approval-action-row">
-            <button class="btn pending-approval-btn approval-report-btn" type="button" disabled>Pending Approval</button>
-          </div>
-          <div class="approval-wait-note">
-            Waiting for chairperson SEF evaluation{% if row.missing_sef_courses %} from {{ row.missing_sef_courses|join:", " }}{% endif %}.
-          </div>
-          {% elif period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
-          <div class="approval-action-row">
-            <button class="btn pending-approval-btn approval-report-btn" type="button" disabled>Pending Approval</button>
-          </div>
-          <div class="approval-wait-note">Waiting for the chairperson to submit the faculty evaluation and development plan.</div>
-          {% elif period and not row.is_sentiment_analyzed %}
-          <div class="approval-action-row">
-            <button class="btn pending-approval-btn approval-report-btn" type="button" disabled>Pending Approval</button>
-          </div>
-          <div class="approval-wait-note">Waiting for the secretary to run sentiment analysis.</div>
-          {% else %}
-          <span class="muted">No evaluation period selected</span>
-          {% endif %}
-        </div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-    {% include "includes/pagination_controls.html" with page_obj=approval_page_obj total_rows=approval_total_rows pagination_query=approval_pagination_query pagination_page_param=approval_pagination_page_param pagination_label="approval" pagination_aria_label="Report approval pagination" %}
-    {% else %}
-    <div class="muted alert alert-light mb-0 mt-3">No report approvals pending in your scope.</div>
-    {% endif %}
-  </section>
-  {% endif %}
 </div>
 {% endif %}
 
@@ -795,20 +669,20 @@
               {% endif %}
               {% if item.annex_c_download_url or item.annex_d_download_url %}
               <details class="history-download-menu">
-                <summary class="history-icon-btn download-plan" title="Download Annex" aria-label="Choose Annex to Download">
+                <summary class="history-icon-btn download-plan" title="Download Evaluation Report" aria-label="Choose Evaluation Report to Download">
                   <i data-lucide="download"></i>
                 </summary>
                 <div class="history-download-options">
                   {% if item.annex_c_download_url %}
                   <a href="{{ item.annex_c_download_url }}">
                     <i data-lucide="file-text"></i>
-                    Annex C
+                    Individual Faculty Evaluation Report
                   </a>
                   {% endif %}
                   {% if item.annex_d_download_url %}
                   <a href="{{ item.annex_d_download_url }}">
                     <i data-lucide="file-down"></i>
-                    Annex D
+                    Faculty Evaluation and Development Acknowledgment Form
                   </a>
                   {% endif %}
                 </div>
@@ -874,6 +748,11 @@
             <div class="value" id="preview-sef-rating">0.00</div>
             <div class="hint">Based on supervisor evaluations</div>
           </div>
+          <div class="preview-kpi card h-100">
+            <div class="label">Descriptive Rating</div>
+            <div class="value descriptive-rating-value" id="preview-descriptive-rating">-</div>
+            <div class="hint">Numerical Rating: <span id="preview-numerical-rating">0.00</span></div>
+          </div>
         </div>
       </div>
 
@@ -938,6 +817,8 @@
     const contentNode = document.getElementById("report-preview-content");
     const overallSetNode = document.getElementById("preview-overall-set");
     const sefRatingNode = document.getElementById("preview-sef-rating");
+    const descriptiveRatingNode = document.getElementById("preview-descriptive-rating");
+    const numericalRatingNode = document.getElementById("preview-numerical-rating");
     const classTableBody = document.getElementById("preview-class-table-body");
     const sentimentTableBody = document.getElementById("preview-sentiment-table-body");
     const sentimentConfidenceNode = document.getElementById("preview-sentiment-confidence");
@@ -1028,12 +909,13 @@
 
     const applyPreviewCommentFilter = function (filter) {
       if (!commentsList) return;
+      const normalizedFilter = String(filter || "all").trim().toLowerCase();
       const items = Array.from(commentsList.querySelectorAll("[data-comment-sentiment]"));
       const emptyState = commentsList.querySelector(".js-preview-comment-filter-empty");
       let visibleCount = 0;
       items.forEach(function (item) {
-        const sentiment = item.dataset.commentSentiment || "other";
-        const isVisible = filter === "all" || sentiment === filter;
+        const sentiment = String(item.dataset.commentSentiment || "other").trim().toLowerCase();
+        const isVisible = normalizedFilter === "all" || sentiment === normalizedFilter;
         item.hidden = !isVisible;
         if (isVisible) visibleCount += 1;
       });
@@ -1052,11 +934,31 @@
       });
     });
 
+    const resetPreviewCommentTabs = function () {
+      const labels = {
+        all: "All",
+        positive: "Positive",
+        negative: "Negative",
+      };
+      commentFilterTabs.forEach(function (tab) {
+        const filter = String(tab.dataset.previewCommentFilter || "all").trim().toLowerCase();
+        tab.textContent = labels[filter] || filter;
+        tab.classList.toggle("active", filter === "all");
+      });
+    };
+
     const renderPreview = function (payload) {
       const overallSet = Number(payload.overall_set_rating || 0);
       const sefRating = Number(payload.sef_rating || 0);
+      const numericalRating = Number(payload.numerical_rating || 0);
       overallSetNode.textContent = overallSet.toFixed(2);
       sefRatingNode.textContent = sefRating.toFixed(2);
+      if (descriptiveRatingNode) {
+        descriptiveRatingNode.textContent = payload.descriptive_rating || "-";
+      }
+      if (numericalRatingNode) {
+        numericalRatingNode.textContent = numericalRating.toFixed(2);
+      }
 
       const classRows = Array.isArray(payload.rows) ? payload.rows : [];
       const totalStudents = classRows.reduce(function (sum, row) {
@@ -1132,7 +1034,9 @@
         const items = comments
           .map(function (comment) {
             const text = typeof comment === "string" ? comment : comment.text || "";
-            const sentiment = typeof comment === "string" ? "other" : comment.sentiment || "other";
+            const sentiment = String(typeof comment === "string" ? "other" : comment.sentiment || "other")
+              .trim()
+              .toLowerCase();
             return `<li data-comment-sentiment="${escapeHtml(sentiment)}">${escapeHtml(text)}</li>`;
           })
           .join("");
@@ -1146,9 +1050,7 @@
         commentsEmpty.classList.add("is-hidden");
         if (commentFilters) {
           commentFilters.classList.remove("is-hidden");
-          commentFilterTabs.forEach(function (tab) {
-            tab.classList.toggle("active", tab.dataset.previewCommentFilter === "all");
-          });
+          resetPreviewCommentTabs();
         }
         applyPreviewCommentFilter("all");
       }

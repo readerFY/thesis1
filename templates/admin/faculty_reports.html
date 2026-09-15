@@ -96,7 +96,7 @@
     padding: 11px 12px;
     border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     text-align: left;
-    vertical-align: middle;
+    vertical-align: top;
   }
 
   .print-table th {
@@ -120,20 +120,88 @@
     text-decoration: none;
   }
 
-  .faculty-name:hover {
+  .faculty-name:hover,
+  .faculty-report-summary:hover .faculty-name {
     color: var(--p);
   }
 
+  .faculty-report-details {
+    width: 100%;
+  }
+
+  .faculty-report-summary {
+    list-style: none;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    min-height: 22px;
+  }
+
+  .faculty-summary-text {
+    min-width: 0;
+  }
+
+  .faculty-report-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faculty-report-summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid #94a3b8;
+    border-bottom: 2px solid #94a3b8;
+    transform: rotate(45deg) translateY(-2px);
+    transition: transform 0.14s ease, border-color 0.14s ease;
+  }
+
+  .faculty-report-details[open] .faculty-report-summary::after {
+    transform: rotate(225deg) translateY(-1px);
+    border-color: var(--p);
+  }
+
+  .faculty-download-list {
+    margin-top: 9px;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .faculty-download-link {
+    border: 0;
+    background: transparent;
+    color: #475569;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .faculty-download-link:hover {
+    color: var(--p);
+    text-decoration: underline;
+  }
+
   .faculty-meta {
+    display: block;
     margin-top: 3px;
     color: #64748b;
     font-size: 12px;
   }
 
+  .faculty-actions-cell {
+    width: 260px;
+  }
+
   .print-actions {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 8px;
     flex-wrap: wrap;
   }
 
@@ -250,78 +318,97 @@
       <thead>
         <tr>
           <th>Faculty</th>
-          <th>Print Downloads</th>
-          <th>Release</th>
+          <th class="text-end">Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for row in rows %}
         <tr>
           <td>
-            <a
-              class="faculty-name"
-              href="{% url 'admin_faculty_report_detail' row.teacher.id %}{% if period_query or q %}?{% if period_query %}{{ period_query }}{% endif %}{% if period_query and q %}&{% endif %}{% if q %}q={{ q|urlencode }}{% endif %}{% endif %}"
-              title="View {{ row.list_display_name }}"
-            >
-              {{ row.list_display_name }}
-            </a>
-            {% if row.department_label %}
-            <div class="faculty-meta">
-              {{ row.department_label }}{% if row.course_label %} | {{ row.course_label }}{% endif %}
-            </div>
-            {% endif %}
+            <details class="faculty-report-details">
+              <summary class="faculty-report-summary" title="Show downloadable reports for {{ row.list_display_name }}">
+                <span class="faculty-summary-text">
+                  <span class="faculty-name">{{ row.list_display_name }}</span>
+                  {% if row.department_label %}
+                  <span class="faculty-meta">
+                    {{ row.department_label }}{% if row.course_label %} | {{ row.course_label }}{% endif %}
+                  </span>
+                  {% endif %}
+                </span>
+              </summary>
+              {% if period and row.can_download_report %}
+              <div class="faculty-download-list">
+                <a
+                  class="faculty-download-link"
+                  href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Individual Faculty Evaluation Report
+                </a>
+                <a
+                  class="faculty-download-link"
+                  href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Faculty Evaluation and Development Acknowledgment Form
+                </a>
+                <a
+                  class="faculty-download-link"
+                  href="{% url 'admin_faculty_set_summary_export' row.teacher.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  Summary of Average SET Rating
+                </a>
+                {% for subject_row in row.subject_report_rows %}
+                <a
+                  class="faculty-download-link"
+                  href="{% url 'admin_teacher_subject_set_detailed_rating_export' row.teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                >
+                  {{ subject_row.offering.course_code }} - {{ subject_row.offering.course_name }}{% if subject_row.offering.year_level or subject_row.offering.section %} ({{ subject_row.offering.year_level }}{{ subject_row.offering.section }}){% endif %}
+                </a>
+                {% empty %}
+                <span class="print-unavailable">No subject reports available.</span>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="faculty-download-list">
+                <span class="print-unavailable">Complete analysis, SEF, plan, and approval first.</span>
+              </div>
+              {% endif %}
+            </details>
           </td>
-          <td>
+          <td class="faculty-actions-cell">
             {% if period and row.can_download_report %}
             <div class="print-actions">
               <a
                 class="print-download-btn"
-                href="{% url 'admin_faculty_reports_export_docx' 'c' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+                href="{% url 'admin_faculty_report_download_all' row.teacher.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
               >
-                Annex C
+                Download All
               </a>
-              <a
-                class="print-download-btn"
-                href="{% url 'admin_faculty_reports_export_docx' 'd' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              >
-                Annex D
-              </a>
-              <a
-                class="print-download-btn"
-                href="{% url 'admin_faculty_reports_export_pdf' %}?period={{ period.id }}&teacher={{ row.teacher.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
-              >
-                PDF
-              </a>
+              {% if not row.is_report_released %}
+              <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
+                {% csrf_token %}
+                <input type="hidden" name="period_id" value="{{ period.id }}" />
+                <input type="hidden" name="q" value="{{ q }}" />
+                <input type="hidden" name="course" value="{{ course_filter }}" />
+                <button
+                  class="report-icon-btn primary"
+                  type="submit"
+                  title="Send Evaluation Report"
+                  aria-label="Send Evaluation Report"
+                >
+                  <i data-lucide="send"></i>
+                  Send
+                </button>
+              </form>
+              {% endif %}
             </div>
             {% else %}
             <div class="print-unavailable">Complete analysis, SEF, plan, and approval first.</div>
             {% endif %}
           </td>
-          <td>
-            {% if period and row.can_download_report %}
-            <form method="post" action="{% url 'admin_send_evaluation_report' row.teacher.id %}" style="margin: 0">
-              {% csrf_token %}
-              <input type="hidden" name="period_id" value="{{ period.id }}" />
-              <input type="hidden" name="q" value="{{ q }}" />
-              <input type="hidden" name="course" value="{{ course_filter }}" />
-              <button
-                class="report-icon-btn primary"
-                type="submit"
-                title="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-                aria-label="{% if row.is_report_released %}Resend{% else %}Send{% endif %} Evaluation Report"
-              >
-                <i data-lucide="send"></i>
-                {% if row.is_report_released %}Resend{% else %}Send{% endif %}
-              </button>
-            </form>
-            {% else %}
-            <span class="print-unavailable">-</span>
-            {% endif %}
-          </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="3" class="print-unavailable">
+          <td colspan="2" class="print-unavailable">
             {% if q %}
             No faculty matches "<b>{{ q }}</b>".
             {% else %}

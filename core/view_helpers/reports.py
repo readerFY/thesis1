@@ -318,7 +318,6 @@ def build_set_computation_text(total_weighted_set_score, total_students, set_rat
     weighted_text = format_report_numeric(
         total_weighted_set_score,
         decimals=2,
-        use_grouping=True,
         trim_trailing=True,
     )
     if int(total_students or 0) <= 0:
@@ -331,7 +330,7 @@ def build_set_computation_text(total_weighted_set_score, total_students, set_rat
         "Computation: Calculate the overall SET Rating by dividing the total Weighted SET Score "
         "by the total numbers of students. "
         f"In the example above, the total weighted value is {weighted_text} while the total number of "
-        f"students is {int(total_students):,}. Therefore, {weighted_text} \u00f7 {int(total_students):,} = "
+        f"students is {int(total_students)}. Therefore, {weighted_text} \u00f7 {int(total_students)} = "
         f"{float(set_rating or 0.0):.2f}"
     )
 

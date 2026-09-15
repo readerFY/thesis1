@@ -253,16 +253,16 @@ BISU TES{% endblock %} {% block content %}
           <a
             class="btn btn-outline-secondary report-export-btn"
             href="{% url 'teacher_ifer_report_export_docx' 'c' %}{% if period %}?period={{ period.id }}{% endif %}"
-            aria-label="Export Annex C Word"
-            title="Export Annex C Word"
+            aria-label="Export Individual Faculty Evaluation Report Word"
+            title="Export Individual Faculty Evaluation Report Word"
           >
             <i data-lucide="file-text"></i>
           </a>
           <a
             class="btn btn-outline-secondary report-export-btn"
             href="{% url 'teacher_ifer_report_export_docx' 'd' %}{% if period %}?period={{ period.id }}{% endif %}"
-            aria-label="Export Development Plan Word"
-            title="Export Development Plan Word"
+            aria-label="Export Faculty Evaluation and Development Acknowledgment Form Word"
+            title="Export Faculty Evaluation and Development Acknowledgment Form Word"
           >
             <i data-lucide="clipboard-check"></i>
           </a>

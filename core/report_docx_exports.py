@@ -16,6 +16,7 @@ TEMPLATE_DIR = Path(settings.BASE_DIR) / "core" / "report_templates"
 ANNEX_TEMPLATES = {
     "c": TEMPLATE_DIR / "annexC.docx",
     "d": TEMPLATE_DIR / "annexD.docx",
+    "set_summary": TEMPLATE_DIR / "set_summary.docx",
 }
 
 
@@ -181,7 +182,7 @@ def build_annex_docx_context(teacher, period, ifer, development_plan=None, appro
                 "year_section": f"{year_level}{section}" if (year_level or section) else "-",
                 "student_count": int(row.get("num_students") or 0),
                 "average_set": _format_number(row.get("avg_set_rating"), trim=True),
-                "weighted_score": _format_number(row.get("weighted_set_score"), use_grouping=True, trim=True),
+                "weighted_score": _format_number(row.get("weighted_set_score"), trim=True),
             }
         )
 
@@ -232,7 +233,6 @@ def build_annex_docx_context(teacher, period, ifer, development_plan=None, appro
         "total_students": int(ifer.get("total_students") or 0),
         "total_weighted_score": _format_number(
             ifer.get("total_weighted_set_score"),
-            use_grouping=True,
             trim=True,
         ),
         "overall_set_rating": _format_number(set_rating),

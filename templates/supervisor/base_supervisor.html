@@ -548,12 +548,23 @@
             <i data-lucide="list-checks" class="nav-icon"></i>
             <span class="nav-label">Curriculum Assignment</span>
           </a>
+          {% endif %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" or assignment.role.role_name == "supervisor" and assignment.supervisor_type == "dean" %}
           <a
             href="{% url 'supervisor_development_plan_list' %}"
             class="nav-link {% if active == 'annex_d' %}active{% endif %}"
           >
             <i data-lucide="clipboard-list" class="nav-icon"></i>
             <span class="nav-label">Development Plan</span>
+          </a>
+          {% endif %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "dean" %}
+          <a
+            href="{% url 'dean_report_approval_queue' %}"
+            class="nav-link {% if active == 'report_approvals' %}active{% endif %}"
+          >
+            <i data-lucide="clipboard-check" class="nav-icon"></i>
+            <span class="nav-label">Report Approvals</span>
           </a>
           {% endif %}
           {% endfor %}
@@ -631,12 +642,23 @@
             <i data-lucide="list-checks" class="nav-icon"></i>
             <span>Curriculum Assignment</span>
           </a>
+          {% endif %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "chairperson" or assignment.role.role_name == "supervisor" and assignment.supervisor_type == "dean" %}
           <a
             href="{% url 'supervisor_development_plan_list' %}"
             class="nav-link {% if active == 'annex_d' %}active{% endif %}"
           >
             <i data-lucide="clipboard-list" class="nav-icon"></i>
             <span>Development Plan</span>
+          </a>
+          {% endif %}
+          {% if assignment.role.role_name == "supervisor" and assignment.supervisor_type == "dean" %}
+          <a
+            href="{% url 'dean_report_approval_queue' %}"
+            class="nav-link {% if active == 'report_approvals' %}active{% endif %}"
+          >
+            <i data-lucide="clipboard-check" class="nav-icon"></i>
+            <span>Report Approvals</span>
           </a>
           {% endif %}
           {% endfor %}

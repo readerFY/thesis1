@@ -173,6 +173,14 @@
           >
             <i data-lucide="table"></i>
           </a>
+          <a
+            class="report-icon-btn"
+            href="{% url 'admin_teacher_subject_set_detailed_rating_export' teacher.id subject_row.offering.id %}?period={{ period.id }}{% if selected_academic_year %}&academic_year={{ selected_academic_year|urlencode }}{% endif %}{% if selected_semester %}&semester={{ selected_semester|urlencode }}{% endif %}"
+            title="Download Detailed SET Rating"
+            aria-label="Download Detailed SET Rating"
+          >
+            <i data-lucide="sheet"></i>
+          </a>
           {% endif %}
         </div>
       </div>
