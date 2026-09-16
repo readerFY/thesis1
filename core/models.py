@@ -9,7 +9,7 @@ from django.utils import timezone
 ROLE_NAME_CHOICES = (
     ("student", "Student"),
     ("teacher", "Instructor"),
-    ("admin", "Secretary/Admin"),
+    ("admin", "Secretary"),
     ("supervisor", "Supervisor"),
     ("superadmin", "Superadmin"),
 )
@@ -813,6 +813,7 @@ class UserProfile(models.Model):
         ("college_university_professor", "College/University Professor"),
     )
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    middle_name = models.CharField(max_length=150, blank=True, default="")
     student_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     faculty_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     supervisor_type = models.CharField(
@@ -953,7 +954,7 @@ class AllowedEmail(models.Model):
     ROLE_CHOICES = (
         ("student", "Student"),
         ("teacher", "Instructor"),
-        ("admin", "Admin/Secretary"),
+        ("admin", "Secretary"),
         ("supervisor", "Supervisor/Dean/Chair"),
         ("superadmin", "Superadmin"),
     )

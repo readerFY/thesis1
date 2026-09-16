@@ -510,6 +510,14 @@
           </div>
 
           <div class="field-wrap">
+            <label for="{{ form.middle_name.id_for_label }}">Middle Name</label>
+            {{ form.middle_name }}
+            {% if form.middle_name.errors %}
+            <div class="field-error">{{ form.middle_name.errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="field-wrap">
             <label for="{{ form.last_name.id_for_label }}">Last Name</label>
             {{ form.last_name }}
             {% if form.last_name.errors %}

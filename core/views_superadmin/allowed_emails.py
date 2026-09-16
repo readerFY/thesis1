@@ -138,6 +138,7 @@ def allowed_email_list(request):
         row.is_registered_live = bool(matched_user)
         row.user_username = matched_user.username if matched_user else ""
         row.user_first_name = matched_user.first_name if matched_user else ""
+        row.user_middle_name = matched_profile.middle_name if matched_profile and matched_profile.middle_name else ""
         row.user_last_name = matched_user.last_name if matched_user else ""
         row.user_registered_at = matched_user.date_joined if matched_user else None
         row.user_college = matched_profile.college.name if matched_profile and matched_profile.college else ""
@@ -251,7 +252,7 @@ def allowed_email_edit(request, pk):
     actor_college = _admin_actor_college(request.user) if actor_role == "admin" else None
     allowed_role_values = _allowed_email_role_values_for_actor(request.user)
     if obj.allowed_type not in allowed_role_values:
-        messages.error(request, "Only superadmin can manage admin and superadmin accounts.")
+        messages.error(request, "Only superadmin can manage secretary and superadmin accounts.")
         return redirect("allowed_email_list")
 
     matched_user = User.objects.filter(email__iexact=(obj.email or "").strip()).select_related("userprofile").first()

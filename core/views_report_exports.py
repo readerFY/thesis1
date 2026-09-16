@@ -13,6 +13,7 @@ from django.urls import reverse
 from .exports.set_detailed_rating import SetDetailedRatingExportError, build_set_detailed_rating_workbook
 from .models import CourseOffering, EvaluationReportApproval, Feedback
 from .report_docx_exports import build_annex_docx_context, render_annex_docx
+from .view_helpers.names import formal_user_full_name
 from .view_helpers.roles import access_required
 from .views import (
     _admin_actor_college,
@@ -242,7 +243,7 @@ def teacher_subject_report_export_pdf(request, offering_id):
     positive_count = feedbacks.filter(predicted_label__iexact="positive").count()
     negative_count = feedbacks.filter(predicted_label__iexact="negative").count()
 
-    teacher_name = request.user.get_full_name() or request.user.username
+    teacher_name = formal_user_full_name(request.user)
     subject_name = f"{offering.course_code} - {offering.course_name}"
     semester_label = offering.get_semester_display()
     period_label = _period_label(period)
@@ -342,7 +343,7 @@ def teacher_subject_report_export_excel(request, offering_id):
     positive_count = feedbacks.filter(predicted_label__iexact="positive").count()
     negative_count = feedbacks.filter(predicted_label__iexact="negative").count()
 
-    teacher_name = request.user.get_full_name() or request.user.username
+    teacher_name = formal_user_full_name(request.user)
     subject_name = f"{offering.course_code} - {offering.course_name}"
     semester_label = offering.get_semester_display()
     period_label = _period_label(period)

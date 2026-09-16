@@ -136,7 +136,7 @@
                 {% endif %}
 
                 <div class="row g-3">
-                  <div class="col-12 col-md-6">
+                  <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold text-uppercase text-secondary" for="{{ form.first_name.id_for_label }}">
                       First Name
                     </label>
@@ -144,7 +144,15 @@
                     {{ form.first_name.errors }}
                   </div>
 
-                  <div class="col-12 col-md-6">
+                  <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-uppercase text-secondary" for="{{ form.middle_name.id_for_label }}">
+                      Middle Name
+                    </label>
+                    {{ form.middle_name }}
+                    {{ form.middle_name.errors }}
+                  </div>
+
+                  <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold text-uppercase text-secondary" for="{{ form.last_name.id_for_label }}">
                       Last Name
                     </label>

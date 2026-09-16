@@ -6,7 +6,8 @@ DEFAULT_PAGE_SIZE = 20
 
 def paginate(request, rows, per_page=DEFAULT_PAGE_SIZE, page_param="page"):
     paginator = Paginator(rows, per_page)
-    page_obj = paginator.get_page(request.GET.get(page_param))
+    page_number = request.GET.get(page_param) or request.POST.get(page_param)
+    page_obj = paginator.get_page(page_number)
     pagination_params = request.GET.copy()
     pagination_params.pop(page_param, None)
     if page_param != "page":

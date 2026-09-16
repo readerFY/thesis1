@@ -144,6 +144,7 @@
       <input type="hidden" name="course" value="{{ course_filter }}" />
       <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
       <input type="hidden" name="q" value="{{ q }}" />
+      <input type="hidden" name="page" value="{{ page_obj.number }}" />
       <div class="table-responsive">
         <table class="assignment-table table table-hover align-middle">
           <thead>
@@ -178,6 +179,8 @@
           </tbody>
         </table>
       </div>
+
+      {% include "includes/pagination_controls.html" with page_obj=page_obj total_rows=total_rows pagination_query=pagination_query pagination_page_param=pagination_page_param pagination_label="assignment" pagination_aria_label="Curriculum assignment pagination" %}
 
       <div class="mt-3">
         <button class="btn btn-primary" type="submit">Save Assignments</button>

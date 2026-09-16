@@ -224,7 +224,7 @@
   }
 
   .user-name-cell {
-    font-weight: 800;
+    font-weight: 400;
     color: var(--p);
   }
 
@@ -232,39 +232,7 @@
     display: block;
     margin-top: 2px;
     font-size: 12px;
-    font-weight: 600;
-  }
-
-  .user-detail-grid {
-    margin-top: 8px;
-    border-top: 1px solid #e2e8f0;
-  }
-
-  .user-detail-item {
-    display: grid;
-    grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-    padding: 7px 0;
-    border-bottom: 1px solid #eef2f7;
-  }
-
-  .user-detail-item .edit-label {
-    margin: 0;
-    padding-top: 2px;
-  }
-
-  .user-detail-value {
-    color: #0f172a;
     font-weight: 400;
-    line-height: 1.25;
-    word-break: break-word;
-  }
-
-  .modal-head-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
   }
 
   .icon-btn.view {
@@ -275,6 +243,21 @@
 
   .icon-btn.view:hover {
     background: #e0f2fe;
+  }
+
+  #userManagementModal .modal-content {
+    max-height: calc(100vh - 3.5rem);
+  }
+
+  #userManagementForm {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: inherit;
+  }
+
+  #userManagementModal .modal-body {
+    overflow-y: auto;
   }
 
   .user-pagination {
@@ -325,10 +308,6 @@
       text-align: center;
     }
 
-    .user-detail-item {
-      grid-template-columns: 1fr;
-      gap: 4px;
-    }
   }
 </style>
 <div class="card">
@@ -365,7 +344,7 @@
           <option value="student" {% if role_filter == "student" %}selected{% endif %}>Student</option>
           <option value="teacher" {% if role_filter == "teacher" %}selected{% endif %}>Instructor</option>
           <option value="supervisor" {% if role_filter == "supervisor" %}selected{% endif %}>Supervisor</option>
-          <option value="admin" {% if role_filter == "admin" %}selected{% endif %}>Admin</option>
+          <option value="admin" {% if role_filter == "admin" %}selected{% endif %}>Secretary</option>
           <option value="superadmin" {% if role_filter == "superadmin" %}selected{% endif %}>Superadmin</option>
         </select>
       </div>
@@ -449,8 +428,29 @@
             <div class="user-mgmt-actions">
               <button
                 type="button"
-                class="icon-btn view js-open-modal"
-                data-modal-target="view-user-{{ r.pk }}"
+                class="icon-btn view js-open-user-modal"
+                data-edit-url="{% url 'allowed_email_edit' r.pk %}"
+                data-can-edit="{% if can_manage_privileged_roles or r.allowed_type != "admin" and r.allowed_type != "superadmin" %}1{% else %}0{% endif %}"
+                data-is-registered="{% if r.is_registered_live %}1{% else %}0{% endif %}"
+                data-email="{{ r.email|default:''|escape }}"
+                data-role="{{ r.allowed_type|default:''|escape }}"
+                data-role-label="{{ r.get_allowed_type_display|default:''|escape }}"
+                data-supervisor-type="{{ r.user_supervisor_type|default:''|escape }}"
+                data-username="{{ r.user_username|default:''|escape }}"
+                data-first-name="{{ r.user_first_name|default:''|escape }}"
+                data-middle-name="{{ r.user_middle_name|default:''|escape }}"
+                data-last-name="{{ r.user_last_name|default:''|escape }}"
+                data-student-id="{{ r.user_student_id|default:''|escape }}"
+                data-faculty-id="{{ r.user_faculty_id|default:''|escape }}"
+                data-faculty-rank="{{ r.user_faculty_rank_value|default:''|escape }}"
+                data-faculty-rank-label="{{ r.user_faculty_rank|default:''|escape }}"
+                data-college-id="{{ r.user_college_id|default:''|escape }}"
+                data-college="{{ r.user_college|default:''|escape }}"
+                data-department-id="{{ r.user_department_id|default:''|escape }}"
+                data-department="{{ r.user_department|default:''|escape }}"
+                data-course-id="{{ r.user_course_id|default:''|escape }}"
+                data-course="{{ r.user_course|default:''|escape }}"
+                data-registered-at='{% if r.user_registered_at %}{{ r.user_registered_at|date:"M d, Y h:i A"|escape }}{% endif %}'
                 title="View"
               >
                 <i data-lucide="eye"></i>
@@ -586,314 +586,134 @@ secretary@bisu.edu.ph,admin</pre>
   </div>
 </div>
 
-{% for r in rows %}
-<div class="edit-modal" id="view-user-{{ r.pk }}" aria-hidden="true">
-  <div class="edit-modal-card modal-medium" role="dialog" aria-modal="true" aria-labelledby="view-user-title-{{ r.pk }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="view-user-title-{{ r.pk }}">User Information</h3>
-      <div class="modal-head-actions">
-        {% if can_manage_privileged_roles or r.allowed_type != "admin" and r.allowed_type != "superadmin" %}
-        <button
-          type="button"
-          class="icon-btn edit js-open-modal"
-          data-modal-target="edit-user-{{ r.pk }}"
-          title="Edit"
-        >
-          <i data-lucide="pencil"></i>
-        </button>
-        {% else %}
-        <button
-          type="button"
-          class="icon-btn edit"
-          title="Only superadmin can manage admin and superadmin accounts"
-          disabled
-        >
-          <i data-lucide="lock"></i>
-        </button>
-        {% endif %}
-        <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
-      </div>
-    </div>
-
-    <p class="edit-modal-hint">Review user registration and profile details.</p>
-
-    <div class="user-detail-grid">
-      <div class="user-detail-item">
-        <span class="edit-label">Name</span>
-        <div class="user-detail-value">
-          {% if r.user_last_name or r.user_first_name %}
-            {{ r.user_last_name|default:"" }}{% if r.user_first_name %}, {{ r.user_first_name }}{% endif %}
-          {% else %}
-            -
-          {% endif %}
+<div class="modal fade" id="userManagementModal" tabindex="-1" aria-labelledby="userManagementModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" id="userManagementForm" class="js-user-management-form">
+        {% csrf_token %}
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title text-primary fw-bold" id="userManagementModalLabel">User Information</h5>
+            <div class="small text-secondary" id="userManagementModalHint">Review user registration and profile details.</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Username</span>
-        <div class="user-detail-value">{{ r.user_username|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Authorized Role</span>
-        <div class="user-detail-value">{{ r.get_allowed_type_display }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Registered</span>
-        <div class="user-detail-value">
-          {% if r.is_registered_live %}
-          <span class="registered-indicator registered-yes" title="Registered" role="img" aria-label="Registered">
-            <i data-lucide="circle-check"></i>
-          </span>
-          Registered
-          {% else %}
-          <span class="registered-indicator registered-no" title="Not Registered" role="img" aria-label="Not Registered">
-            <i data-lucide="circle-x"></i>
-          </span>
-          Not Registered
-          {% endif %}
-        </div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Email</span>
-        <div class="user-detail-value">{{ r.email }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Student ID</span>
-        <div class="user-detail-value">{{ r.user_student_id|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Faculty ID</span>
-        <div class="user-detail-value">{{ r.user_faculty_id|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Registered At</span>
-        <div class="user-detail-value">
-          {% if r.user_registered_at %}
-            {{ r.user_registered_at|date:"M d, Y h:i A" }}
-          {% else %}
-            -
-          {% endif %}
-        </div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">College</span>
-        <div class="user-detail-value">{{ r.user_college|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Department</span>
-        <div class="user-detail-value">{{ r.user_department|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Course</span>
-        <div class="user-detail-value">{{ r.user_course|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Faculty Rank</span>
-        <div class="user-detail-value">{{ r.user_faculty_rank|default:"-" }}</div>
-      </div>
-      <div class="user-detail-item">
-        <span class="edit-label">Supervisor Type</span>
-        <div class="user-detail-value">{{ r.user_supervisor_type|default:"-" }}</div>
-      </div>
-    </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Account Information</h6>
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label" for="um-email">Email</label>
+              <input class="form-control" id="um-email" type="email" name="email" required />
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label" for="um-role">Authorized Role</label>
+              <select class="form-select" id="um-role" name="allowed_type" required>
+                {% for value, label in allowed_roles %}
+                <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label" for="um-registered-status">Registered Status</label>
+              <input class="form-control" id="um-registered-status" type="text" readonly disabled />
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label" for="um-registered-at">Registered At</label>
+              <input class="form-control" id="um-registered-at" type="text" readonly disabled />
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label" for="um-username">Username</label>
+              <input class="form-control" id="um-username" type="text" name="username" />
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label" for="um-supervisor-type">Supervisor Type</label>
+              <select class="form-select" id="um-supervisor-type" name="supervisor_type">
+                <option value="">Select Supervisor Type</option>
+                <option value="chairperson">Chairperson</option>
+                <option value="dean">Dean</option>
+              </select>
+            </div>
 
-    <div class="edit-actions">
-      <button type="button" class="btn btn-outline-secondary js-modal-close">Close</button>
+            <div class="col-12 mt-4">
+              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Personal Information</h6>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-first-name">First Name</label>
+              <input class="form-control" id="um-first-name" type="text" name="first_name" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-middle-name">Middle Name</label>
+              <input class="form-control" id="um-middle-name" type="text" name="middle_name" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-last-name">Last Name</label>
+              <input class="form-control" id="um-last-name" type="text" name="last_name" />
+            </div>
+
+            <div class="col-12 mt-4">
+              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Institutional Information</h6>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-college">College</label>
+              <select id="um-college" class="form-select js-modal-college-select" name="college">
+                <option value="">Select College</option>
+                {% for college in colleges %}
+                <option value="{{ college.pk }}">{{ college.name }}{% if college.code %} ({{ college.code }}){% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-department">Department</label>
+              <select id="um-department" class="form-select js-modal-department-select" name="department">
+                <option value="">Select Department</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-course">Course</label>
+              <select id="um-course" class="form-select js-modal-course-select" name="course">
+                <option value="">Select Course</option>
+              </select>
+            </div>
+
+            <div class="col-12 mt-4">
+              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Assignment Information</h6>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-student-id">Student ID</label>
+              <input class="form-control" id="um-student-id" type="text" name="student_id" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-faculty-id">Faculty ID</label>
+              <input class="form-control" id="um-faculty-id" type="text" name="faculty_id" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-faculty-rank">Faculty Rank</label>
+              <select id="um-faculty-rank" class="form-select" name="faculty_rank">
+                <option value="">Select Faculty Rank</option>
+                {% for value, label in faculty_rank_choices %}
+                <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-primary" id="userManagementEditButton">Edit</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="userManagementCloseButton">Close</button>
+          <button type="button" class="btn btn-outline-secondary d-none" id="userManagementCancelButton">Cancel</button>
+          <button type="submit" class="btn btn-primary d-none" id="userManagementSaveButton">Save Changes</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
-
-<div class="edit-modal" id="edit-user-{{ r.pk }}" aria-hidden="true">
-  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-user-title-{{ r.pk }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="edit-user-title-{{ r.pk }}">Edit User Information</h3>
-      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
-    </div>
-
-    {% if not r.is_registered_live and r.allowed_type == "student" %}
-    <p class="edit-modal-hint">
-      This email is not yet registered. Only <b>Email</b> and <b>Role</b> can be edited until the user signs up.
-    </p>
-    {% elif not r.is_registered_live and r.allowed_type != "student" %}
-    <p class="edit-modal-hint">
-      No linked account yet. Set <b>Username</b>, <b>First Name</b>, and <b>Last Name</b> to create an account for this role.
-    </p>
-    {% else %}
-    <p class="edit-modal-hint">Update authorized email and account details.</p>
-    {% endif %}
-
-    <form method="post" action="{% url 'allowed_email_edit' r.pk %}" class="js-user-edit-form">
-      {% csrf_token %}
-
-      <div class="row g-3">
-        <div class="col-md-4">
-          <label class="edit-label" for="user-email-{{ r.pk }}">Email</label>
-          <input class="form-control" id="user-email-{{ r.pk }}" type="email" name="email" value="{{ r.email }}" required />
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-role-{{ r.pk }}">Role</label>
-          <select class="form-select" id="user-role-{{ r.pk }}" name="allowed_type" required>
-            {% for value, label in allowed_roles %}
-            <option value="{{ value }}" {% if r.allowed_type == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-supervisor-type-{{ r.pk }}">Supervisor Type</label>
-          <select
-            class="form-select"
-            id="user-supervisor-type-{{ r.pk }}"
-            name="supervisor_type"
-            {% if r.allowed_type != "supervisor" %}disabled{% endif %}
-          >
-            <option value="">Select Supervisor Type</option>
-            <option value="chairperson" {% if r.user_supervisor_type == "chairperson" %}selected{% endif %}>Chairperson</option>
-            <option value="dean" {% if r.user_supervisor_type == "dean" %}selected{% endif %}>Dean</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="row g-3 mt-1">
-        <div class="col-md-4">
-          <label class="edit-label" for="user-username-{{ r.pk }}">Username</label>
-          <input
-            class="form-control"
-            id="user-username-{{ r.pk }}"
-            type="text"
-            name="username"
-            value="{{ r.user_username }}"
-            {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
-          />
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-first-name-{{ r.pk }}">First Name</label>
-          <input
-            class="form-control"
-            id="user-first-name-{{ r.pk }}"
-            type="text"
-            name="first_name"
-            value="{{ r.user_first_name }}"
-            {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
-          />
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-last-name-{{ r.pk }}">Last Name</label>
-          <input
-            class="form-control"
-            id="user-last-name-{{ r.pk }}"
-            type="text"
-            name="last_name"
-            value="{{ r.user_last_name }}"
-            {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
-          />
-        </div>
-      </div>
-
-      <div class="row g-3 mt-1">
-        <div class="col-md-4">
-          <label class="edit-label" for="user-student-id-{{ r.pk }}">Student ID</label>
-          <input
-            class="form-control"
-            id="user-student-id-{{ r.pk }}"
-            type="text"
-            name="student_id"
-            value="{{ r.user_student_id }}"
-            {% if r.allowed_type != "student" or not r.is_registered_live %}disabled{% endif %}
-          />
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-faculty-id-{{ r.pk }}">Faculty ID</label>
-          <input
-            class="form-control"
-            id="user-faculty-id-{{ r.pk }}"
-            type="text"
-            name="faculty_id"
-            value="{{ r.user_faculty_id }}"
-            {% if r.allowed_type != "teacher" and r.allowed_type != "supervisor" %}disabled{% endif %}
-          />
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-faculty-rank-{{ r.pk }}">Faculty Rank</label>
-          <select
-            id="user-faculty-rank-{{ r.pk }}"
-            class="form-select"
-            name="faculty_rank"
-            {% if r.allowed_type != "teacher" and r.allowed_type != "supervisor" %}disabled{% endif %}
-          >
-            <option value="">Select Faculty Rank</option>
-            {% for value, label in faculty_rank_choices %}
-            <option value="{{ value }}" {% if r.user_faculty_rank_value == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-
-      <div class="row g-3 mt-1">
-        <div class="col-md-4">
-          <label class="edit-label" for="user-college-{{ r.pk }}">College</label>
-          <select
-            id="user-college-{{ r.pk }}"
-            class="form-select js-college-select"
-            name="college"
-            {% if r.allowed_type == "student" and not r.is_registered_live or r.allowed_type != "student" and r.allowed_type != "teacher" and r.allowed_type != "admin" and r.allowed_type != "supervisor" %}disabled{% endif %}
-          >
-            <option value="">Select College</option>
-            {% for college in colleges %}
-            <option value="{{ college.pk }}" {% if college.pk == r.user_college_id %}selected{% endif %}>
-              {{ college.name }}{% if college.code %} ({{ college.code }}){% endif %}
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-department-{{ r.pk }}">Department</label>
-          <select
-            id="user-department-{{ r.pk }}"
-            class="form-select js-department-select"
-            name="department"
-            data-selected-value="{{ r.user_department_id }}"
-            {% if r.allowed_type == "student" and not r.is_registered_live or r.allowed_type != "student" and r.allowed_type != "teacher" and r.allowed_type != "admin" and r.allowed_type != "supervisor" %}disabled{% endif %}
-          >
-            {% if r.user_department_id %}
-            <option value="{{ r.user_department_id }}" selected>{{ r.user_department }}</option>
-            {% else %}
-            <option value="">Select Department</option>
-            {% endif %}
-          </select>
-        </div>
-        <div class="col-md-4">
-          <label class="edit-label" for="user-course-{{ r.pk }}">Course</label>
-          <select
-            id="user-course-{{ r.pk }}"
-            class="form-select js-course-select"
-            name="course"
-            data-selected-value="{{ r.user_course_id }}"
-            {% if r.allowed_type == "student" and not r.is_registered_live or r.allowed_type != "student" and r.allowed_type != "teacher" and r.allowed_type != "admin" and r.allowed_type != "supervisor" %}disabled{% endif %}
-          >
-            {% if r.user_course_id %}
-            <option value="{{ r.user_course_id }}" selected>{{ r.user_course }}</option>
-            {% else %}
-            <option value="">Select Course</option>
-            {% endif %}
-          </select>
-        </div>
-      </div>
-
-      <div class="edit-actions">
-        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
-        <button class="btn btn-primary" type="submit">Save</button>
-      </div>
-    </form>
-  </div>
-</div>
-{% endfor %}
-
 <script>
   (function () {
     const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
     const modals = Array.from(document.querySelectorAll(".edit-modal"));
     if (!openButtons.length || !modals.length) return;
-
-    const initializedForms = new WeakSet();
 
     const closeModal = (modal) => {
       modal.classList.remove("show");
@@ -999,98 +819,6 @@ secretary@bisu.edu.ph,admin</pre>
 
     initializeListFilters();
 
-    const initializeDependentSelects = (form) => {
-      if (!form || initializedForms.has(form)) return;
-
-      const collegeSelect = form.querySelector(".js-college-select");
-      const departmentSelect = form.querySelector(".js-department-select");
-      const courseSelect = form.querySelector(".js-course-select");
-
-      if (!collegeSelect || !departmentSelect || !courseSelect) {
-        initializedForms.add(form);
-        return;
-      }
-      if (collegeSelect.disabled || departmentSelect.disabled || courseSelect.disabled) {
-        initializedForms.add(form);
-        return;
-      }
-
-      const loadDepartments = async (collegeId, selectedDepartmentId) => {
-        if (!collegeId) {
-          setPlaceholder(departmentSelect, "Select Department");
-          setPlaceholder(courseSelect, "Select Course");
-          return;
-        }
-
-        try {
-          const response = await fetch(
-            `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
-          );
-          const data = await response.json();
-          fillOptions(
-            departmentSelect,
-            data.results || [],
-            selectedDepartmentId,
-            "Select Department",
-          );
-          if (!selectedDepartmentId) {
-            setPlaceholder(courseSelect, "Select Course");
-          }
-        } catch (error) {
-          setPlaceholder(departmentSelect, "Select Department");
-          setPlaceholder(courseSelect, "Select Course");
-        }
-      };
-
-      const loadCourses = async (departmentId, selectedCourseId) => {
-        if (!departmentId) {
-          setPlaceholder(courseSelect, "Select Course");
-          return;
-        }
-
-        try {
-          const response = await fetch(
-            `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
-          );
-          const data = await response.json();
-          fillOptions(
-            courseSelect,
-            data.results || [],
-            selectedCourseId,
-            "Select Course",
-          );
-        } catch (error) {
-          setPlaceholder(courseSelect, "Select Course");
-        }
-      };
-
-      const initialDepartmentId = departmentSelect.dataset.selectedValue || "";
-      const initialCourseId = courseSelect.dataset.selectedValue || "";
-
-      collegeSelect.addEventListener("change", function () {
-        loadDepartments(collegeSelect.value, "");
-      });
-
-      departmentSelect.addEventListener("change", function () {
-        loadCourses(departmentSelect.value, "");
-      });
-
-      if (collegeSelect.value) {
-        loadDepartments(collegeSelect.value, initialDepartmentId).then(() => {
-          if (initialDepartmentId) {
-            loadCourses(initialDepartmentId, initialCourseId);
-          } else if (departmentSelect.value) {
-            loadCourses(departmentSelect.value, initialCourseId);
-          }
-        });
-      } else {
-        setPlaceholder(departmentSelect, "Select Department");
-        setPlaceholder(courseSelect, "Select Course");
-      }
-
-      initializedForms.add(form);
-    };
-
     openButtons.forEach((button) => {
       button.addEventListener("click", function () {
         const modalId = button.dataset.modalTarget;
@@ -1102,9 +830,6 @@ secretary@bisu.edu.ph,admin</pre>
             closeModal(openModal);
           }
         });
-
-        const form = modal.querySelector(".js-user-edit-form");
-        initializeDependentSelects(form);
 
         modal.classList.add("show");
         modal.setAttribute("aria-hidden", "false");
@@ -1138,6 +863,252 @@ secretary@bisu.edu.ph,admin</pre>
       });
     });
   })();
+
+  const initializeUserManagementModal = () => {
+    const modalElement = document.getElementById("userManagementModal");
+    const form = document.getElementById("userManagementForm");
+    if (!modalElement || !form || !window.bootstrap) return;
+
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+    const title = document.getElementById("userManagementModalLabel");
+    const hint = document.getElementById("userManagementModalHint");
+    const editButton = document.getElementById("userManagementEditButton");
+    const closeButton = document.getElementById("userManagementCloseButton");
+    const cancelButton = document.getElementById("userManagementCancelButton");
+    const saveButton = document.getElementById("userManagementSaveButton");
+
+    const fields = {
+      email: document.getElementById("um-email"),
+      role: document.getElementById("um-role"),
+      registeredStatus: document.getElementById("um-registered-status"),
+      registeredAt: document.getElementById("um-registered-at"),
+      username: document.getElementById("um-username"),
+      supervisorType: document.getElementById("um-supervisor-type"),
+      firstName: document.getElementById("um-first-name"),
+      middleName: document.getElementById("um-middle-name"),
+      lastName: document.getElementById("um-last-name"),
+      college: document.getElementById("um-college"),
+      department: document.getElementById("um-department"),
+      course: document.getElementById("um-course"),
+      studentId: document.getElementById("um-student-id"),
+      facultyId: document.getElementById("um-faculty-id"),
+      facultyRank: document.getElementById("um-faculty-rank"),
+    };
+
+    let activeData = {};
+    let currentMode = "view";
+
+    const setPlaceholder = (select, text) => {
+      select.innerHTML = "";
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = text;
+      select.appendChild(option);
+    };
+
+    const fillOptions = (select, rows, selectedValue, placeholderText, fallbackLabel) => {
+      setPlaceholder(select, placeholderText);
+      let found = !selectedValue;
+      rows.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id;
+        option.textContent = row.code ? `${row.code} - ${row.name}` : row.name;
+        if (String(selectedValue || "") === String(row.id)) {
+          option.selected = true;
+          found = true;
+        }
+        select.appendChild(option);
+      });
+      if (!found && selectedValue) {
+        const option = document.createElement("option");
+        option.value = selectedValue;
+        option.textContent = fallbackLabel || "Selected item";
+        option.selected = true;
+        select.appendChild(option);
+      }
+    };
+
+    const loadDepartments = async (collegeId, selectedDepartmentId, selectedDepartmentLabel) => {
+      if (!collegeId) {
+        setPlaceholder(fields.department, "Select Department");
+        setPlaceholder(fields.course, "Select Course");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `{% url 'signup_departments' %}?college_id=${encodeURIComponent(collegeId)}`,
+        );
+        const data = await response.json();
+        fillOptions(
+          fields.department,
+          data.results || [],
+          selectedDepartmentId,
+          "Select Department",
+          selectedDepartmentLabel,
+        );
+      } catch (error) {
+        fillOptions(fields.department, [], selectedDepartmentId, "Select Department", selectedDepartmentLabel);
+      }
+    };
+
+    const loadCourses = async (departmentId, selectedCourseId, selectedCourseLabel) => {
+      if (!departmentId) {
+        setPlaceholder(fields.course, "Select Course");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `{% url 'signup_courses' %}?department_id=${encodeURIComponent(departmentId)}`,
+        );
+        const data = await response.json();
+        fillOptions(
+          fields.course,
+          data.results || [],
+          selectedCourseId,
+          "Select Course",
+          selectedCourseLabel,
+        );
+      } catch (error) {
+        fillOptions(fields.course, [], selectedCourseId, "Select Course", selectedCourseLabel);
+      }
+    };
+
+    const setSelectValue = (select, value, fallbackLabel) => {
+      const normalized = String(value || "");
+      if (!normalized) {
+        select.value = "";
+        return;
+      }
+      const hasOption = Array.from(select.options).some((option) => String(option.value) === normalized);
+      if (!hasOption) {
+        const option = document.createElement("option");
+        option.value = normalized;
+        option.textContent = fallbackLabel || "Selected item";
+        select.appendChild(option);
+      }
+      select.value = normalized;
+    };
+
+    const shouldUseInstitutionFields = (role) => {
+      return ["student", "teacher", "admin", "supervisor"].includes(role);
+    };
+
+    const setEditableState = (mode) => {
+      currentMode = mode;
+      const role = fields.role.value;
+      const isRegistered = activeData.isRegistered === "1";
+      const canEdit = activeData.canEdit === "1";
+      const isEdit = mode === "edit" && canEdit;
+      const lockUnregisteredStudentProfile = role === "student" && !isRegistered;
+      const usesInstitution = shouldUseInstitutionFields(role) && !lockUnregisteredStudentProfile;
+      const isFacultyRole = role === "teacher" || role === "supervisor";
+
+      title.textContent = isEdit ? "Edit User Information" : "User Information";
+      if (!canEdit) {
+        hint.textContent = "Only superadmin can manage secretary and superadmin accounts.";
+      } else if (isEdit && !isRegistered && role === "student") {
+        hint.textContent = "This email is not yet registered. Only Email and Role can be edited until the user signs up.";
+      } else if (isEdit && !isRegistered) {
+        hint.textContent = "No linked account yet. Set Username, First Name, and Last Name to create an account for this role.";
+      } else {
+        hint.textContent = isEdit ? "Update authorized email and account details." : "Review user registration and profile details.";
+      }
+
+      Array.from(form.querySelectorAll("input, select")).forEach((field) => {
+        field.disabled = true;
+      });
+      fields.registeredStatus.disabled = true;
+      fields.registeredAt.disabled = true;
+
+      if (isEdit) {
+        fields.email.disabled = false;
+        fields.role.disabled = false;
+        fields.username.disabled = lockUnregisteredStudentProfile;
+        fields.firstName.disabled = lockUnregisteredStudentProfile;
+        fields.middleName.disabled = lockUnregisteredStudentProfile;
+        fields.lastName.disabled = lockUnregisteredStudentProfile;
+        fields.supervisorType.disabled = role !== "supervisor";
+        fields.studentId.disabled = role !== "student" || !isRegistered;
+        fields.facultyId.disabled = !isFacultyRole;
+        fields.facultyRank.disabled = !isFacultyRole;
+        fields.college.disabled = !usesInstitution;
+        fields.department.disabled = !usesInstitution;
+        fields.course.disabled = !usesInstitution;
+      }
+
+      fields.supervisorType.required = isEdit && role === "supervisor";
+      fields.username.required = isEdit && !isRegistered && ["teacher", "admin", "supervisor", "superadmin"].includes(role);
+      fields.firstName.required = fields.username.required;
+      fields.lastName.required = fields.username.required;
+
+      editButton.classList.toggle("d-none", isEdit || !canEdit);
+      closeButton.classList.toggle("d-none", isEdit);
+      cancelButton.classList.toggle("d-none", !isEdit);
+      saveButton.classList.toggle("d-none", !isEdit);
+    };
+
+    const populateModal = async (data) => {
+      form.action = data.editUrl || "";
+      fields.email.value = data.email || "";
+      fields.role.value = data.role || "";
+      fields.registeredStatus.value = data.isRegistered === "1" ? "Registered" : "Not Registered";
+      fields.registeredAt.value = data.registeredAt || "-";
+      fields.username.value = data.username || "";
+      fields.supervisorType.value = data.supervisorType || "";
+      fields.firstName.value = data.firstName || "";
+      fields.middleName.value = data.middleName || "";
+      fields.lastName.value = data.lastName || "";
+      fields.studentId.value = data.studentId || "";
+      fields.facultyId.value = data.facultyId || "";
+      fields.facultyRank.value = data.facultyRank || "";
+      setSelectValue(fields.college, data.collegeId || "", data.college || "");
+      await loadDepartments(data.collegeId || "", data.departmentId || "", data.department || "");
+      await loadCourses(data.departmentId || "", data.courseId || "", data.course || "");
+    };
+
+    Array.from(document.querySelectorAll(".js-open-user-modal")).forEach((button) => {
+      button.addEventListener("click", async function () {
+        activeData = { ...button.dataset };
+        await populateModal(activeData);
+        setEditableState("view");
+        modal.show();
+      });
+    });
+
+    editButton.addEventListener("click", function () {
+      setEditableState("edit");
+      fields.email.focus();
+    });
+
+    cancelButton.addEventListener("click", async function () {
+      await populateModal(activeData);
+      setEditableState("view");
+    });
+
+    fields.role.addEventListener("change", function () {
+      if (fields.role.value !== "supervisor") {
+        fields.supervisorType.value = "";
+      }
+      setEditableState(currentMode);
+    });
+
+    fields.college.addEventListener("change", async function () {
+      await loadDepartments(fields.college.value, "", "");
+      setPlaceholder(fields.course, "Select Course");
+    });
+
+    fields.department.addEventListener("change", function () {
+      loadCourses(fields.department.value, "", "");
+    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeUserManagementModal);
+  } else {
+    initializeUserManagementModal();
+  }
 </script>
 {% endblock %}
 

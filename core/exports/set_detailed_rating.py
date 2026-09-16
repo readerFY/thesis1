@@ -6,6 +6,7 @@ from openpyxl import load_workbook
 from openpyxl.formula.translate import Translator
 
 from core.models import Feedback, QuestionnaireQuestion
+from core.view_helpers.names import formal_user_full_name
 
 
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "report_templates" / "SET_Dynamic_Loop_Template.xlsx"
@@ -159,7 +160,7 @@ def build_set_detailed_rating_workbook(teacher, offering, period):
     ws.delete_rows(TEMPLATE_ROW + 1, max(ws.max_row - TEMPLATE_ROW, 0))
     template_cells = [copy(cell) for cell in ws[TEMPLATE_ROW]]
 
-    teacher_name = teacher.get_full_name() or teacher.username
+    teacher_name = formal_user_full_name(teacher)
     course_code = getattr(offering, "course_code", "") or "-"
     section = _section_label(offering)
 

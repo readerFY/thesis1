@@ -100,11 +100,11 @@
       <div class="muted">Manage hierarchical signup options: college, department, and course.</div>
     </div>
     {% if current_type == "college" %}
-    <a class="btn btn-primary" href="{% url 'academic_college_add' %}">+ Add College</a>
+    <button type="button" class="btn btn-primary js-open-edit" data-modal-target="add-college-modal">+ Add College</button>
     {% elif current_type == "department" %}
-    <a class="btn btn-primary" href="{% url 'academic_department_add' %}">+ Add Department</a>
+    <button type="button" class="btn btn-primary js-open-edit" data-modal-target="add-department-modal">+ Add Department</button>
     {% else %}
-    <a class="btn btn-primary" href="{% url 'academic_course_add' %}">+ Add Course</a>
+    <button type="button" class="btn btn-primary js-open-edit" data-modal-target="add-course-modal">+ Add Course</button>
     {% endif %}
   </div>
 
@@ -139,7 +139,6 @@
       <thead>
         {% if current_type == "college" %}
         <tr>
-          <th>Code</th>
           <th>College</th>
           <th>Departments</th>
           <th>Courses</th>
@@ -147,7 +146,6 @@
         </tr>
         {% elif current_type == "department" %}
         <tr>
-          <th>Code</th>
           <th>Department</th>
           <th>College</th>
           <th>Courses</th>
@@ -155,7 +153,6 @@
         </tr>
         {% else %}
         <tr>
-          <th>Code</th>
           <th>Course</th>
           <th>Department</th>
           <th>College</th>
@@ -167,7 +164,6 @@
         {% for row in rows %}
         {% if current_type == "college" %}
         <tr>
-          <td>{{ row.code|default:"-" }}</td>
           <td><b>{{ row.name }}</b></td>
           <td>{{ row.departments_count }}</td>
           <td>{{ row.courses_count }}</td>
@@ -189,7 +185,6 @@
         </tr>
         {% elif current_type == "department" %}
         <tr>
-          <td>{{ row.code|default:"-" }}</td>
           <td><b>{{ row.name }}</b></td>
           <td>{{ row.college.name }}</td>
           <td>{{ row.courses_count }}</td>
@@ -211,7 +206,6 @@
         </tr>
         {% else %}
         <tr>
-          <td>{{ row.code|default:"-" }}</td>
           <td><b>{{ row.name }}</b></td>
           <td>{{ row.department.name }}</td>
           <td>{{ row.department.college.name }}</td>
@@ -234,7 +228,7 @@
         {% endif %}
         {% empty %}
         <tr>
-          <td colspan="5" class="text-secondary">No records found.</td>
+          <td colspan="4" class="text-secondary">No records found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -244,6 +238,29 @@
 </div>
 
 {% if current_type == "college" %}
+<div class="edit-modal" id="add-college-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-college-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="add-college-title">Add College</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Create a college option for student signup.</p>
+
+    <form method="post" action="{% url 'academic_college_add' %}">
+      {% csrf_token %}
+      <input type="hidden" name="code" value="" />
+      <div class="edit-field">
+        <label class="edit-label" for="add-college-name">College Name</label>
+        <input class="form-control" id="add-college-name" type="text" name="name" required />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 {% for row in rows %}
 <div class="edit-modal" id="edit-college-{{ row.pk }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-college-title-{{ row.pk }}">
@@ -255,13 +272,10 @@
 
     <form method="post" action="{% url 'academic_college_edit' row.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="code" value="{{ row.code }}" />
       <div class="edit-field">
         <label class="edit-label" for="college-name-{{ row.pk }}">College Name</label>
         <input class="form-control" id="college-name-{{ row.pk }}" type="text" name="name" value="{{ row.name }}" required />
-      </div>
-      <div class="edit-field">
-        <label class="edit-label" for="college-code-{{ row.pk }}">Code (Optional)</label>
-        <input class="form-control" id="college-code-{{ row.pk }}" type="text" name="code" value="{{ row.code }}" />
       </div>
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
@@ -272,6 +286,38 @@
 </div>
 {% endfor %}
 {% elif current_type == "department" %}
+<div class="edit-modal" id="add-department-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-department-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="add-department-title">Add Department</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Assign department to a college.</p>
+
+    <form method="post" action="{% url 'academic_department_add' %}">
+      {% csrf_token %}
+      <input type="hidden" name="code" value="" />
+      <div class="edit-field">
+        <label class="edit-label" for="add-department-college">College</label>
+        <select class="form-select" id="add-department-college" name="college" required>
+          <option value="">Select College</option>
+          {% for college in colleges %}
+          <option value="{{ college.pk }}">{{ college.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="add-department-name">Department Name</label>
+        <input class="form-control" id="add-department-name" type="text" name="name" required />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 {% for row in rows %}
 <div class="edit-modal" id="edit-department-{{ row.pk }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-department-title-{{ row.pk }}">
@@ -283,12 +329,13 @@
 
     <form method="post" action="{% url 'academic_department_edit' row.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="code" value="{{ row.code }}" />
       <div class="edit-field">
         <label class="edit-label" for="department-college-{{ row.pk }}">College</label>
         <select class="form-select" id="department-college-{{ row.pk }}" name="college" required>
           {% for college in colleges %}
           <option value="{{ college.pk }}" {% if college.pk == row.college_id %}selected{% endif %}>
-            {{ college.name }}{% if college.code %} ({{ college.code }}){% endif %}
+            {{ college.name }}
           </option>
           {% endfor %}
         </select>
@@ -296,10 +343,6 @@
       <div class="edit-field">
         <label class="edit-label" for="department-name-{{ row.pk }}">Department Name</label>
         <input class="form-control" id="department-name-{{ row.pk }}" type="text" name="name" value="{{ row.name }}" required />
-      </div>
-      <div class="edit-field">
-        <label class="edit-label" for="department-code-{{ row.pk }}">Code (Optional)</label>
-        <input class="form-control" id="department-code-{{ row.pk }}" type="text" name="code" value="{{ row.code }}" />
       </div>
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
@@ -310,6 +353,38 @@
 </div>
 {% endfor %}
 {% else %}
+<div class="edit-modal" id="add-course-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-course-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="add-course-title">Add Course</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Assign course to a department.</p>
+
+    <form method="post" action="{% url 'academic_course_add' %}">
+      {% csrf_token %}
+      <input type="hidden" name="code" value="" />
+      <div class="edit-field">
+        <label class="edit-label" for="add-course-department">Department</label>
+        <select class="form-select" id="add-course-department" name="department" required>
+          <option value="">Select Department</option>
+          {% for department in departments %}
+          <option value="{{ department.pk }}">{{ department.college.name }} - {{ department.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="add-course-name">Course Name</label>
+        <input class="form-control" id="add-course-name" type="text" name="name" required />
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 {% for row in rows %}
 <div class="edit-modal" id="edit-course-{{ row.pk }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-course-title-{{ row.pk }}">
@@ -321,12 +396,13 @@
 
     <form method="post" action="{% url 'academic_course_edit' row.pk %}">
       {% csrf_token %}
+      <input type="hidden" name="code" value="{{ row.code }}" />
       <div class="edit-field">
         <label class="edit-label" for="course-department-{{ row.pk }}">Department</label>
         <select class="form-select" id="course-department-{{ row.pk }}" name="department" required>
           {% for department in departments %}
           <option value="{{ department.pk }}" {% if department.pk == row.department_id %}selected{% endif %}>
-            {{ department.college.name }} - {{ department.name }}{% if department.code %} ({{ department.code }}){% endif %}
+            {{ department.college.name }} - {{ department.name }}
           </option>
           {% endfor %}
         </select>
@@ -334,10 +410,6 @@
       <div class="edit-field">
         <label class="edit-label" for="course-name-{{ row.pk }}">Course Name</label>
         <input class="form-control" id="course-name-{{ row.pk }}" type="text" name="name" value="{{ row.name }}" required />
-      </div>
-      <div class="edit-field">
-        <label class="edit-label" for="course-code-{{ row.pk }}">Code (Optional)</label>
-        <input class="form-control" id="course-code-{{ row.pk }}" type="text" name="code" value="{{ row.code }}" />
       </div>
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>

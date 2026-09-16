@@ -7,6 +7,7 @@
 
   <form method="post" class="mt-3">
     {% csrf_token %}
+    {{ form.code.as_hidden }}
 
     <div style="margin-bottom: 10px">
       <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">College</label>
@@ -21,14 +22,6 @@
       {{ form.name }}
       {% if form.name.errors %}
       <div class="muted" style="color: #b91c1c">{{ form.name.errors }}</div>
-      {% endif %}
-    </div>
-
-    <div style="margin-bottom: 10px">
-      <label style="font-size: 12px; text-transform: uppercase; color: var(--muted); font-weight: 900">Code (Optional)</label>
-      {{ form.code }}
-      {% if form.code.errors %}
-      <div class="muted" style="color: #b91c1c">{{ form.code.errors }}</div>
       {% endif %}
     </div>
 

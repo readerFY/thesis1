@@ -373,7 +373,7 @@
               <button
                 type="button"
                 class="icon-btn edit"
-                title="Only superadmin can manage admin and superadmin accounts"
+                title="Only superadmin can manage secretary and superadmin accounts"
                 disabled
               >
                 <i data-lucide="lock"></i>
@@ -587,6 +587,16 @@ secretary@bisu.edu.ph,admin</pre>
             type="text"
             name="last_name"
             value="{{ r.user_last_name }}"
+            {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
+          />
+        </div>
+        <div style="flex: 1; min-width: 250px">
+          <label class="edit-label" for="user-middle-name-{{ r.pk }}">Middle Name</label>
+          <input
+            id="user-middle-name-{{ r.pk }}"
+            type="text"
+            name="middle_name"
+            value="{{ r.user_middle_name }}"
             {% if not r.is_registered_live and r.allowed_type == "student" %}disabled{% endif %}
           />
         </div>

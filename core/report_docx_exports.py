@@ -8,6 +8,8 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
+from .view_helpers.names import formal_user_full_name
+
 
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 ET.register_namespace("w", WORD_NS)
@@ -163,7 +165,7 @@ def _sentiment_context(prefix, sentiment):
 def build_annex_docx_context(teacher, period, ifer, development_plan=None, approval=None):
     ifer = ifer or {}
     profile = getattr(teacher, "userprofile", None)
-    teacher_name = teacher.get_full_name() or teacher.username
+    teacher_name = formal_user_full_name(teacher)
     department_name = _profile_value(profile, "department")
     college_name = _profile_value(profile, "college")
     department_college = " / ".join(part for part in [department_name, college_name] if part) or "N/A"
@@ -206,14 +208,14 @@ def build_annex_docx_context(teacher, period, ifer, development_plan=None, appro
     if development_plan:
         chairperson = getattr(development_plan, "chairperson", None)
         if chairperson:
-            chairperson_name = chairperson.get_full_name() or chairperson.username
+            chairperson_name = formal_user_full_name(chairperson)
         if development_plan.submitted_at:
             plan_submitted_date = timezone.localtime(development_plan.submitted_at).strftime("%B %d, %Y")
 
     dean_name = ""
     approval_date = ""
     if approval and approval.approved_by:
-        dean_name = approval.approved_by.get_full_name() or approval.approved_by.username
+        dean_name = formal_user_full_name(approval.approved_by)
     if approval and approval.approved_at:
         approval_date = timezone.localtime(approval.approved_at).strftime("%B %d, %Y")
 

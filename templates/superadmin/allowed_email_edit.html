@@ -58,6 +58,13 @@
         {% endif %}
       </div>
       <div style="flex: 1; min-width: 250px">
+        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Middle Name</label>
+        {{ form.middle_name }}
+        {% if form.middle_name.errors %}
+        <div class="muted" style="color: #b91c1c">{{ form.middle_name.errors }}</div>
+        {% endif %}
+      </div>
+      <div style="flex: 1; min-width: 250px">
         <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Last Name</label>
         {{ form.last_name }}
         {% if form.last_name.errors %}
