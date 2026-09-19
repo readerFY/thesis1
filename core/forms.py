@@ -25,6 +25,8 @@ from .models import (
 
 
 MAX_CSV_UPLOAD_SIZE = 2 * 1024 * 1024
+MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024
+ALLOWED_PROFILE_PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
 def validate_csv_upload(file_obj):
@@ -33,6 +35,17 @@ def validate_csv_upload(file_obj):
     if file_obj and not file_obj.name.lower().endswith(".csv"):
         raise ValidationError("Please upload a CSV file.")
     return file_obj
+
+
+def validate_profile_photo_upload(photo):
+    if not photo:
+        return photo
+    if photo.size > MAX_PROFILE_PHOTO_SIZE:
+        raise ValidationError("Profile photo must be 2 MB or smaller.")
+    content_type = (getattr(photo, "content_type", "") or "").lower()
+    if content_type not in ALLOWED_PROFILE_PHOTO_TYPES:
+        raise ValidationError("Profile photo must be a JPG, PNG, or WEBP image.")
+    return photo
 
 
 class AllowedEmailForm(forms.ModelForm):
@@ -1002,6 +1015,27 @@ class EvaluationPeriodForm(forms.ModelForm):
         if commit:
             obj.save()
         return obj
+
+
+class ProfilePhotoUpdateForm(forms.Form):
+    profile_photo = forms.ImageField(
+        required=True,
+        widget=forms.FileInput(
+            attrs={
+                "accept": "image/jpeg,image/png,image/webp",
+                "class": "visually-hidden",
+                "id": "id_profile_photo_modal",
+            }
+        ),
+    )
+
+    def clean_profile_photo(self):
+        return validate_profile_photo_upload(self.cleaned_data.get("profile_photo"))
+
+    def save(self, profile):
+        profile.profile_photo = self.cleaned_data["profile_photo"]
+        profile.save(update_fields=["profile_photo"])
+        return profile
 
 
 class UserProfileUpdateForm(forms.Form):

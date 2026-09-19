@@ -17,6 +17,7 @@ db.sqlite3
 .env.*
 !.env.example
 core/ml_models/distilbert/
+media/
 
 # Logs and temp artifacts
 *.log

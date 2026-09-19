@@ -814,6 +814,7 @@ class UserProfile(models.Model):
     )
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     middle_name = models.CharField(max_length=150, blank=True, default="")
+    profile_photo = models.ImageField(upload_to="profile_photos/", null=True, blank=True)
     student_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     faculty_id = models.CharField(max_length=50, unique=True, null=True, blank=True)
     supervisor_type = models.CharField(

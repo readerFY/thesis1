@@ -76,35 +76,27 @@ def allowed_email_list(request):
             | Q(email__in=user_emails)
         )
 
-    rows = list(qs)
-    email_keys = [(row.email or "").strip() for row in rows if (row.email or "").strip()]
-    users = User.objects.filter(email__in=email_keys).select_related("userprofile").order_by("date_joined")
-    users_by_email = {(user.email or "").strip().lower(): user for user in users}
-
     if actor_role == "admin":
         colleges = [actor_college] if actor_college else []
     else:
         colleges = list(AcademicCollege.objects.all().order_by("name"))
-    departments = list(
-        AcademicDepartment.objects.select_related("college").order_by(
-            "college__name",
-            "name",
-        )
-    )
-    courses = list(
-        AcademicCourse.objects.select_related("department", "department__college").order_by(
-            "department__college__name",
-            "department__name",
-            "name",
-        )
-    )
     colleges_by_id = {college.id: college for college in colleges}
-    departments_by_id = {department.id: department for department in departments}
-    courses_by_id = {course.id: course for course in courses}
 
     selected_filter_college = colleges_by_id.get(int(college_filter)) if college_filter else None
-    selected_filter_department = departments_by_id.get(int(department_filter)) if department_filter else None
-    selected_filter_course = courses_by_id.get(int(course_filter)) if course_filter else None
+    selected_filter_department = None
+    if department_filter:
+        selected_filter_department = (
+            AcademicDepartment.objects.select_related("college")
+            .filter(id=int(department_filter))
+            .first()
+        )
+    selected_filter_course = None
+    if course_filter:
+        selected_filter_course = (
+            AcademicCourse.objects.select_related("department", "department__college")
+            .filter(id=int(course_filter))
+            .first()
+        )
 
     if (
         selected_filter_department
@@ -130,6 +122,54 @@ def allowed_email_list(request):
         selected_filter_department = selected_filter_course.department
     if selected_filter_department and not selected_filter_college:
         selected_filter_college = selected_filter_department.college
+
+    profile_filters = Q()
+    has_profile_filter = False
+    if selected_filter_college:
+        profile_filters &= Q(college_id=selected_filter_college.id)
+        has_profile_filter = True
+    if selected_filter_department:
+        profile_filters &= Q(department_id=selected_filter_department.id)
+        has_profile_filter = True
+    if selected_filter_course:
+        profile_filters &= Q(course_id=selected_filter_course.id)
+        has_profile_filter = True
+
+    if actor_role == "admin":
+        if actor_college:
+            actor_profile_emails = list(
+                UserProfile.objects.filter(college_id=actor_college.id).values_list(
+                    "user__email",
+                    flat=True,
+                )
+            )
+        else:
+            actor_profile_emails = []
+        registered_emails = list(User.objects.values_list("email", flat=True))
+        imported_unregistered_ids = list(
+            AllowedEmail.objects.filter(imported_by_id=request.user.id)
+            .exclude(email__in=registered_emails)
+            .values_list("id", flat=True)
+        )
+        qs = qs.filter(Q(email__in=actor_profile_emails) | Q(id__in=imported_unregistered_ids))
+
+    if has_profile_filter:
+        filtered_profile_emails = list(
+            UserProfile.objects.filter(profile_filters).values_list("user__email", flat=True)
+        )
+        qs = qs.filter(email__in=filtered_profile_emails)
+
+    pagination = _paginate(request, qs)
+    rows = pagination["rows"]
+
+    email_keys = [(row.email or "").strip() for row in rows if (row.email or "").strip()]
+    users = User.objects.filter(email__in=email_keys).select_related(
+        "userprofile",
+        "userprofile__college",
+        "userprofile__department",
+        "userprofile__course",
+    ).order_by("date_joined")
+    users_by_email = {(user.email or "").strip().lower(): user for user in users}
 
     for row in rows:
         matched_user = users_by_email.get((row.email or "").strip().lower())
@@ -160,39 +200,17 @@ def allowed_email_list(request):
             row.user_department_id = matched_profile.department_id or ""
             row.user_course_id = matched_profile.course_id or ""
 
-    if actor_role == "admin":
-        scoped_rows = []
-        for row in rows:
-            if row.is_registered_live:
-                if actor_college and row.user_college_id == actor_college.id:
-                    scoped_rows.append(row)
-            elif row.imported_by_id == request.user.id:
-                scoped_rows.append(row)
-        rows = scoped_rows
-
-    if selected_filter_college:
-        rows = [row for row in rows if row.user_college_id == selected_filter_college.id]
-    if selected_filter_department:
-        rows = [row for row in rows if row.user_department_id == selected_filter_department.id]
-    if selected_filter_course:
-        rows = [row for row in rows if row.user_course_id == selected_filter_course.id]
-
-    pagination = _paginate(request, rows)
-    rows = pagination["rows"]
-
     filter_departments = []
     if selected_filter_college:
-        filter_departments = [
-            department
-            for department in departments
-            if department.college_id == selected_filter_college.id
-        ]
+        filter_departments = list(
+            AcademicDepartment.objects.filter(college_id=selected_filter_college.id).order_by("name")
+        )
 
     filter_courses = []
     if selected_filter_department:
-        filter_courses = [
-            course for course in courses if course.department_id == selected_filter_department.id
-        ]
+        filter_courses = list(
+            AcademicCourse.objects.filter(department_id=selected_filter_department.id).order_by("name")
+        )
 
     return render(request, _admin_template_for_request(request, "allowed_email_list.html"),
         {

@@ -71,19 +71,6 @@
     justify-self: end;
   }
 
-  .status-pill {
-    position: absolute;
-    top: -6px;
-    left: -12px;
-    background: linear-gradient(135deg, #22c55e, #16a34a);
-    color: #fff;
-    border-radius: 999px;
-    padding: 6px 16px;
-    font-weight: 800;
-    font-size: 13px;
-    box-shadow: 0 8px 14px rgba(22, 163, 74, 0.3);
-  }
-
   .avatar-box {
     width: 160px;
     height: 160px;
@@ -97,6 +84,14 @@
     font-size: 42px;
     font-weight: 900;
     letter-spacing: 0.02em;
+    overflow: hidden;
+  }
+
+  .avatar-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   .avatar-btn {
@@ -190,6 +185,28 @@
   .switch-card.active {
     background: linear-gradient(145deg, #fffbeb, #fef3c7);
     border-color: #fbbf24;
+  }
+
+  .photo-modal-preview {
+    width: 150px;
+    height: 150px;
+    border-radius: 38px;
+    border: 4px solid #dbe4f3;
+    background: linear-gradient(135deg, #d9e2ef, #c8d2e2);
+    color: #334155;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 38px;
+    font-weight: 900;
+  }
+
+  .photo-modal-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   .profile-tab-panel.is-hidden {
@@ -454,9 +471,14 @@
     </div>
 
     <div class="avatar-panel">
-      <span class="status-pill badge rounded-pill">Active</span>
-      <div class="avatar-box">{{ profile_initials }}</div>
-      <button type="button" class="avatar-btn btn" title="Profile photo upload coming soon">
+      <div class="avatar-box">
+        {% if profile_photo_url %}
+        <img class="avatar-photo" src="{{ profile_photo_url }}" alt="{{ profile_full_name }} profile photo">
+        {% else %}
+        {{ profile_initials }}
+        {% endif %}
+      </div>
+      <button type="button" class="avatar-btn btn" data-profile-photo-trigger title="Choose profile photo">
         <i data-lucide="camera"></i>
       </button>
     </div>
@@ -646,6 +668,44 @@
   </section>
 </div>
 
+<div class="modal fade" id="profilePhotoModal" tabindex="-1" aria-labelledby="profilePhotoModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" enctype="multipart/form-data" id="profilePhotoForm">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_profile_photo">
+        <div class="modal-header">
+          <h5 class="modal-title text-primary fw-bold" id="profilePhotoModalLabel">Update Profile Photo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex flex-column align-items-center gap-3">
+            <div class="photo-modal-preview" id="profilePhotoPreview">
+              {% if profile_photo_url %}
+              <img src="{{ profile_photo_url }}" alt="{{ profile_full_name }} profile photo">
+              {% else %}
+              {{ profile_initials }}
+              {% endif %}
+            </div>
+            {{ photo_form.profile_photo }}
+            {% if photo_form.profile_photo.errors %}
+            <div class="alert alert-danger py-2 px-3 small mb-0 w-100">{{ photo_form.profile_photo.errors }}</div>
+            {% endif %}
+            <button type="button" class="btn btn-outline-primary" id="profilePhotoChooseButton">
+              Choose Photo
+            </button>
+            <div class="text-secondary small text-center">JPG, PNG, or WEBP up to 2 MB.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="profilePhotoApplyButton" disabled>Apply Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     const tabButtons = Array.from(document.querySelectorAll("[data-profile-tab]"));
@@ -703,6 +763,67 @@
 
     {% if show_password_modal %}
     activateTab("security");
+    {% endif %}
+
+    const photoModalElement = document.getElementById("profilePhotoModal");
+    const photoTrigger = document.querySelector("[data-profile-photo-trigger]");
+    const photoChooseButton = document.getElementById("profilePhotoChooseButton");
+    const photoApplyButton = document.getElementById("profilePhotoApplyButton");
+    const photoInput = document.getElementById("{{ photo_form.profile_photo.id_for_label }}");
+    const photoPreview = document.getElementById("profilePhotoPreview");
+    const initialPhotoPreview = photoPreview ? photoPreview.innerHTML : "";
+    const photoModal = photoModalElement && window.bootstrap
+      ? bootstrap.Modal.getOrCreateInstance(photoModalElement)
+      : null;
+
+    if (photoModal && photoTrigger) {
+      photoTrigger.addEventListener("click", function () {
+        photoModal.show();
+      });
+    }
+
+    if (photoInput && photoChooseButton) {
+      photoChooseButton.addEventListener("click", function () {
+        photoInput.click();
+      });
+
+      photoInput.addEventListener("change", function () {
+        const selectedFile = photoInput.files && photoInput.files.length ? photoInput.files[0] : null;
+        if (!selectedFile) {
+          if (photoApplyButton) {
+            photoApplyButton.disabled = true;
+          }
+          return;
+        }
+
+        if (photoApplyButton) {
+          photoApplyButton.disabled = false;
+        }
+
+        if (photoPreview && selectedFile.type && selectedFile.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.addEventListener("load", function () {
+            photoPreview.innerHTML = '<img src="' + reader.result + '" alt="Selected profile photo preview">';
+          });
+          reader.readAsDataURL(selectedFile);
+        }
+      });
+    }
+
+    if (photoModalElement && photoInput && photoPreview) {
+      photoModalElement.addEventListener("hidden.bs.modal", function () {
+        photoInput.value = "";
+        photoPreview.innerHTML = initialPhotoPreview;
+        if (photoApplyButton) {
+          photoApplyButton.disabled = true;
+        }
+      });
+    }
+
+    {% if show_photo_modal %}
+    if (photoModal) {
+      photoModal.show();
+    }
     {% endif %}
   });
 </script>

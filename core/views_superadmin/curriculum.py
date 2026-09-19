@@ -72,45 +72,62 @@ def curriculum_assignment_list(request):
             | Q(department__name__icontains=q)
             | Q(department__college__name__icontains=q)
         )
+    courses_qs = courses_qs.filter(curricula__isnull=False).distinct()
     courses = list(courses_qs)
-    curricula_by_course = {}
-    curricula = list(
-        AcademicCurriculum.objects.select_related("course").order_by(
-            "course__department__college__name",
-            "course__department__name",
-            "course__name",
-            "curriculum_name",
-        )
-    )
-    for curriculum in curricula:
-        curricula_by_course.setdefault(curriculum.course_id, []).append(curriculum)
 
-    mappings = list(
-        EvaluationPeriodCurriculum.objects.select_related(
-            "period",
-            "period__academic_year_ref",
-            "period__semester_ref",
-            "course",
-            "course__department",
-            "course__department__college",
-            "curriculum",
-        )
-        .filter(period=selected_period)
-        if selected_period
-        else []
-    )
-    mappings_by_course_year = {}
-    for mapping in mappings:
-        mappings_by_course_year.setdefault((mapping.course_id, mapping.year_level), []).append(mapping)
-
-    assignment_rows = []
+    assignment_row_keys = []
     for course in courses:
-        course_curricula = curricula_by_course.get(course.id, [])
-        if not course_curricula:
-            continue
         for year_level, year_label in EvaluationPeriodCurriculum.YEAR_LEVEL_CHOICES:
             if year_level_filter and year_level != year_level_filter:
                 continue
+            assignment_row_keys.append(
+                {
+                    "course": course,
+                    "year_level": year_level,
+                    "year_label": year_label,
+                }
+            )
+
+    pagination = _paginate(request, assignment_row_keys)
+    assignment_row_keys = pagination["rows"]
+    visible_course_ids = {row["course"].id for row in assignment_row_keys}
+    visible_year_levels = {row["year_level"] for row in assignment_row_keys}
+
+    curricula_by_course = {}
+    if visible_course_ids:
+        curricula = list(
+            AcademicCurriculum.objects.filter(course_id__in=visible_course_ids)
+            .select_related("course")
+            .order_by(
+                "course__department__college__name",
+                "course__department__name",
+                "course__name",
+                "curriculum_name",
+            )
+        )
+        for curriculum in curricula:
+            curricula_by_course.setdefault(curriculum.course_id, []).append(curriculum)
+
+    mappings_by_course_year = {}
+    if selected_period and visible_course_ids:
+        mappings = list(
+            EvaluationPeriodCurriculum.objects.select_related("curriculum")
+            .filter(
+                period=selected_period,
+                course_id__in=visible_course_ids,
+                year_level__in=visible_year_levels,
+            )
+        )
+        for mapping in mappings:
+            mappings_by_course_year.setdefault((mapping.course_id, mapping.year_level), []).append(mapping)
+
+    assignment_rows = []
+    for row in assignment_row_keys:
+        course = row["course"]
+        year_level = row["year_level"]
+        year_label = row["year_label"]
+        course_curricula = curricula_by_course.get(course.id, [])
+        if course_curricula:
             row_mappings = mappings_by_course_year.get((course.id, year_level), [])
             curriculum_ids = {mapping.curriculum_id for mapping in row_mappings if mapping.is_active}
             selected_curriculum_id = str(next(iter(curriculum_ids))) if len(curriculum_ids) == 1 else ""
@@ -124,9 +141,6 @@ def curriculum_assignment_list(request):
                     "selected_curriculum_id": selected_curriculum_id,
                 }
             )
-
-    pagination = _paginate(request, assignment_rows)
-    assignment_rows = pagination["rows"]
 
     if request.method == "POST":
         if not selected_period:
