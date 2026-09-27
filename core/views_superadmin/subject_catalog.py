@@ -535,17 +535,17 @@ def subject_catalog_import(request):
         if errors:
             messages.warning(
                 request,
-                "Imported with warnings: "
+                "Uploaded with warnings: "
                 + " | ".join(errors[:3])
                 + (" ..." if len(errors) > 3 else ""),
             )
         messages.success(
             request,
-            f"Curriculum import done. Created: {created}, Updated: {updated}, Skipped: {skipped}",
+            f"Curriculum upload done. Created: {created}, Updated: {updated}, Skipped: {skipped}",
         )
         return redirect("subject_catalog_list")
     if request.method == "POST":
-        messages.error(request, "Unable to import curriculum subjects. Please upload a valid CSV file.")
+        messages.error(request, "Unable to upload curriculum subjects. Please upload a valid CSV file.")
         return redirect("subject_catalog_list")
 
     return render(

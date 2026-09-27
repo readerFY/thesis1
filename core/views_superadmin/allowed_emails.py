@@ -414,13 +414,13 @@ def allowed_email_import(request):
         if errors:
             messages.warning(
                 request,
-                "Imported with warnings: "
+                "Uploaded with warnings: "
                 + " | ".join(errors[:3])
                 + (" ..." if len(errors) > 3 else ""),
             )
         messages.success(
             request,
-            f"Import done. Created: {created}, Updated: {updated}, Skipped: {skipped}",
+            f"Upload done. Created: {created}, Updated: {updated}, Skipped: {skipped}",
         )
         return redirect("allowed_email_list")
 

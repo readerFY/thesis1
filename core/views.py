@@ -4499,7 +4499,7 @@ def faculty_workload(request, teacher_id=None):
                 )
 
             if import_errors:
-                messages.error(request, "Workload upload was not imported. Please fix the listed row error(s).")
+                messages.error(request, "Workload upload was not completed. Please fix the listed row error(s).")
             else:
                 created_count = 0
                 updated_count = 0
@@ -4519,12 +4519,12 @@ def faculty_workload(request, teacher_id=None):
                 if created_count == 0 and updated_count == 0:
                     messages.warning(
                         request,
-                        f"No new workload was imported for {_person_display_name(selected_teacher)}. The uploaded assignments already exist for this period.",
+                        f"No new workload was uploaded for {_person_display_name(selected_teacher)}. The uploaded assignments already exist for this period.",
                     )
                 else:
                     messages.success(
                         request,
-                        f"Workload imported for {_person_display_name(selected_teacher)}: {created_count} added, {updated_count} updated.",
+                        f"Workload uploaded for {_person_display_name(selected_teacher)}: {created_count} added, {updated_count} updated.",
                     )
                 return redirect(f"{reverse('faculty_workload_detail', args=[selected_teacher.id])}?period={period.id}")
         else:
@@ -4671,17 +4671,17 @@ def course_offering_list(request):
                 actor_college,
             )
             if import_errors:
-                messages.error(request, "Workload upload was not imported. Please fix the listed row error(s).")
+                messages.error(request, "Workload upload was not completed. Please fix the listed row error(s).")
             else:
                 if created_count == 0 and updated_count == 0:
                     messages.warning(
                         request,
-                        f"No new workload was imported for {_person_display_name(selected_workload_teacher)}. The uploaded assignments already exist for this period.",
+                        f"No new workload was uploaded for {_person_display_name(selected_workload_teacher)}. The uploaded assignments already exist for this period.",
                     )
                 else:
                     messages.success(
                         request,
-                        f"Workload imported for {_person_display_name(selected_workload_teacher)}: {created_count} added, {updated_count} updated.",
+                        f"Workload uploaded for {_person_display_name(selected_workload_teacher)}: {created_count} added, {updated_count} updated.",
                     )
                 redirect_params = {
                     "period": selected_period.id,

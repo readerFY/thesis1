@@ -656,7 +656,7 @@
         <i data-lucide="clipboard-list"></i>
       </span>
       <div>
-        <div class="kpi-label">Pending Subjects</div>
+        <div class="kpi-label">Pending Evaluations</div>
         <div class="kpi-value">{{ pending_count }}</div>
       </div>
     </article>
@@ -677,7 +677,7 @@
 
   <section class="card student-section shadow-sm">
     <div class="section-head">
-      <h3 class="section-title">My Evaluation Subjects</h3>
+      <h3 class="section-title">My Pending Evaluations</h3>
       <span class="status-pill badge rounded-pill">{{ pending_count }} Pending</span>
     </div>
 
@@ -712,10 +712,10 @@
       </article>
       {% endfor %}
     </div>
-    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_page_param=pending_pagination_page_param pagination_label="pending subject" pagination_aria_label="Pending subjects pagination" %}
+    {% include "includes/pagination_controls.html" with page_obj=pending_page_obj total_rows=pending_total_rows pagination_query=pending_pagination_query pagination_page_param=pending_pagination_page_param pagination_label="pending evaluation" pagination_aria_label="Pending evaluations pagination" %}
     {% else %}
     <div class="empty-state alert alert-light mb-0">
-      No pending subjects right now. Click <b>Add Subject</b> at the lower right and enter the official evaluation code from your admin/secretary.
+      No pending evaluations right now. Click <b>Add Subject</b> at the lower right and enter the official evaluation code from your admin/secretary.
     </div>
     {% endif %}
   </section>

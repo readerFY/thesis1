@@ -1,8 +1,8 @@
 {% extends "superadmin/base_superadmin.html" %}
-{% block title %}Import Curriculum | BISU TES{% endblock %}
+{% block title %}Upload Curriculum | BISU TES{% endblock %}
 {% block content %}
 <div class="card mx-auto" style="max-width: 760px">
-  <h2 class="section-title">Bulk Import Curriculum</h2>
+  <h2 class="section-title">Bulk Upload Curriculum</h2>
   <p class="muted" style="margin-top: 6px">
     Upload a CSV file. Required columns: <b>curriculum_name</b> (or <b>curriculum_id</b>),
     plus <b>subject_code</b> and <b>subject_title</b>. Include <b>year_level</b> and <b>semester</b> for grouping.
@@ -22,7 +22,7 @@ BSCS,BS Computer Science 2023 Curriculum,1,1,CC112,Fundamentals of Programming
   <form method="post" enctype="multipart/form-data" style="margin-top: 12px">
     {% csrf_token %} {{ form.as_p }}
     <div class="row" style="margin-top: 10px">
-      <button class="btn btn-primary" type="submit">Upload & Import</button>
+      <button class="btn btn-primary" type="submit">Upload</button>
       <a class="btn btn-outline-secondary" href="{% url 'subject_catalog_list' %}">Back</a>
     </div>
   </form>
