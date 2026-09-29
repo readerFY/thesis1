@@ -227,9 +227,6 @@ BISU TES{% endblock %} {% block content %}
         <div class="teacher-hero-subtitle">
           Period: <b>{{ period.display_label }}</b>
         </div>
-        <div class="teacher-hero-subtitle">
-          Released on {{ selected_release.sent_at|date:"M d, Y h:i A" }}{{ selected_release_sender }}
-        </div>
         {% elif released_reports %}
         <div class="teacher-hero-subtitle">
           Select a released period to view your report.

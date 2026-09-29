@@ -153,6 +153,13 @@
     background: #842178;
     color: #fff;
   }
+  .upload-students-btn:disabled {
+    border-color: #cbd5e1;
+    background: #e2e8f0;
+    color: #64748b;
+    cursor: not-allowed;
+    opacity: 1;
+  }
   .student-import-modal .modal-content {
     overflow: hidden;
     border: 0;
@@ -341,10 +348,14 @@
           <button
             class="btn upload-students-btn"
             type="button"
+            {% if can_upload_students %}
             data-bs-toggle="modal"
             data-bs-target="#studentImportModal{{ r.offering.id }}"
+            {% else %}
+            disabled
+            {% endif %}
             aria-label="Upload students"
-            title="Upload students"
+            title="{% if can_upload_students %}Upload students{% else %}Upload students is only available for the active evaluation period{% endif %}"
           >
             <i data-lucide="upload"></i>
           </button>
@@ -408,6 +419,7 @@
       </div>
     </div>
 
+    {% if can_upload_students %}
     <div class="modal fade student-import-modal" id="studentImportModal{{ r.offering.id }}" tabindex="-1" aria-labelledby="studentImportModalTitle{{ r.offering.id }}" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -431,7 +443,6 @@
               <label class="form-label fw-bold" for="student-import-file-{{ r.offering.id }}">CSV File</label>
               <input class="form-control" id="student-import-file-{{ r.offering.id }}" type="file" name="file" accept=".csv" required />
               <div class="muted mt-1">
-                Required column: student_id. Students must already exist in User Management.
                 <a class="text-decoration-underline fw-semibold" href="{% url 'csv_template_download' 'student-import' %}">Download CSV template</a>
               </div>
               <pre class="student-import-example">student_id
@@ -448,6 +459,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
     {% endif %}
     {% empty %}
     <div class="muted alert alert-light mb-0">No assigned classes for the selected period.</div>

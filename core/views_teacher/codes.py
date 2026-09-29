@@ -80,6 +80,7 @@ def teacher_codes(request):
     context["period_semester_options"] = semester_options
     context["period_options"] = available_periods
     context["selected_period_id"] = str(selected_period.id) if selected_period else ""
+    context["can_upload_students"] = bool(selected_period and selected_period.is_open)
     context["course_filter_options"] = course_filter_options
     context["year_level_filter_options"] = year_level_filter_options
     context["selected_course_id"] = selected_course_id
@@ -121,6 +122,10 @@ def teacher_import_students(request, offering_id):
     if not period:
         messages.error(request, "Please select an evaluation period before importing students.")
         return redirect("teacher_codes")
+
+    if not period.is_open:
+        messages.error(request, "Student list uploads are only allowed for the active evaluation period.")
+        return redirect(redirect_url)
 
     if not form.is_valid():
         messages.error(request, "Please upload a valid CSV file.")

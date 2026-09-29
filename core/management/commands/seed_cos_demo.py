@@ -18,13 +18,13 @@ from core.models import (
     EvaluationReportApproval,
     EvaluationReportRelease,
     Feedback,
-    QuestionnaireQuestion,
     QuestionnaireResponse,
     Semester,
     StudentEnrollment,
     UserProfile,
     set_user_roles,
 )
+from core.view_helpers.questionnaires import questionnaire_questions_for_period
 
 
 class Command(BaseCommand):
@@ -327,12 +327,7 @@ class Command(BaseCommand):
         if not chairperson:
             raise CommandError("COS chairperson account 'cosSupervisor' was not found.")
 
-        questions = list(
-            QuestionnaireQuestion.objects.filter(
-                evaluator_type="supervisor",
-                is_active=True,
-            ).order_by("order", "id")
-        )
+        questions = list(questionnaire_questions_for_period(period, "supervisor"))
         seeded = 0
         for idx, teacher in enumerate(teachers):
             total_score = 0

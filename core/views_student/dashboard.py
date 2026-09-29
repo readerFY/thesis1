@@ -57,10 +57,14 @@ def student_dashboard(request):
             evaluator_role="student",
         )
         .select_related("offering", "period", "teacher")
-        .order_by("-created_at")
+        .order_by("-id")
     )
     submission_count = len(submission_history)
     latest_submission = submission_history[0] if submission_history else None
+    current_period_submissions = [
+        submission for submission in submission_history if period and submission.period_id == period.id
+    ]
+    kpi_submission_count = len(current_period_submissions)
     submission_period_groups = []
     submission_period_groups_by_key = {}
     for submission in submission_history:
@@ -81,6 +85,7 @@ def student_dashboard(request):
         student=request.user,
         is_submitted=False,
     ).select_related("offering", "offering__teacher", "period")
+    kpi_pending_count = enrollments_qs.filter(period=period).count() if period else 0
     pending_count = enrollments_qs.count()
     available_pending_count = enrollments_qs.filter(period__is_open=True).count()
     enrollments = enrollments_qs.order_by(
@@ -104,6 +109,8 @@ def student_dashboard(request):
             "submission_period_groups": submission_period_groups,
             "submission_count": submission_count,
             "latest_submission": latest_submission,
+            "kpi_submission_count": kpi_submission_count,
+            "kpi_pending_count": kpi_pending_count,
             "pending_count": pending_count,
             "available_pending_count": available_pending_count,
             "enrollments": enrollment_pagination["rows"],

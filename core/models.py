@@ -19,6 +19,11 @@ SUPERVISOR_TYPE_CHOICES_VALUES = (
     ("dean", "Dean"),
 )
 
+QUESTIONNAIRE_EVALUATOR_TYPE_CHOICES = (
+    ("student", "Student (SET)"),
+    ("supervisor", "Supervisor (SEF)"),
+)
+
 ROLE_PRIORITY = ("superadmin", "admin", "supervisor", "teacher", "student")
 ROLE_NAME_VALUES = {value for value, _ in ROLE_NAME_CHOICES}
 
@@ -989,13 +994,61 @@ class StudentEnrollment(models.Model):
         return f"{self.student.username} - {self.offering.course_code}"
 
 
-class QuestionnaireQuestion(models.Model):
-    EVALUATOR_TYPE_CHOICES = (
-        ("student", "Student (SET)"),
-        ("supervisor", "Supervisor (SEF)"),
+class QuestionnaireVersion(models.Model):
+    STATUS_CHOICES = (
+        ("draft", "Draft"),
+        ("published", "Published"),
+        ("archived", "Archived"),
     )
 
+    questionnaire_version_id = models.AutoField(primary_key=True)
+    evaluator_type = models.CharField(max_length=20, choices=QUESTIONNAIRE_EVALUATOR_TYPE_CHOICES, default="student")
+    version_number = models.PositiveIntegerField(default=1)
+    title = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="questionnaire_versions_created",
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="questionnaire_versions_published",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("evaluator_type", "version_number")
+        ordering = ("evaluator_type", "-version_number", "-questionnaire_version_id")
+
+    @property
+    def is_published(self):
+        return self.status == "published"
+
+    def __str__(self):
+        return f"{self.title} ({self.get_status_display()})"
+
+
+class QuestionnaireQuestion(models.Model):
+    EVALUATOR_TYPE_CHOICES = QUESTIONNAIRE_EVALUATOR_TYPE_CHOICES
+
     evaluator_type = models.CharField(max_length=20, choices=EVALUATOR_TYPE_CHOICES, default="student")
+    questionnaire_version = models.ForeignKey(
+        "QuestionnaireVersion",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="questions",
+    )
     section = models.CharField(max_length=120, blank=True, default="")
     section_description = models.TextField(blank=True, default="")
     text = models.CharField(max_length=500)
@@ -1013,10 +1066,42 @@ class QuestionnaireQuestion(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ("evaluator_type", "order", "id")
+        ordering = ("evaluator_type", "questionnaire_version", "order", "id")
 
     def __str__(self):
         return f"{self.evaluator_type.upper()} Q{self.order}: {self.text[:60]}"
+
+
+class EvaluationPeriodQuestionnaire(models.Model):
+    evaluation_period_questionnaire_id = models.AutoField(primary_key=True)
+    evaluation_period = models.ForeignKey(
+        "EvaluationPeriod",
+        on_delete=models.CASCADE,
+        related_name="questionnaire_assignments",
+    )
+    evaluator_type = models.CharField(max_length=20, choices=QuestionnaireQuestion.EVALUATOR_TYPE_CHOICES, default="student")
+    questionnaire_version = models.ForeignKey(
+        "QuestionnaireVersion",
+        on_delete=models.PROTECT,
+        related_name="period_assignments",
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="questionnaire_assignments_made",
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    is_locked = models.BooleanField(default=False)
+    locked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("evaluation_period", "evaluator_type")
+        ordering = ("evaluation_period_id", "evaluator_type")
+
+    def __str__(self):
+        return f"{self.evaluation_period} - {self.evaluator_type}: {self.questionnaire_version}"
 
 
 class QuestionnaireResponse(models.Model):

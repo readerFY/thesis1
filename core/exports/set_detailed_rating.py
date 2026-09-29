@@ -5,8 +5,9 @@ from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.formula.translate import Translator
 
-from core.models import Feedback, QuestionnaireQuestion
+from core.models import Feedback
 from core.view_helpers.names import formal_user_full_name
+from core.view_helpers.questionnaires import questionnaire_questions_for_period
 
 
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "report_templates" / "SET_Dynamic_Loop_Template.xlsx"
@@ -100,11 +101,8 @@ def _write_clean_decimal(cell, value):
     cell.number_format = NO_COMMA_DECIMAL_FORMAT
 
 
-def _active_student_question_orders():
-    questions = QuestionnaireQuestion.objects.filter(
-        evaluator_type="student",
-        is_active=True,
-    ).order_by("order", "id")
+def _student_question_orders_for_period(period):
+    questions = questionnaire_questions_for_period(period, "student")
     question_orders = list(questions.values_list("id", "order"))
     if len(question_orders) != 15:
         raise SetDetailedRatingExportError(
@@ -114,7 +112,7 @@ def _active_student_question_orders():
 
 
 def _feedback_rating_rows(teacher, offering, period):
-    question_order_by_id = _active_student_question_orders()
+    question_order_by_id = _student_question_orders_for_period(period)
     feedbacks = (
         Feedback.objects.filter(
             teacher=teacher,

@@ -19,13 +19,13 @@ from core.models import (
     EvaluationReportApproval,
     EvaluationReportRelease,
     Feedback,
-    QuestionnaireQuestion,
     QuestionnaireResponse,
     Semester,
     StudentEnrollment,
     UserProfile,
     set_user_roles,
 )
+from core.view_helpers.questionnaires import questionnaire_questions_for_period
 
 
 class Command(BaseCommand):
@@ -300,9 +300,7 @@ class Command(BaseCommand):
         feedback.save(update_fields=["created_at"])
 
     def _seed_sef_row(self, period, teacher, chairperson, period_idx):
-        questions = list(
-            QuestionnaireQuestion.objects.filter(evaluator_type="supervisor", is_active=True).order_by("order", "id")
-        )
+        questions = list(questionnaire_questions_for_period(period, "supervisor"))
         ratings = [5 if (idx + period_idx) % 6 else 4 for idx, _question in enumerate(questions, start=1)]
         if questions:
             total_score = sum(ratings)

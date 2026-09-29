@@ -6,10 +6,10 @@ from django.urls import reverse
 from core.models import (
     CourseOffering,
     Feedback,
-    QuestionnaireQuestion,
     QuestionnaireResponse,
     StudentEnrollment,
 )
+from core.view_helpers.questionnaires import questionnaire_questions_for_period
 from core.view_helpers.roles import role_of, role_required
 from core.views import (
     SENTIMENT_PENDING_LABEL,
@@ -52,10 +52,7 @@ def student_evaluate_offering(request, offering_id):
         enrollment_qs = enrollment_qs.filter(is_submitted=False, period__is_open=True)
     enrollment = enrollment_qs.order_by("-period__start_date", "-period__id", "-id").first()
     period = enrollment.period if enrollment else None
-    questions = QuestionnaireQuestion.objects.filter(
-        evaluator_type="student",
-        is_active=True,
-    ).order_by("order", "id")
+    questions = questionnaire_questions_for_period(period, "student")
     max_score = questions.count() * 5
     evaluate_url = (
         f"{reverse('student_evaluate_offering', args=[offering.id])}?period={period.id}"

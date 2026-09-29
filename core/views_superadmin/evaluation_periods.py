@@ -7,6 +7,8 @@ from ..forms import EvaluationPeriodForm
 from ..models import EvaluationPeriod
 from ..view_helpers.pagination import paginate as _paginate
 from ..view_helpers.periods import period_label as _period_label
+from ..view_helpers.questionnaires import ensure_period_questionnaire_assignments as _ensure_period_questionnaire_assignments
+from ..view_helpers.questionnaires import questionnaire_assignment_errors_for_period as _questionnaire_assignment_errors_for_period
 from ..view_helpers.roles import is_superadmin_role as _is_superadmin_role
 
 
@@ -49,6 +51,7 @@ def evaluation_period_add(request):
 
     if request.method == "POST" and form.is_valid():
         obj = form.save()
+        _ensure_period_questionnaire_assignments(obj, request.user)
         messages.success(request, "Evaluation period created successfully.")
         return redirect("evaluation_period_list")
 
@@ -72,6 +75,7 @@ def evaluation_period_edit(request, pk):
 
     if request.method == "POST" and form.is_valid():
         obj = form.save()
+        _ensure_period_questionnaire_assignments(obj, request.user)
         messages.success(request, "Evaluation period updated successfully.")
         return redirect("evaluation_period_list")
 
@@ -116,9 +120,17 @@ def evaluation_period_toggle_open(request, pk):
         return redirect("evaluation_period_list")
 
     obj = get_object_or_404(EvaluationPeriod, pk=pk)
-    obj.is_open = not obj.is_open
+    opening_period = not obj.is_open
+    if opening_period:
+        _ensure_period_questionnaire_assignments(obj, request.user)
+        validation_errors = _questionnaire_assignment_errors_for_period(obj)
+        if validation_errors:
+            messages.error(request, "Cannot open this period. " + " ".join(validation_errors))
+            return redirect("evaluation_period_list")
 
+    obj.is_open = not obj.is_open
     obj.save(update_fields=["is_open"])
+    _ensure_period_questionnaire_assignments(obj, request.user)
 
     if obj.is_open:
         messages.success(request, f"{_period_label(obj)} is now OPEN.")

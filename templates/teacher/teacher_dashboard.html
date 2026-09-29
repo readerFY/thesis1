@@ -182,12 +182,16 @@ BISU TES{% endblock %} {% block content %}
     height: 300px;
     flex: 1;
     min-height: 0;
-    overflow: hidden;
+    overflow-y: auto;
     overflow-x: hidden;
     position: relative;
     border: 1px solid rgba(129, 0, 123, 0.14);
     border-radius: 14px;
     background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+    scrollbar-width: none;
+  }
+  .comment-scroll-shell::-webkit-scrollbar {
+    display: none;
   }
   .comment-scroll-shell::before,
   .comment-scroll-shell::after {
@@ -210,12 +214,9 @@ BISU TES{% endblock %} {% block content %}
   .comment-scroll-track {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 0;
     animation: commentFeedScroll var(--comment-scroll-duration, 36s) linear infinite;
     will-change: transform;
-  }
-  .comment-scroll-shell:hover .comment-scroll-track {
-    animation-play-state: paused;
   }
   .comment-scroll-shell.is-single .comment-scroll-track {
     animation: none;
@@ -377,9 +378,6 @@ BISU TES{% endblock %} {% block content %}
     <h3 class="section-title fs-5 mb-0">
       Comments and Suggestions
     </h3>
-    <div class="muted section-subtitle">
-      Recent anonymized student comments for the selected period.
-    </div>
 
     {% if can_view_ratings and dashboard_comments %}
     <div class="comment-scroll-shell {% if dashboard_comments|length == 1 %}is-single{% endif %}">

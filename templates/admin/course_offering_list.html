@@ -537,6 +537,30 @@
     border-color: rgba(185, 28, 28, 0.22);
   }
 
+  .subject-inline-action:disabled {
+    color: #94a3b8;
+    border-color: #e2e8f0;
+    background: #f1f5f9;
+    cursor: not-allowed;
+    opacity: 1;
+  }
+
+  .edit-modal .edit-actions .btn:not(.secondary) {
+    color: #fff;
+  }
+
+  .edit-modal .edit-actions .btn.delete-confirm {
+    background: #dc2626;
+    border-color: #dc2626;
+  }
+
+  .edit-modal .edit-actions .btn.delete-confirm:hover,
+  .edit-modal .edit-actions .btn.delete-confirm:focus {
+    background: #b91c1c;
+    border-color: #b91c1c;
+    color: #fff;
+  }
+
   .offering-code-badge {
     display: inline-flex;
     align-items: center;
@@ -925,9 +949,10 @@
                       <div class="detail-icon-actions">
                         <button
                           type="button"
-                          class="subject-inline-action js-open-modal"
+                          class="subject-inline-action{% if can_manage_course_offerings %} js-open-modal{% endif %}"
                           data-modal-target="offering-edit-{{ offering.id }}"
-                          title="Edit Assignment"
+                          {% if not can_manage_course_offerings %}disabled{% endif %}
+                          title="{% if can_manage_course_offerings %}Edit Assignment{% else %}Editing is unavailable because this evaluation period is closed.{% endif %}"
                           aria-label="Edit Assignment"
                         >
                           <i data-lucide="pencil"></i>
@@ -935,9 +960,10 @@
                         {% if row.has_assignable_semester and academic_year_filter %}
                         <button
                           type="button"
-                          class="subject-inline-action js-open-modal"
+                          class="subject-inline-action{% if can_manage_course_offerings %} js-open-modal{% endif %}"
                           data-modal-target="offering-add-{{ row.id }}"
-                          title="Add Another Section"
+                          {% if not can_manage_course_offerings %}disabled{% endif %}
+                          title="{% if can_manage_course_offerings %}Add Another Section{% else %}Adding is unavailable because this evaluation period is closed.{% endif %}"
                           aria-label="Add Another Section"
                         >
                           <i data-lucide="plus"></i>
@@ -959,9 +985,10 @@
                         {% endif %}
                         <button
                           type="button"
-                          class="subject-inline-action delete js-open-modal"
+                          class="subject-inline-action delete{% if can_manage_course_offerings %} js-open-modal{% endif %}"
                           data-modal-target="offering-delete-{{ offering.id }}"
-                          title="Delete Assignment"
+                          {% if not can_manage_course_offerings %}disabled{% endif %}
+                          title="{% if can_manage_course_offerings %}Delete Assignment{% else %}Deleting is unavailable because this evaluation period is closed.{% endif %}"
                           aria-label="Delete Assignment"
                         >
                           <i data-lucide="trash-2"></i>
@@ -981,9 +1008,10 @@
                     {% if row.has_assignable_semester and academic_year_filter %}
                     <button
                       type="button"
-                      class="subject-inline-action js-open-modal"
+                      class="subject-inline-action{% if can_manage_course_offerings %} js-open-modal{% endif %}"
                       data-modal-target="offering-add-{{ row.id }}"
-                      title="Assign Instructor and Section"
+                      {% if not can_manage_course_offerings %}disabled{% endif %}
+                      title="{% if can_manage_course_offerings %}Assign Instructor and Section{% else %}Assigning is unavailable because this evaluation period is closed.{% endif %}"
                       aria-label="Assign Instructor and Section"
                     >
                       <i data-lucide="plus"></i>
@@ -1109,7 +1137,7 @@
 
         <div class="edit-actions">
           <button type="button" class="btn secondary js-modal-close">Cancel</button>
-          <button class="btn" type="submit">Save Assignment</button>
+          <button class="btn" type="submit" {% if not can_manage_course_offerings %}disabled{% endif %}>Save Assignment</button>
         </div>
       </form>
     </div>
@@ -1176,7 +1204,7 @@
 
           <div class="edit-actions">
             <button type="button" class="btn secondary js-modal-close">Cancel</button>
-            <button class="btn" type="submit">Update Assignment</button>
+            <button class="btn" type="submit" {% if not can_manage_course_offerings %}disabled{% endif %}>Update Assignment</button>
           </div>
         </form>
       </div>
@@ -1203,7 +1231,7 @@
           <input type="hidden" name="academic_year" value="{% if academic_year_filter %}{{ academic_year_filter }}{% else %}{{ offering.academic_year }}{% endif %}" />
           <div class="edit-actions">
             <button type="button" class="btn secondary js-modal-close">Cancel</button>
-            <button class="btn" type="submit">Confirm Delete</button>
+            <button class="btn delete-confirm" type="submit" {% if not can_manage_course_offerings %}disabled{% endif %}>Confirm Delete</button>
           </div>
         </form>
       </div>

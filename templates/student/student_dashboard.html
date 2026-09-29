@@ -657,7 +657,7 @@
       </span>
       <div>
         <div class="kpi-label">Pending Evaluations</div>
-        <div class="kpi-value">{{ pending_count }}</div>
+        <div class="kpi-value">{{ kpi_pending_count }}</div>
       </div>
     </article>
 
@@ -667,10 +667,7 @@
       </span>
       <div>
         <div class="kpi-label">Submitted Evaluations</div>
-        <div class="kpi-value">{{ submission_count }}</div>
-        {% if latest_submission %}
-        <div class="kpi-note">Last submitted: {{ latest_submission.created_at|date:"M d, Y h:i A" }}</div>
-        {% endif %}
+        <div class="kpi-value">{{ kpi_submission_count }}</div>
       </div>
     </article>
   </section>

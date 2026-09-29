@@ -98,9 +98,25 @@
       <div class="muted">
         Manage Annex A (Student SET) and Annex B (Supervisor SEF) question sets.
       </div>
+      <div class="muted">
+        {{ questionnaire_version.title }} · {{ questionnaire_version.get_status_display }}
+      </div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+      <form method="post" action="{% url 'questionnaire_version_duplicate' questionnaire_version.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-primary" type="submit">Duplicate Draft</button>
+      </form>
+      {% if questionnaire_version.status == "draft" %}
+      <button type="button" class="btn btn-outline-danger js-open-edit" data-modal-target="cancel-draft-modal">Cancel Draft</button>
+      <form method="post" action="{% url 'questionnaire_version_publish' questionnaire_version.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-success" type="submit">Publish</button>
+      </form>
+      {% endif %}
+      {% if can_edit_questionnaire %}
       <button type="button" class="btn btn-primary js-open-edit" data-modal-target="add-question-modal">+ Add Question</button>
+      {% endif %}
     </div>
   </div>
 
@@ -119,6 +135,24 @@
     </a>
   </div>
 
+  <form method="get" class="mt-3">
+    <input type="hidden" name="type" value="{{ current_type }}" />
+    <label class="edit-label" for="questionnaire-version-select">Version</label>
+    <select class="form-select" id="questionnaire-version-select" name="version" onchange="this.form.submit()">
+      {% for version in questionnaire_versions %}
+      <option value="{{ version.pk }}" {% if version.pk == questionnaire_version.pk %}selected{% endif %}>
+        {{ version.title }} · {{ version.get_status_display }}
+      </option>
+      {% endfor %}
+    </select>
+  </form>
+
+  {% if not can_edit_questionnaire %}
+  <div class="alert alert-light mt-3 mb-0">
+    Published questionnaire versions are locked. Duplicate this version to create an editable draft.
+  </div>
+  {% endif %}
+
   <div class="table-responsive mt-3">
     <table class="table table-hover align-middle">
       <thead>
@@ -126,7 +160,9 @@
           <th>#</th>
           <th>Section</th>
           <th>Question</th>
+          {% if current_type == "supervisor" %}
           <th>Verification Guide</th>
+          {% endif %}
           <th>Status</th>
           <th>Updated</th>
           <th>Actions</th>
@@ -138,7 +174,9 @@
           <td>{{ r.order }}</td>
           <td>{{ r.section|default:"General" }}</td>
           <td>{{ r.text }}</td>
+          {% if current_type == "supervisor" %}
           <td class="text-wrap" style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
+          {% endif %}
           <td>
             {% if r.is_active %}
             <span class="pill">Active</span>
@@ -149,9 +187,15 @@
           <td>{{ r.updated_at }}</td>
           <td>
             <div class="d-flex gap-2 justify-content-end">
-              <a class="icon-btn delete" href="{% url 'questionnaire_delete' r.pk %}" title="Delete">
+              {% if can_edit_questionnaire %}
+              <button
+                type="button"
+                class="icon-btn delete js-open-edit"
+                data-modal-target="delete-question-{{ r.pk }}"
+                title="Delete"
+              >
                 <i data-lucide="trash-2"></i>
-              </a>
+              </button>
               <button
                 type="button"
                 class="icon-btn edit js-open-edit"
@@ -160,18 +204,47 @@
               >
                 <i data-lucide="pencil"></i>
               </button>
+              {% else %}
+              <span class="text-secondary small">Locked</span>
+              {% endif %}
             </div>
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="7" class="text-secondary">No questionnaire items yet.</td>
+          <td colspan="{% if current_type == 'supervisor' %}7{% else %}6{% endif %}" class="text-secondary">No questionnaire items yet.</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% include "includes/pagination_controls.html" %}
+</div>
+
+{% if can_edit_questionnaire %}
+<div class="edit-modal" id="cancel-draft-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="cancel-draft-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="cancel-draft-title">Cancel Draft</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">
+      This will delete this draft version and its draft questions. Published questionnaire versions are not affected.
+    </p>
+
+    <div class="card" style="background: #fafafa; border-color: var(--border); margin-bottom: 12px">
+      <div class="text-secondary small fw-bold">Draft Version</div>
+      <div>{{ questionnaire_version.title }}</div>
+    </div>
+
+    <form method="post" action="{% url 'questionnaire_version_cancel_draft' questionnaire_version.pk %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Keep Draft</button>
+        <button class="btn btn-danger" type="submit">Cancel Draft</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <div class="edit-modal" id="add-question-modal" aria-hidden="true">
@@ -182,16 +255,20 @@
     </div>
     <p class="edit-modal-hint">Add a new question to the selected questionnaire instrument.</p>
 
-    <form method="post" action="{% url 'questionnaire_add' %}?type={{ current_type }}">
+    <form method="post" action="{% url 'questionnaire_add' %}?type={{ current_type }}&version={{ questionnaire_version.pk }}">
       {% csrf_token %}
       <input type="hidden" name="_from_modal" value="1" />
 
+      <input type="hidden" name="evaluator_type" value="{{ current_type }}" />
+
       <div class="edit-field">
-        <label class="edit-label" for="add-question-type">Instrument Type</label>
-        <select class="form-select" id="add-question-type" name="evaluator_type" required>
-          <option value="student" {% if current_type == "student" %}selected{% endif %}>Student (SET)</option>
-          <option value="supervisor" {% if current_type == "supervisor" %}selected{% endif %}>Supervisor (SEF)</option>
-        </select>
+        <label class="edit-label">Instrument Type</label>
+        <input
+          class="form-control"
+          type="text"
+          value="{% if current_type == 'student' %}Student (SET){% else %}Supervisor (SEF){% endif %}"
+          readonly
+        />
       </div>
 
       <div class="edit-field">
@@ -215,6 +292,7 @@
         <textarea class="form-control" id="add-question-text" name="text" rows="3" required></textarea>
       </div>
 
+      {% if current_type == "supervisor" %}
       <div class="edit-field">
         <label class="edit-label" for="add-question-guide">Suggested Means for Verification (SEF)</label>
         <textarea
@@ -225,17 +303,11 @@
           placeholder="Optional for student instrument"
         ></textarea>
       </div>
+      {% endif %}
 
       <div class="edit-field">
-        <label class="edit-label" for="add-question-order">Display Order</label>
-        <input class="form-control" id="add-question-order" type="number" name="order" min="1" value="{{ rows|length|add:1 }}" required />
-      </div>
-
-      <div class="edit-field">
-        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input class="form-check-input" type="checkbox" name="is_active" checked />
-          Active
-        </label>
+        <label class="edit-label" for="add-question-order">Question Number</label>
+        <input class="form-control" id="add-question-order" type="number" name="order" min="1" value="{{ next_question_order }}" readonly required />
       </div>
 
       <div class="edit-actions">
@@ -253,19 +325,21 @@
       <h3 class="edit-modal-title" id="edit-question-title-{{ r.pk }}">Edit Questionnaire Item</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint">Update questionnaire details and scoring order.</p>
+    <p class="edit-modal-hint">Update questionnaire details.</p>
 
     <form method="post" action="{% url 'questionnaire_edit' r.pk %}">
       {% csrf_token %}
 
+      <input type="hidden" name="evaluator_type" value="{{ r.evaluator_type }}" />
+
       <div class="edit-field">
-        <label class="edit-label" for="question-type-{{ r.pk }}">Instrument Type</label>
-        <select class="form-select" id="question-type-{{ r.pk }}" name="evaluator_type" required>
-          <option value="student" {% if r.evaluator_type == "student" %}selected{% endif %}>Student (SET)</option>
-          <option value="supervisor" {% if r.evaluator_type == "supervisor" %}selected{% endif %}>
-            Supervisor (SEF)
-          </option>
-        </select>
+        <label class="edit-label">Instrument Type</label>
+        <input
+          class="form-control"
+          type="text"
+          value="{% if r.evaluator_type == 'student' %}Student (SET){% else %}Supervisor (SEF){% endif %}"
+          readonly
+        />
       </div>
 
       <div class="edit-field">
@@ -289,6 +363,7 @@
         <textarea class="form-control" id="question-text-{{ r.pk }}" name="text" rows="3" required>{{ r.text }}</textarea>
       </div>
 
+      {% if current_type == "supervisor" %}
       <div class="edit-field">
         <label class="edit-label" for="question-guide-{{ r.pk }}">Suggested Means for Verification (SEF)</label>
         <textarea
@@ -299,17 +374,11 @@
           placeholder="Optional for student instrument"
         >{{ r.verification_guide }}</textarea>
       </div>
+      {% endif %}
 
       <div class="edit-field">
-        <label class="edit-label" for="question-order-{{ r.pk }}">Display Order</label>
-        <input class="form-control" id="question-order-{{ r.pk }}" type="number" name="order" min="1" value="{{ r.order }}" required />
-      </div>
-
-      <div class="edit-field">
-        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input class="form-check-input" type="checkbox" name="is_active" {% if r.is_active %}checked{% endif %} />
-          Active
-        </label>
+        <label class="edit-label" for="question-order-{{ r.pk }}">Question Number</label>
+        <input class="form-control" id="question-order-{{ r.pk }}" type="number" name="order" min="1" value="{{ r.order }}" readonly required />
       </div>
 
       <div class="edit-actions">
@@ -319,7 +388,31 @@
     </form>
   </div>
 </div>
+
+<div class="edit-modal" id="delete-question-{{ r.pk }}" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-question-title-{{ r.pk }}">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="delete-question-title-{{ r.pk }}">Delete Questionnaire Item</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">This removes the question from this draft version only.</p>
+
+    <div class="card" style="background: #fafafa; border-color: var(--border); margin-bottom: 12px">
+      <div class="text-secondary small fw-bold">Question #{{ r.order }}</div>
+      <div style="white-space: pre-line">{{ r.text }}</div>
+    </div>
+
+    <form method="post" action="{% url 'questionnaire_delete' r.pk %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-danger" type="submit">Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endfor %}
+{% endif %}
 
 <script>
   (function () {

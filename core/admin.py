@@ -8,9 +8,11 @@ from .models import (
     AcademicSubject,
     EvaluationPeriod,
     EvaluationPeriodCurriculum,
+    EvaluationPeriodQuestionnaire,
     EvaluationReportApproval,
     QuestionnaireQuestion,
     QuestionnaireResponse,
+    QuestionnaireVersion,
     Semester,
     UserProfile,
 )
@@ -32,6 +34,8 @@ class EvaluationPeriodAdmin(admin.ModelAdmin):
 admin.site.register(UserProfile)
 admin.site.register(QuestionnaireQuestion)
 admin.site.register(QuestionnaireResponse)
+admin.site.register(QuestionnaireVersion)
+admin.site.register(EvaluationPeriodQuestionnaire)
 admin.site.register(AcademicCollege)
 admin.site.register(AcademicDepartment)
 admin.site.register(AcademicCourse)
