@@ -143,7 +143,7 @@
 
               {% if form.errors %}
               <div class="alert alert-danger py-2 small" role="alert">
-                Invalid username or password.
+                Invalid username/email or password.
               </div>
               {% endif %}
 
@@ -155,14 +155,14 @@
 
                 <div>
                   <label class="form-label small fw-bold text-uppercase text-secondary" for="id_username">
-                    Username
+                    Username or Email
                   </label>
                   <input
                     type="text"
                     name="username"
                     value="{{ form.username.value|default_if_none:'' }}"
                     class="form-control"
-                    placeholder="Enter your username"
+                    placeholder="Enter your username or email"
                     autocomplete="username"
                     autocapitalize="none"
                     maxlength="150"
@@ -222,7 +222,7 @@
         const usernameInput = document.getElementById("id_username");
         const passwordInput = document.getElementById("id_password");
         if (usernameInput) {
-          usernameInput.setAttribute("placeholder", "Enter your username");
+          usernameInput.setAttribute("placeholder", "Enter your username or email");
           usernameInput.setAttribute("autocomplete", "username");
         }
         if (passwordInput) {

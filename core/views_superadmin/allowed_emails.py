@@ -15,7 +15,9 @@ from ..models import (
     AcademicDepartment,
     AllowedEmail,
     UserProfile,
+    user_has_role,
 )
+from ..student_accounts import make_temporary_password, send_student_account_email
 from ..view_helpers.pagination import paginate as _paginate
 from ..view_helpers.roles import is_superadmin_role as _is_superadmin_role, role_of
 
@@ -314,6 +316,45 @@ def allowed_email_edit(request, pk):
             "registered_user": matched_user,
         },
     )
+
+
+@login_required
+def allowed_email_resend_account(request, pk):
+    if not _is_superadmin_role(request.user):
+        return redirect("home")
+
+    from ..views import _admin_actor_college
+
+    if request.method != "POST":
+        return redirect("allowed_email_list")
+
+    obj = get_object_or_404(AllowedEmail, pk=pk)
+    actor_role = role_of(request.user)
+    actor_college = _admin_actor_college(request.user) if actor_role == "admin" else None
+    user = User.objects.filter(email__iexact=(obj.email or "").strip()).select_related("userprofile").first()
+    profile = getattr(user, "userprofile", None) if user else None
+
+    if obj.allowed_type != "student" or not user or not user_has_role(user, "student"):
+        messages.error(request, "Account details can only be resent for registered student accounts.")
+        return redirect("allowed_email_list")
+
+    if actor_role == "admin":
+        actor_college_id = actor_college.id if actor_college else None
+        if not actor_college_id or not profile or profile.college_id != actor_college_id:
+            messages.error(request, "You can only resend account details for students from your own college.")
+            return redirect("allowed_email_list")
+
+    temporary_password = make_temporary_password()
+    user.set_password(temporary_password)
+    user.save(update_fields=["password"])
+
+    try:
+        send_student_account_email(user, temporary_password, request=request)
+    except Exception as exc:
+        messages.error(request, f"Password was reset, but the email could not be sent: {exc}")
+    else:
+        messages.success(request, f"Account details resent to {user.email}.")
+    return redirect("allowed_email_list")
 
 
 @login_required

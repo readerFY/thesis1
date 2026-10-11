@@ -1,6 +1,7 @@
 import re
 
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -567,12 +568,46 @@ class StudentEnrollmentUploadForm(forms.Form):
     file = forms.FileField(
         widget=forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".csv"}),
         help_text=(
-            "CSV column: student_id. Students must already exist in User Management."
+            "CSV columns: student_id, name. Use ISMIS name format, for example: Kennedy, John."
         )
     )
 
     def clean_file(self):
         return validate_csv_upload(self.cleaned_data["file"])
+
+
+class UsernameOrEmailAuthenticationForm(AuthenticationForm):
+    username = forms.CharField(
+        label="Username or Email",
+        widget=forms.TextInput(
+            attrs={
+                "autofocus": True,
+                "autocapitalize": "none",
+                "autocomplete": "username",
+                "placeholder": "Enter your username or email",
+            }
+        ),
+    )
+
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": (
+            "Please enter a correct username/email and password. Note that both "
+            "fields may be case-sensitive."
+        ),
+    }
+
+    def clean(self):
+        identifier = (self.cleaned_data.get("username") or "").strip()
+        if "@" in identifier:
+            matches = list(
+                User.objects.filter(email__iexact=identifier, is_active=True)
+                .order_by("id")
+                .values_list("username", flat=True)[:2]
+            )
+            if len(matches) == 1:
+                self.cleaned_data["username"] = matches[0]
+        return super().clean()
 
 
 class FacultyWorkloadUploadForm(forms.Form):

@@ -18,27 +18,22 @@
 
   .user-mgmt-scroll th:nth-child(1),
   .user-mgmt-scroll td:nth-child(1) {
-    width: 32%;
+    width: 38%;
   }
 
   .user-mgmt-scroll th:nth-child(2),
   .user-mgmt-scroll td:nth-child(2) {
-    width: 18%;
+    width: 24%;
   }
 
   .user-mgmt-scroll th:nth-child(3),
   .user-mgmt-scroll td:nth-child(3) {
-    width: 22%;
+    width: 16%;
   }
 
   .user-mgmt-scroll th:nth-child(4),
   .user-mgmt-scroll td:nth-child(4) {
-    width: 12%;
-  }
-
-  .user-mgmt-scroll th:nth-child(5),
-  .user-mgmt-scroll td:nth-child(5) {
-    width: 16%;
+    width: 22%;
     text-align: right;
   }
 
@@ -392,7 +387,6 @@
       <thead>
         <tr>
           <th>Name</th>
-          <th>Username</th>
           <th>Role</th>
           <th>Registered</th>
           <th>Actions</th>
@@ -411,7 +405,6 @@
               <span class="muted">No name on file</span>
             {% endif %}
           </td>
-          <td>{{ r.user_username|default:"-" }}</td>
           <td>{{ r.get_allowed_type_display }}</td>
           <td>
             {% if r.is_registered_live %}
@@ -455,6 +448,14 @@
               >
                 <i data-lucide="eye"></i>
               </button>
+              {% if r.allowed_type == "student" and r.is_registered_live %}
+              <form method="post" action="{% url 'allowed_email_resend_account' r.pk %}" class="m-0 js-resend-account-form">
+                {% csrf_token %}
+                <button class="icon-btn view" type="submit" title="Resend account details">
+                  <i data-lucide="send"></i>
+                </button>
+              </form>
+              {% endif %}
               <a class="icon-btn delete" href="{% url 'allowed_email_delete' r.pk %}" title="Delete">
                 <i data-lucide="trash-2"></i>
               </a>
@@ -627,7 +628,7 @@ secretary@bisu.edu.ph,admin</pre>
               <label class="form-label" for="um-username">Username</label>
               <input class="form-control" id="um-username" type="text" name="username" />
             </div>
-            <div class="col-md-6 col-xl-4">
+            <div class="col-md-6 col-xl-4 js-role-field js-supervisor-field">
               <label class="form-label" for="um-supervisor-type">Supervisor Type</label>
               <select class="form-select" id="um-supervisor-type" name="supervisor_type">
                 <option value="">Select Supervisor Type</option>
@@ -652,10 +653,10 @@ secretary@bisu.edu.ph,admin</pre>
               <input class="form-control" id="um-last-name" type="text" name="last_name" />
             </div>
 
-            <div class="col-12 mt-4">
+            <div class="col-12 mt-4 js-role-field js-institution-field">
               <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Institutional Information</h6>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 js-role-field js-institution-field">
               <label class="form-label" for="um-college">College</label>
               <select id="um-college" class="form-select js-modal-college-select" name="college">
                 <option value="">Select College</option>
@@ -664,31 +665,31 @@ secretary@bisu.edu.ph,admin</pre>
                 {% endfor %}
               </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 js-role-field js-institution-field">
               <label class="form-label" for="um-department">Department</label>
               <select id="um-department" class="form-select js-modal-department-select" name="department">
                 <option value="">Select Department</option>
               </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 js-role-field js-institution-field">
               <label class="form-label" for="um-course">Course</label>
               <select id="um-course" class="form-select js-modal-course-select" name="course">
                 <option value="">Select Course</option>
               </select>
             </div>
 
-            <div class="col-12 mt-4">
+            <div class="col-12 mt-4 js-role-field js-assignment-heading">
               <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Assignment Information</h6>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 js-role-field js-student-field">
               <label class="form-label" for="um-student-id">Student ID</label>
               <input class="form-control" id="um-student-id" type="text" name="student_id" />
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 js-role-field js-faculty-field">
               <label class="form-label" for="um-faculty-id">Faculty ID</label>
               <input class="form-control" id="um-faculty-id" type="text" name="faculty_id" />
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 js-role-field js-faculty-field">
               <label class="form-label" for="um-faculty-rank">Faculty Rank</label>
               <select id="um-faculty-rank" class="form-select" name="faculty_rank">
                 <option value="">Select Faculty Rank</option>
@@ -995,6 +996,27 @@ secretary@bisu.edu.ph,admin</pre>
       return ["student", "teacher", "admin", "supervisor"].includes(role);
     };
 
+    const setRoleVisibility = (role) => {
+      const isStudent = role === "student";
+      const isFacultyRole = role === "teacher" || role === "supervisor";
+      const usesInstitution = shouldUseInstitutionFields(role);
+      form.querySelectorAll(".js-institution-field").forEach((node) => {
+        node.classList.toggle("d-none", !usesInstitution);
+      });
+      form.querySelectorAll(".js-student-field").forEach((node) => {
+        node.classList.toggle("d-none", !isStudent);
+      });
+      form.querySelectorAll(".js-faculty-field").forEach((node) => {
+        node.classList.toggle("d-none", !isFacultyRole);
+      });
+      form.querySelectorAll(".js-supervisor-field").forEach((node) => {
+        node.classList.toggle("d-none", role !== "supervisor");
+      });
+      form.querySelectorAll(".js-assignment-heading").forEach((node) => {
+        node.classList.toggle("d-none", !isStudent && !isFacultyRole);
+      });
+    };
+
     const setEditableState = (mode) => {
       currentMode = mode;
       const role = fields.role.value;
@@ -1004,6 +1026,7 @@ secretary@bisu.edu.ph,admin</pre>
       const lockUnregisteredStudentProfile = role === "student" && !isRegistered;
       const usesInstitution = shouldUseInstitutionFields(role) && !lockUnregisteredStudentProfile;
       const isFacultyRole = role === "teacher" || role === "supervisor";
+      setRoleVisibility(role);
 
       title.textContent = isEdit ? "Edit User Information" : "User Information";
       if (!canEdit) {
@@ -1109,6 +1132,15 @@ secretary@bisu.edu.ph,admin</pre>
   } else {
     initializeUserManagementModal();
   }
+
+  document.querySelectorAll(".js-resend-account-form").forEach((form) => {
+    form.addEventListener("submit", function (event) {
+      const ok = window.confirm("Resend account details? This will reset the student's temporary password.");
+      if (!ok) {
+        event.preventDefault();
+      }
+    });
+  });
 </script>
 {% endblock %}
 

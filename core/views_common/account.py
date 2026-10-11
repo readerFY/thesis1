@@ -195,9 +195,9 @@ def csv_template_download(request, template_type):
         "student-import": {
             "filename": "student_import_template.csv",
             "rows": [
-                ["student_id"],
-                ["2023-0001"],
-                ["2023-0002"],
+                ["student_id", "name"],
+                ["2023-0001", "Kennedy, John"],
+                ["2023-0002", "Doe, Ma. Jane"],
             ],
         },
         "allowed-emails": {

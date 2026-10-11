@@ -426,12 +426,13 @@
           <div class="modal-header">
             <div>
               <h3 class="section-title fs-5" id="studentImportModalTitle{{ r.offering.id }}">Upload Students</h3>
-              <div class="muted">Upload student IDs for this assigned class.</div>
+              <div class="muted">Upload an ISMIS class list for this assigned class.</div>
             </div>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <form method="post" action="{% url 'teacher_import_students' r.offering.id %}?period={{ period.id }}" enctype="multipart/form-data">
             {% csrf_token %}
+            <input type="hidden" name="action" value="preview_students" />
             <div class="modal-body">
               <input type="hidden" name="period_id" value="{{ period.id }}" />
               <div class="student-import-class">
@@ -441,18 +442,17 @@
               </div>
 
               <label class="form-label fw-bold" for="student-import-file-{{ r.offering.id }}">CSV File</label>
-              <input class="form-control" id="student-import-file-{{ r.offering.id }}" type="file" name="file" accept=".csv" required />
+              <input class="form-control js-student-import-file" id="student-import-file-{{ r.offering.id }}" type="file" name="file" accept=".csv" required />
               <div class="muted mt-1">
                 <a class="text-decoration-underline fw-semibold" href="{% url 'csv_template_download' 'student-import' %}">Download CSV template</a>
               </div>
-              <pre class="student-import-example">student_id
-2023-0001
-2023-0002
-2023-0003</pre>
+              <pre class="student-import-example">student_id,name
+2023-0001,"Kennedy, John"
+2023-0002,"Doe, Ma. Jane"</pre>
 
               <div class="student-import-actions">
                 <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
-                <button class="btn btn-primary" type="submit">Upload</button>
+                <button class="btn btn-primary" type="submit">Preview</button>
               </div>
             </div>
           </form>
@@ -467,4 +467,90 @@
   </div>
 </div>
 </div>
+
+{% if student_import_preview %}
+<div class="modal fade student-import-modal" id="studentImportPreviewModal" tabindex="-1" aria-labelledby="studentImportPreviewTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 class="section-title fs-5" id="studentImportPreviewTitle">Review Student Import</h3>
+          <div class="muted">
+            {{ student_import_preview.offering_code }} - {{ student_import_preview.offering_name }}
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="student-import-class">
+          <div>Class: {{ student_import_preview.class_label }}</div>
+          <div>Period: {{ student_import_preview.period_label }}</div>
+          <div>
+            New accounts: {{ student_import_preview.new_count }} |
+            Existing accounts: {{ student_import_preview.existing_count }} |
+            Already enrolled: {{ student_import_preview.already_enrolled_count }} |
+            Errors: {{ student_import_preview.error_count }}
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle student-list-table">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Name</th>
+                <th>Email</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in student_import_preview.rows %}
+              <tr class="{% if row.status == 'error' %}table-danger{% elif row.status == 'new' %}table-success{% elif row.status == 'already_enrolled' %}table-light{% endif %}">
+                <td><b>{{ row.student_id|default:"-" }}</b></td>
+                <td>{{ row.name|default:"-" }}</td>
+                <td>{{ row.email|default:"-" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="student-import-actions">
+          <form method="post" action="{% url 'teacher_import_students' student_import_preview.offering_id %}?period={{ student_import_preview.period_id }}" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="confirm_students" />
+            <button class="btn btn-primary" type="submit" aria-label="Upload students" title="Upload students" {% if student_import_preview.error_count %}disabled{% endif %}>
+              <i data-lucide="upload"></i>
+            </button>
+          </form>
+        </div>
+        {% if student_import_preview.error_count %}
+        <div class="alert alert-warning small mt-3 mb-0">
+          Fix the rows marked with errors, then upload the corrected CSV again.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const previewModal = document.getElementById("studentImportPreviewModal");
+    if (previewModal && window.bootstrap) {
+      window.bootstrap.Modal.getOrCreateInstance(previewModal).show();
+    }
+  });
+</script>
+{% endif %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".js-student-import-file").forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (input.files && input.files.length) {
+          input.form.requestSubmit();
+        }
+      });
+    });
+  });
+</script>
 {% endblock %}

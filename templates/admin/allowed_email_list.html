@@ -379,6 +379,14 @@
                 <i data-lucide="lock"></i>
               </button>
               {% endif %}
+              {% if r.allowed_type == "student" and r.is_registered_live %}
+              <form method="post" action="{% url 'allowed_email_resend_account' r.pk %}" class="m-0 js-resend-account-form">
+                {% csrf_token %}
+                <button class="icon-btn edit" type="submit" title="Resend account details">
+                  <i data-lucide="send"></i>
+                </button>
+              </form>
+              {% endif %}
               <a class="icon-btn delete" href="{% url 'allowed_email_delete' r.pk %}" title="Delete">
                 <i data-lucide="trash-2"></i>
               </a>
@@ -920,6 +928,15 @@ secretary@bisu.edu.ph,admin</pre>
       modals.forEach((modal) => {
         if (modal.classList.contains("show")) {
           closeModal(modal);
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-resend-account-form").forEach((form) => {
+      form.addEventListener("submit", function (event) {
+        const ok = window.confirm("Resend account details? This will reset the student's temporary password.");
+        if (!ok) {
+          event.preventDefault();
         }
       });
     });

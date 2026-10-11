@@ -161,6 +161,15 @@ LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/accounts/login/'
 
+EMAIL_BACKEND = os.getenv(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend',
+)
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'BISU TES <noreply@localhost>')
+EMAIL_FILE_PATH = os.getenv('EMAIL_FILE_PATH', str(BASE_DIR / 'tmp_logs' / 'emails'))
+if not Path(EMAIL_FILE_PATH).is_absolute():
+    EMAIL_FILE_PATH = str(BASE_DIR / EMAIL_FILE_PATH)
+
 # Keep auto-generated primary keys as INT (AutoField) for schema consistency
 # with the manuscript/ERD.
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'

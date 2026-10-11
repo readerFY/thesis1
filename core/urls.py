@@ -68,6 +68,7 @@ urlpatterns = [
     path("admin-dashboard/allowed-emails/", views.allowed_email_list, name="allowed_email_list"),
     path("admin-dashboard/allowed-emails/add/", views.allowed_email_add, name="allowed_email_add"),
     path("admin-dashboard/allowed-emails/<int:pk>/edit/", views.allowed_email_edit, name="allowed_email_edit"),
+    path("admin-dashboard/allowed-emails/<int:pk>/resend-account/", views.allowed_email_resend_account, name="allowed_email_resend_account"),
     path("admin-dashboard/allowed-emails/<int:pk>/delete/", views.allowed_email_delete, name="allowed_email_delete"),
     path("admin-dashboard/allowed-emails/import/", views.allowed_email_import, name="allowed_email_import"),
     path("admin-dashboard/subject-catalog/", views.subject_catalog_list, name="subject_catalog_list"),

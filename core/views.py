@@ -48,6 +48,7 @@ from .forms import (
     SubjectCatalogForm,
     SubjectCatalogUploadForm,
     ProfilePhotoUpdateForm,
+    UsernameOrEmailAuthenticationForm,
     UserProfileUpdateForm,
 )
 from .models import (
@@ -142,6 +143,7 @@ def _analyzed_sentiment_filter():
 
 class RoleAwareLoginView(LoginView):
     template_name = "registration/login.html"
+    form_class = UsernameOrEmailAuthenticationForm
     redirect_authenticated_user = True
 
     def get_success_url(self):
@@ -3790,6 +3792,7 @@ from .views_superadmin.allowed_emails import (
     allowed_email_edit,
     allowed_email_import,
     allowed_email_list,
+    allowed_email_resend_account,
 )
 
 
