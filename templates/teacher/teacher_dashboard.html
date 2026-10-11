@@ -166,6 +166,26 @@ BISU TES{% endblock %} {% block content %}
   .section-chart-wrap.compact {
     height: 340px;
   }
+  .performance-card {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 460px;
+  }
+  .performance-card-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .performance-chart-wrap {
+    margin-top: 12px;
+    height: 320px;
+    flex: 1;
+    min-height: 0;
+  }
   .section-chart-meta {
     margin-top: 10px;
     display: flex;
@@ -277,6 +297,21 @@ BISU TES{% endblock %} {% block content %}
     padding: 14px 15px;
     box-shadow: 0 10px 22px rgba(26, 35, 68, 0.07);
   }
+  .kpi-link {
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .kpi-link:hover {
+    color: inherit;
+    transform: translateY(-2px);
+    border-color: rgba(129, 0, 123, 0.28);
+    box-shadow: 0 14px 28px rgba(26, 35, 68, 0.11);
+  }
+  .kpi-link:focus-visible {
+    outline: 3px solid rgba(129, 0, 123, 0.22);
+    outline-offset: 3px;
+  }
   .kpi:nth-child(1),
   .kpi:nth-child(3) {
     background: linear-gradient(135deg, #fff4fc 0%, #f9edff 100%);
@@ -299,10 +334,17 @@ BISU TES{% endblock %} {% block content %}
       height: auto;
       min-height: 360px;
     }
+    .performance-card {
+      height: auto;
+      min-height: 360px;
+    }
   }
   @media (max-width: 860px) {
     .kpi-grid {
       grid-template-columns: 1fr;
+    }
+    .performance-chart-wrap {
+      height: 280px;
     }
   }
 </style>
@@ -320,11 +362,11 @@ BISU TES{% endblock %} {% block content %}
 </div>
 
 <div class="kpi-grid">
-  <div class="kpi card h-100">
+  <a class="kpi kpi-link card h-100" href="{% url 'teacher_codes' %}{% if selected_period_id %}?period={{ selected_period_id }}{% endif %}" aria-label="Open assigned classes">
     <div class="label">Assigned Classes</div>
     <div class="value">{{ total_offerings|default:"0" }}</div>
-  </div>
-  <div class="kpi card h-100">
+  </a>
+  <a class="kpi kpi-link card h-100" href="{% url 'teacher_ifer_report' %}{% if selected_period_id %}?period={{ selected_period_id }}{% endif %}" aria-label="Open evaluation report for overall SET rating">
     <div class="label">Overall SET Rating</div>
     {% if can_view_ratings %}
     <div class="value">{{ overall_set_rating|floatformat:2 }}</div>
@@ -332,8 +374,8 @@ BISU TES{% endblock %} {% block content %}
     <div class="value">N/A</div>
     <div class="hint">{{ rating_status_message }}</div>
     {% endif %}
-  </div>
-  <div class="kpi card h-100">
+  </a>
+  <a class="kpi kpi-link card h-100" href="{% url 'teacher_ifer_report' %}{% if selected_period_id %}?period={{ selected_period_id }}{% endif %}" aria-label="Open evaluation report for overall SEF rating">
     <div class="label">Overall SEF Rating</div>
     {% if can_view_ratings %}
     <div class="value">{{ overall_sef_rating|floatformat:2 }}</div>
@@ -341,8 +383,8 @@ BISU TES{% endblock %} {% block content %}
     <div class="value">N/A</div>
     <div class="hint">{{ rating_status_message }}</div>
     {% endif %}
-  </div>
-  <div class="kpi card h-100">
+  </a>
+  <a class="kpi kpi-link card h-100" href="{% url 'teacher_ifer_report' %}{% if selected_period_id %}?period={{ selected_period_id }}{% endif %}" aria-label="Open evaluation report for descriptive rating">
     <div class="label">Descriptive Rating</div>
     {% if can_view_ratings %}
     <div class="value descriptive-rating-value">{{ descriptive_rating }}</div>
@@ -351,7 +393,32 @@ BISU TES{% endblock %} {% block content %}
     <div class="value">N/A</div>
     <div class="hint">{{ rating_status_message }}</div>
     {% endif %}
+  </a>
+</div>
+
+<div class="card performance-card shadow-sm">
+  <div class="performance-card-head">
+    <div>
+      <h3 class="section-title fs-5 mb-0">Faculty Performance Trend</h3>
+      <div class="muted section-subtitle">
+        Released evaluation reports across previous periods.
+      </div>
+    </div>
+    {% if performance_trend_rows %}
+    <span class="code-chip">{{ performance_trend_rows|length }} period{{ performance_trend_rows|length|pluralize }}</span>
+    {% endif %}
   </div>
+
+  {% if performance_trend_rows %}
+  <div class="performance-chart-wrap">
+    <canvas id="teacherPerformanceTrendChart"></canvas>
+  </div>
+
+  {% else %}
+  <div class="muted mt-2">
+    Performance analytics will appear after at least one evaluation report is released.
+  </div>
+  {% endif %}
 </div>
 
 <div class="charts-grid">
@@ -412,6 +479,10 @@ BISU TES{% endblock %} {% block content %}
 {{ class_rating_chart_labels|json_script:"teacher-class-rating-labels" }}
 {{ class_rating_chart_values|json_script:"teacher-class-rating-values" }}
 {{ class_rating_chart_responses|json_script:"teacher-class-rating-responses" }}
+{{ performance_trend_labels|json_script:"teacher-performance-trend-labels" }}
+{{ performance_trend_set_values|json_script:"teacher-performance-trend-set-values" }}
+{{ performance_trend_sef_values|json_script:"teacher-performance-trend-sef-values" }}
+{{ performance_trend_overall_values|json_script:"teacher-performance-trend-overall-values" }}
 <script>
   (function () {
     const shell = document.querySelector(".comment-scroll-shell");
@@ -438,6 +509,166 @@ BISU TES{% endblock %} {% block content %}
 <script>
   (function () {
     if (typeof Chart === "undefined") return;
+
+    const trendCanvas = document.getElementById("teacherPerformanceTrendChart");
+    const trendLabelsNode = document.getElementById("teacher-performance-trend-labels");
+    const trendSetNode = document.getElementById("teacher-performance-trend-set-values");
+    const trendSefNode = document.getElementById("teacher-performance-trend-sef-values");
+    const trendOverallNode = document.getElementById("teacher-performance-trend-overall-values");
+
+    const buildPerformanceTrendChart = function () {
+      if (!trendCanvas || !trendLabelsNode || !trendSetNode || !trendSefNode || !trendOverallNode) return null;
+
+      const trendLabels = JSON.parse(trendLabelsNode.textContent || "[]");
+      const trendSetValues = JSON.parse(trendSetNode.textContent || "[]");
+      const trendSefValues = JSON.parse(trendSefNode.textContent || "[]");
+      const trendOverallValues = JSON.parse(trendOverallNode.textContent || "[]");
+      if (!trendLabels.length) return null;
+
+      return new Chart(trendCanvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels: trendLabels,
+          datasets: [
+            {
+              label: "SET Rating",
+              data: trendSetValues,
+              borderColor: "#2563eb",
+              backgroundColor: "rgba(37, 99, 235, 0.12)",
+              pointBackgroundColor: "#2563eb",
+              pointBorderColor: "#ffffff",
+              pointBorderWidth: 2,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              tension: 0.35,
+              borderWidth: 3,
+            },
+            {
+              label: "SEF Rating",
+              data: trendSefValues,
+              borderColor: "#0f766e",
+              backgroundColor: "rgba(15, 118, 110, 0.1)",
+              pointBackgroundColor: "#0f766e",
+              pointBorderColor: "#ffffff",
+              pointBorderWidth: 2,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              tension: 0.35,
+              borderWidth: 3,
+            },
+            {
+              label: "Overall Rating",
+              data: trendOverallValues,
+              borderColor: "#81007b",
+              backgroundColor: "rgba(129, 0, 123, 0.12)",
+              pointBackgroundColor: "#81007b",
+              pointBorderColor: "#ffffff",
+              pointBorderWidth: 2,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              tension: 0.35,
+              borderWidth: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: "index",
+            intersect: false,
+          },
+          animation: {
+            duration: 1100,
+            easing: "easeOutQuart",
+          },
+          scales: {
+            x: {
+              border: {
+                display: false,
+              },
+              ticks: {
+                color: "#64748b",
+                maxRotation: 18,
+                minRotation: 0,
+                font: {
+                  size: 11,
+                  weight: "700",
+                },
+              },
+              grid: {
+                display: false,
+              },
+            },
+            y: {
+              min: 0,
+              max: 100,
+              beginAtZero: true,
+              border: {
+                display: false,
+              },
+              grid: {
+                color: "rgba(148, 163, 184, 0.18)",
+                drawTicks: false,
+              },
+              ticks: {
+                color: "#64748b",
+                padding: 10,
+                font: {
+                  size: 11,
+                  weight: "700",
+                },
+                callback: function (value) {
+                  return value + "%";
+                },
+              },
+            },
+          },
+          plugins: {
+            legend: {
+              position: "top",
+              align: "end",
+              labels: {
+                color: "#334155",
+                boxWidth: 10,
+                boxHeight: 10,
+                usePointStyle: true,
+                font: {
+                  size: 12,
+                  weight: "800",
+                },
+              },
+            },
+            tooltip: {
+              backgroundColor: "#ffffff",
+              titleColor: "#475569",
+              bodyColor: "#0f172a",
+              borderColor: "rgba(129, 0, 123, 0.16)",
+              borderWidth: 1,
+              cornerRadius: 12,
+              padding: 12,
+              titleFont: {
+                size: 12,
+                weight: "700",
+              },
+              bodyFont: {
+                size: 13,
+                weight: "800",
+              },
+              callbacks: {
+                label: function (context) {
+                  const value = Number(context.parsed.y);
+                  const ratingText = Number.isFinite(value) ? value.toFixed(2) : "0.00";
+                  return context.dataset.label + ": " + ratingText + "%";
+                },
+              },
+            },
+          },
+        },
+      });
+    };
+
+    let performanceTrendChartInstance = buildPerformanceTrendChart();
 
     const ratingCanvas = document.getElementById("teacherClassRatingChart");
     const ratingLabelsNode = document.getElementById("teacher-class-rating-labels");
@@ -630,9 +861,13 @@ BISU TES{% endblock %} {% block content %}
     let classRatingChartInstance = buildClassRatingChart();
     window.addEventListener("pageshow", function (event) {
       if (event.persisted) {
+        if (performanceTrendChartInstance) {
+          performanceTrendChartInstance.destroy();
+        }
         if (classRatingChartInstance) {
           classRatingChartInstance.destroy();
         }
+        performanceTrendChartInstance = buildPerformanceTrendChart();
         classRatingChartInstance = buildClassRatingChart();
       }
     });

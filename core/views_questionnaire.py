@@ -7,7 +7,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .forms import QuestionnaireQuestionForm
-from .models import QuestionnaireQuestion, QuestionnaireVersion
+from .models import (
+    EvaluationPeriodQuestionnaire,
+    QuestionnaireQuestion,
+    QuestionnaireResponse,
+    QuestionnaireVersion,
+)
 from .questionnaire_defaults import (
     DEFAULT_STUDENT_SET_QUESTIONS,
     DEFAULT_SUPERVISOR_SEF_QUESTIONS,
@@ -77,6 +82,26 @@ def _version_redirect(version):
     return f"{reverse('questionnaire_list')}?type={version.evaluator_type}&version={version.questionnaire_version_id}"
 
 
+def _draft_modal_redirect(version):
+    return f"{reverse('questionnaire_list')}?type={version.evaluator_type}&draft={version.questionnaire_version_id}&open_draft=1"
+
+
+def _questionnaire_version_can_delete(version):
+    if not version or version.status != "published":
+        return False
+    if (
+        QuestionnaireVersion.objects.filter(
+            evaluator_type=version.evaluator_type,
+            status="published",
+        ).count()
+        <= 1
+    ):
+        return False
+    if EvaluationPeriodQuestionnaire.objects.filter(questionnaire_version=version).exists():
+        return False
+    return not QuestionnaireResponse.objects.filter(question__questionnaire_version=version).exists()
+
+
 def _selected_questionnaire_version(request, evaluator_type):
     versions = QuestionnaireVersion.objects.filter(evaluator_type=evaluator_type).order_by(
         "-version_number",
@@ -85,11 +110,8 @@ def _selected_questionnaire_version(request, evaluator_type):
     version_id = (request.GET.get("version") or "").strip()
     if version_id.isdigit():
         selected = versions.filter(questionnaire_version_id=int(version_id)).first()
-        if selected:
+        if selected and selected.status == "published":
             return selected
-    draft = versions.filter(status="draft").first()
-    if draft:
-        return draft
     return latest_published_questionnaire_version(evaluator_type) or ensure_default_questionnaire_version(evaluator_type)
 
 
@@ -144,7 +166,10 @@ def questionnaire_list(request):
         evaluator_type = "student"
 
     version = _selected_questionnaire_version(request, evaluator_type)
-    versions = QuestionnaireVersion.objects.filter(evaluator_type=evaluator_type).order_by(
+    versions = QuestionnaireVersion.objects.filter(
+        evaluator_type=evaluator_type,
+        status="published",
+    ).order_by(
         "-version_number",
         "-questionnaire_version_id",
     )
@@ -152,10 +177,26 @@ def questionnaire_list(request):
         evaluator_type=evaluator_type,
         questionnaire_version=version,
     ).order_by("order", "id")
+    active_draft = None
+    draft_rows = []
+    draft_id = (request.GET.get("draft") or "").strip()
+    if draft_id.isdigit():
+        active_draft = QuestionnaireVersion.objects.filter(
+            pk=int(draft_id),
+            evaluator_type=evaluator_type,
+            status="draft",
+        ).first()
+        if active_draft:
+            draft_rows = list(
+                QuestionnaireQuestion.objects.filter(
+                    evaluator_type=evaluator_type,
+                    questionnaire_version=active_draft,
+                ).order_by("order", "id")
+            )
     next_question_order = (
         QuestionnaireQuestion.objects.filter(
             evaluator_type=evaluator_type,
-            questionnaire_version=version,
+            questionnaire_version=active_draft or version,
         ).aggregate(next_order=Max("order"))["next_order"]
         or 0
     ) + 1
@@ -169,7 +210,12 @@ def questionnaire_list(request):
             "current_type": evaluator_type,
             "questionnaire_version": version,
             "questionnaire_versions": versions,
+            "published_template_versions": versions,
             "can_edit_questionnaire": version.status == "draft",
+            "can_delete_questionnaire_version": _questionnaire_version_can_delete(version),
+            "active_draft": active_draft,
+            "draft_rows": draft_rows,
+            "open_draft_modal": request.GET.get("open_draft") == "1",
             "next_question_order": next_question_order,
             "rows": rows,
             **pagination,
@@ -204,7 +250,7 @@ def questionnaire_load_cmo_defaults(request):
         request,
         "CMO default questionnaires were created as draft versions. Review and publish before use.",
     )
-    return redirect(_version_redirect(student_version))
+    return redirect(_draft_modal_redirect(student_version))
 
 
 @login_required
@@ -223,9 +269,18 @@ def questionnaire_add(request):
 
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
-        version = _selected_questionnaire_version(request, initial_type)
+        version = None
+        version_id = (request.GET.get("version") or "").strip()
+        if request.POST.get("_draft_modal") == "1" and version_id.isdigit():
+            version = QuestionnaireVersion.objects.filter(
+                pk=int(version_id),
+                evaluator_type=initial_type,
+                status="draft",
+            ).first()
+        if version is None:
+            version = _selected_questionnaire_version(request, initial_type)
         if version.status != "draft":
-            messages.error(request, "Published questionnaire versions are locked. Duplicate the version to create a draft before editing.")
+            messages.error(request, "Published questionnaire versions are locked. Create a new draft before editing.")
             return redirect(_version_redirect(version))
         obj.created_by = request.user
         obj.evaluator_type = version.evaluator_type
@@ -235,10 +290,10 @@ def questionnaire_add(request):
             obj.verification_guide = ""
         if _draft_question_number_exists(version, obj.order):
             messages.error(request, f"Question number {obj.order} already exists in this draft.")
-            return redirect(_version_redirect(version))
+            return redirect(_draft_modal_redirect(version) if request.POST.get("_draft_modal") == "1" else _version_redirect(version))
         obj.save()
         messages.success(request, "Question added to questionnaire.")
-        return redirect(_version_redirect(version))
+        return redirect(_draft_modal_redirect(version) if request.POST.get("_draft_modal") == "1" else _version_redirect(version))
 
     if request.method == "POST" and request.POST.get("_from_modal") == "1":
         errors = []
@@ -251,6 +306,15 @@ def questionnaire_add(request):
             )
         else:
             messages.error(request, "Unable to add question. Please check the form values.")
+        draft_version_id = (request.GET.get("version") or "").strip()
+        if request.POST.get("_draft_modal") == "1" and draft_version_id.isdigit():
+            draft_version = QuestionnaireVersion.objects.filter(
+                pk=int(draft_version_id),
+                evaluator_type=initial_type,
+                status="draft",
+            ).first()
+            if draft_version:
+                return redirect(_draft_modal_redirect(draft_version))
         return redirect(f"{reverse('questionnaire_list')}?type={initial_type}&open_add=1")
 
     return render(
@@ -271,7 +335,7 @@ def questionnaire_edit(request, pk):
     obj = get_object_or_404(QuestionnaireQuestion, pk=pk)
     version = obj.questionnaire_version
     if version and version.status != "draft":
-        messages.error(request, "Published questionnaire versions are locked. Duplicate the version to create a draft before editing.")
+        messages.error(request, "Published questionnaire versions are locked. Create a new draft before editing.")
         return redirect(_version_redirect(version))
     form = QuestionnaireQuestionForm(request.POST or None, instance=obj)
 
@@ -285,9 +349,11 @@ def questionnaire_edit(request, pk):
             obj.verification_guide = ""
         if version and _draft_question_number_exists(version, obj.order, exclude_pk=obj.pk):
             messages.error(request, f"Question number {obj.order} already exists in this draft.")
-            return redirect(_version_redirect(version))
+            return redirect(_draft_modal_redirect(version) if request.POST.get("_draft_modal") == "1" else _version_redirect(version))
         obj.save()
         messages.success(request, "Question updated successfully.")
+        if request.POST.get("_draft_modal") == "1" and obj.questionnaire_version:
+            return redirect(_draft_modal_redirect(obj.questionnaire_version))
         return redirect(_version_redirect(obj.questionnaire_version) if obj.questionnaire_version else f"{reverse('questionnaire_list')}?type={obj.evaluator_type}")
 
     return render(
@@ -309,7 +375,7 @@ def questionnaire_delete(request, pk):
     obj = get_object_or_404(QuestionnaireQuestion, pk=pk)
     version = obj.questionnaire_version
     if version and version.status != "draft":
-        messages.error(request, "Published questionnaire versions are locked. Duplicate the version to create a draft before deleting questions.")
+        messages.error(request, "Published questionnaire versions are locked. Create a new draft before deleting questions.")
         return redirect(_version_redirect(version))
 
     if request.method == "POST":
@@ -322,10 +388,14 @@ def questionnaire_delete(request, pk):
                 "This question already has recorded responses and cannot be deleted. Mark it inactive in a draft version instead.",
             )
             if version:
+                if request.POST.get("_draft_modal") == "1":
+                    return redirect(_draft_modal_redirect(version))
                 return redirect(_version_redirect(version))
             return redirect(f"{reverse('questionnaire_list')}?type={evaluator_type}")
         messages.success(request, "Question deleted successfully.")
         if version:
+            if request.POST.get("_draft_modal") == "1":
+                return redirect(_draft_modal_redirect(version))
             return redirect(_version_redirect(version))
         return redirect(f"{reverse('questionnaire_list')}?type={evaluator_type}")
 
@@ -353,6 +423,41 @@ def questionnaire_version_duplicate(request, pk):
 
 
 @login_required
+def questionnaire_version_create(request):
+    if not _is_secretary_role(request.user):
+        return redirect("home")
+    if request.method != "POST":
+        return redirect("questionnaire_list")
+
+    evaluator_type = (request.POST.get("type") or "student").strip().lower()
+    if evaluator_type not in {"student", "supervisor"}:
+        evaluator_type = "student"
+
+    source_id = (request.POST.get("source_version") or "").strip()
+    source_qs = QuestionnaireVersion.objects.filter(
+        evaluator_type=evaluator_type,
+        status="published",
+    )
+    source = source_qs.filter(pk=int(source_id)).first() if source_id.isdigit() else None
+    if source is None:
+        source = latest_published_questionnaire_version(evaluator_type) or ensure_default_questionnaire_version(
+            evaluator_type,
+            request.user,
+        )
+
+    title = (request.POST.get("title") or "").strip()
+    if len(title) > 150:
+        title = title[:150].strip()
+    draft = duplicate_questionnaire_version(
+        source,
+        actor=request.user,
+        title=title or f"{source.title} New Draft",
+    )
+    messages.success(request, f"New draft created from {source.title}. Review it, then publish when ready.")
+    return redirect(_draft_modal_redirect(draft))
+
+
+@login_required
 def questionnaire_version_cancel_draft(request, pk):
     if not _is_secretary_role(request.user):
         return redirect("home")
@@ -377,6 +482,37 @@ def questionnaire_version_cancel_draft(request, pk):
         return redirect(_version_redirect(version))
 
     messages.success(request, "Draft questionnaire version cancelled.")
+    if fallback:
+        return redirect(_version_redirect(fallback))
+    return redirect(f"{reverse('questionnaire_list')}?type={evaluator_type}")
+
+
+@login_required
+def questionnaire_version_delete(request, pk):
+    if not _is_secretary_role(request.user):
+        return redirect("home")
+    if request.method != "POST":
+        return redirect("questionnaire_list")
+
+    version = get_object_or_404(QuestionnaireVersion, pk=pk)
+    evaluator_type = version.evaluator_type
+    if not _questionnaire_version_can_delete(version):
+        messages.error(
+            request,
+            "This questionnaire version cannot be deleted because it is already in use or it is the only published version.",
+        )
+        return redirect(_version_redirect(version))
+
+    try:
+        QuestionnaireQuestion.objects.filter(questionnaire_version=version).delete()
+        title = version.title
+        version.delete()
+    except ProtectedError:
+        messages.error(request, "This questionnaire version is already referenced by evaluation data and cannot be deleted.")
+        return redirect(_version_redirect(version))
+
+    fallback = latest_published_questionnaire_version(evaluator_type)
+    messages.success(request, f"{title} was deleted.")
     if fallback:
         return redirect(_version_redirect(fallback))
     return redirect(f"{reverse('questionnaire_list')}?type={evaluator_type}")

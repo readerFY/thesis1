@@ -4,449 +4,711 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Faculty Evaluation System</title>
+    <title>BISU Faculty Evaluation System</title>
     {% include "includes/bootstrap5_assets.html" %}
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    />
     <style>
       :root {
-        --ink: #18253a;
-        --muted: #59667c;
-        --surface: #ffffff;
-        --line: #d9e2ee;
-        --primary: #7f0a77;
-        --primary-2: #4f0958;
-        --accent: #f6c343;
-        --soft: #eef3fb;
+        --bisu-primary: #81007b;
+        --bisu-primary-dark: #4f0958;
+        --bisu-accent: #f6c343;
+        --bisu-ink: #172033;
+        --bisu-muted: #5d6a80;
+        --bisu-border: #dfe7f2;
       }
 
-      * {
-        box-sizing: border-box;
+      html {
+        scroll-behavior: smooth;
       }
 
       body {
-        margin: 0;
-        min-height: 100vh;
-        font-family: "Poppins", "Segoe UI", sans-serif;
-        color: var(--ink);
+        color: var(--bisu-ink);
+        background: #fff;
+        font-family: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+
+      .landing-header {
+        position: sticky;
+        top: 0;
+        z-index: 1030;
+      }
+
+      .scroll-progress {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        height: 4px;
+        background: rgba(246, 195, 67, 0.2);
+        overflow: hidden;
+      }
+
+      .scroll-progress-bar {
+        width: 0%;
+        height: 100%;
+        background: var(--bisu-accent);
+        box-shadow: 0 0 14px rgba(246, 195, 67, 0.75);
+        transition: width 0.08s linear;
+      }
+
+      .site-navbar {
         background:
-          radial-gradient(
-            900px 500px at 0% -10%,
-            rgba(127, 10, 119, 0.18),
-            transparent 65%
-          ),
-          radial-gradient(
-            900px 540px at 100% 110%,
-            rgba(246, 195, 67, 0.22),
-            transparent 65%
-          ),
-          linear-gradient(150deg, #f5f8fc 0%, #ecf2f9 100%);
+          radial-gradient(420px 160px at 96% 0%, rgba(246, 195, 67, 0.2), transparent 70%),
+          linear-gradient(135deg, var(--bisu-primary-dark), var(--bisu-primary));
+        border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 8px 24px rgba(79, 9, 88, 0.22);
       }
 
-      .shell {
-        width: min(1120px, calc(100% - 2rem));
-        margin: 0 auto;
-        padding: 1.2rem 0 2.4rem;
-      }
-
-      .topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.3rem 0 1rem;
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 0.8rem;
-        min-width: 0;
-      }
-
-      .brand img {
+      .brand-seal {
         width: 52px;
         height: 52px;
         object-fit: contain;
       }
 
-      .brand h1 {
-        margin: 0;
-        font-size: clamp(1rem, 2.2vw, 1.25rem);
-        letter-spacing: 0.02em;
-      }
-
-      .brand p {
-        margin: 0.1rem 0 0;
-        color: var(--muted);
-        font-size: 0.84rem;
-      }
-
-      .actions {
-        display: flex;
-        gap: 0.6rem;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-      }
-
-      .btn {
-        border: 1px solid transparent;
-        border-radius: 999px;
-        padding: 0.65rem 1rem;
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 0.9rem;
-        transition:
-          transform 0.2s ease,
-          box-shadow 0.2s ease,
-          background-color 0.2s ease;
-      }
-
-      .btn:hover {
-        transform: translateY(-1px);
-      }
-
-      .btn-outline {
-        border-color: var(--line);
-        color: var(--ink);
-        background: rgba(255, 255, 255, 0.75);
-      }
-
-      .btn-primary {
-        color: #ffffff;
-        background: linear-gradient(130deg, var(--primary), var(--primary-2));
-        box-shadow: 0 12px 22px rgba(79, 9, 88, 0.22);
-      }
-
-      .hero {
-        display: grid;
-        grid-template-columns: 1.2fr 0.9fr;
-        gap: 1.2rem;
-        align-items: stretch;
-      }
-
-      .panel {
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 22px;
-        box-shadow: 0 20px 40px rgba(25, 36, 56, 0.08);
-      }
-
-      .hero-copy {
-        padding: clamp(1.3rem, 2.8vw, 2.1rem);
-        animation: rise 0.45s ease-out;
-      }
-
-      .eyebrow {
-        display: inline-block;
-        margin: 0 0 0.7rem;
-        padding: 0.35rem 0.65rem;
-        border-radius: 999px;
-        font-size: 0.76rem;
-        font-weight: 700;
-        letter-spacing: 0.07em;
+      .brand-title {
+        color: #fff;
+        font-family: "Poppins", "Segoe UI", system-ui, sans-serif;
+        font-weight: 900;
+        font-size: 0.95rem;
+        line-height: 1.05;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        background: #f4e3f3;
-        color: var(--primary);
       }
 
-      .hero-copy h2 {
-        margin: 0;
-        font-size: clamp(1.55rem, 3vw, 2.45rem);
-        line-height: 1.15;
+      .brand-subtitle {
+        color: rgba(255, 255, 255, 0.76);
+        font-size: 0.78rem;
+        line-height: 1.2;
       }
 
-      .hero-copy p {
-        margin: 0.85rem 0 0;
-        color: var(--muted);
-        font-size: 1rem;
-        max-width: 58ch;
+      .navbar-nav .nav-link {
+        color: rgba(255, 255, 255, 0.86);
+        font-weight: 700;
+        font-size: 0.92rem;
       }
 
-      .cta {
-        margin-top: 1.2rem;
+      .navbar-nav .nav-link:hover,
+      .navbar-nav .nav-link:focus {
+        color: #ffe28a;
+      }
+
+      .site-navbar .navbar-toggler {
+        border-color: rgba(255, 255, 255, 0.5);
+      }
+
+      .site-navbar .navbar-toggler-icon {
+        filter: invert(1) grayscale(1) brightness(2);
+      }
+
+      .site-navbar .btn-bisu {
+        --bs-btn-bg: #fff;
+        --bs-btn-border-color: #fff;
+        --bs-btn-color: var(--bisu-primary-dark);
+        --bs-btn-hover-bg: #ffe28a;
+        --bs-btn-hover-border-color: #ffe28a;
+        --bs-btn-hover-color: var(--bisu-primary-dark);
+      }
+
+      .btn-bisu {
+        --bs-btn-bg: var(--bisu-primary);
+        --bs-btn-border-color: var(--bisu-primary);
+        --bs-btn-hover-bg: var(--bisu-primary-dark);
+        --bs-btn-hover-border-color: var(--bisu-primary-dark);
+        --bs-btn-color: #fff;
+        --bs-btn-hover-color: #fff;
+        font-weight: 800;
+      }
+
+      .btn-bisu-outline {
+        --bs-btn-color: var(--bisu-primary-dark);
+        --bs-btn-border-color: rgba(129, 0, 123, 0.34);
+        --bs-btn-hover-bg: #f7e9f6;
+        --bs-btn-hover-border-color: var(--bisu-primary);
+        --bs-btn-hover-color: var(--bisu-primary-dark);
+        font-weight: 800;
+      }
+
+      .hero-banner {
+        position: relative;
+        min-height: 590px;
         display: flex;
-        gap: 0.75rem;
-        flex-wrap: wrap;
+        align-items: center;
+        overflow: hidden;
+        color: #fff;
+        background:
+          linear-gradient(90deg, rgba(43, 0, 50, 0.94) 0%, rgba(90, 0, 88, 0.82) 46%, rgba(129, 0, 123, 0.58) 100%),
+          radial-gradient(620px 340px at 82% 22%, rgba(246, 195, 67, 0.38), transparent 68%),
+          linear-gradient(135deg, #3d0646 0%, #81007b 58%, #5a0056 100%);
       }
 
-      .meta {
-        margin-top: 1.3rem;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.7rem;
+      .hero-banner::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+        background-size: 42px 42px;
+        mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+        pointer-events: none;
       }
 
-      .meta-item {
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 0.75rem;
-        background: var(--soft);
+      .hero-content {
+        position: relative;
+        z-index: 1;
       }
 
-      .meta-item strong {
-        display: block;
-        font-size: 1.05rem;
-      }
-
-      .meta-item span {
-        color: var(--muted);
-        font-size: 0.84rem;
-      }
-
-      .hero-card {
-        padding: 1.2rem;
-        display: grid;
-        gap: 0.8rem;
-        animation: rise 0.55s ease-out;
-      }
-
-      .hero-card h3 {
-        margin: 0.1rem 0 0;
-        font-size: 1.05rem;
-      }
-
-      .steps {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
+      .hero-kicker {
+        display: inline-flex;
+        align-items: center;
         gap: 0.55rem;
+        padding: 0.45rem 0.75rem;
+        background: rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #ffe89a;
+        font-size: 0.78rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
       }
 
-      .steps li {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.7rem;
-        font-size: 0.93rem;
-        color: var(--muted);
+      .hero-title {
+        max-width: 780px;
+        font-size: clamp(2.2rem, 6vw, 4.8rem);
+        font-weight: 950;
+        line-height: 0.98;
+        letter-spacing: 0;
       }
 
-      .steps b {
-        flex: 0 0 1.6rem;
-        width: 1.6rem;
-        height: 1.6rem;
+      .hero-lead {
+        max-width: 670px;
+        color: rgba(255, 255, 255, 0.88);
+        font-size: clamp(1rem, 2vw, 1.18rem);
+        line-height: 1.65;
+      }
+
+      .hero-stat {
+        border-left: 4px solid var(--bisu-accent);
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(8px);
+      }
+
+      .hero-floating-seal {
+        animation: sealFloat 5.5s ease-in-out infinite;
+        transform-origin: center;
+        filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.22));
+      }
+
+      @keyframes sealFloat {
+        0%,
+        100% {
+          transform: translate3d(0, 0, 0) rotate(0deg);
+        }
+        35% {
+          transform: translate3d(10px, -14px, 0) rotate(2deg);
+        }
+        68% {
+          transform: translate3d(-8px, -6px, 0) rotate(-1.5deg);
+        }
+      }
+
+      .text-white-75 {
+        color: rgba(255, 255, 255, 0.78);
+      }
+
+      .section-pad {
+        padding: 5rem 0;
+      }
+
+      .section-eyebrow {
+        color: var(--bisu-primary);
+        font-weight: 900;
+        font-size: 0.78rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .section-title {
+        color: var(--bisu-primary-dark);
+        font-weight: 950;
+        letter-spacing: 0;
+      }
+
+      .section-copy {
+        color: var(--bisu-muted);
+        line-height: 1.75;
+      }
+
+      .service-card,
+      .role-card,
+      .process-card {
+        border: 1px solid var(--bisu-border);
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.045);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      }
+
+      .service-card:hover,
+      .role-card:hover,
+      .process-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(129, 0, 123, 0.26);
+        box-shadow: 0 16px 30px rgba(15, 23, 42, 0.08);
+      }
+
+      .service-icon,
+      .role-icon {
+        width: 44px;
+        height: 44px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        border-radius: 999px;
+        color: var(--bisu-primary-dark);
+        background: #f5e6f4;
+        border: 1px solid rgba(129, 0, 123, 0.12);
+        font-size: 1.25rem;
+      }
+
+      .process-number {
+        width: 52px;
+        height: 52px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         color: #fff;
-        background: linear-gradient(135deg, var(--primary), #96218f);
-        font-size: 0.8rem;
-      }
-
-      .roles {
-        margin-top: 1rem;
-        display: grid;
-        gap: 0.6rem;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .role {
-        border-radius: 12px;
-        border: 1px solid var(--line);
-        padding: 0.7rem;
-        background: #fff;
-      }
-
-      .role strong {
-        display: block;
-        font-size: 0.88rem;
-      }
-
-      .role span {
-        color: var(--muted);
-        font-size: 0.82rem;
-      }
-
-      .features {
-        margin-top: 1rem;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.85rem;
-      }
-
-      .feature {
-        padding: 1rem;
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        background: rgba(255, 255, 255, 0.78);
-        backdrop-filter: blur(3px);
-      }
-
-      .feature h4 {
-        margin: 0 0 0.35rem;
-        font-size: 0.98rem;
-      }
-
-      .feature p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.88rem;
-        line-height: 1.45;
+        background: var(--bisu-primary);
+        font-weight: 950;
+        font-size: 1.05rem;
       }
 
       .footer {
-        margin-top: 1.1rem;
-        padding-top: 0.9rem;
-        border-top: 1px solid var(--line);
-        color: var(--muted);
-        font-size: 0.84rem;
+        background:
+          radial-gradient(520px 200px at 88% 0%, rgba(246, 195, 67, 0.2), transparent 70%),
+          linear-gradient(135deg, var(--bisu-primary-dark), var(--bisu-primary));
+        color: rgba(255, 255, 255, 0.78);
       }
 
-      @keyframes rise {
-        from {
-          opacity: 0;
-          transform: translateY(12px);
+      .footer a {
+        color: rgba(255, 255, 255, 0.78);
+        text-decoration: none;
+      }
+
+      .footer a:hover,
+      .footer a:focus {
+        color: #fff;
+      }
+
+      .scroll-reveal-ready .reveal-on-scroll {
+        opacity: 0;
+        transform: translateY(26px);
+        transition: opacity 0.65s ease, transform 0.65s ease;
+      }
+
+      .scroll-reveal-ready .reveal-on-scroll.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
         }
-        to {
+
+        .scroll-reveal-ready .reveal-on-scroll {
           opacity: 1;
-          transform: translateY(0);
+          transform: none;
+          transition: none;
+        }
+
+        .hero-floating-seal {
+          animation: none;
+          filter: none;
         }
       }
 
-      @media (max-width: 980px) {
-        .hero {
-          grid-template-columns: 1fr;
+      @media (max-width: 991.98px) {
+        .hero-banner {
+          min-height: auto;
+          padding: 5rem 0;
         }
       }
 
-      @media (max-width: 680px) {
-        .meta {
-          grid-template-columns: 1fr;
+      @media (max-width: 767.98px) {
+        .brand-subtitle {
+          display: none;
         }
-        .features {
-          grid-template-columns: 1fr;
+
+        .brand-seal {
+          width: 44px;
+          height: 44px;
         }
-        .roles {
-          grid-template-columns: 1fr;
+
+        .section-pad {
+          padding: 3.5rem 0;
+        }
+
+        .hero-title {
+          font-size: 2.45rem;
         }
       }
     </style>
   </head>
-  <body>
-    <div class="shell container-fluid">
-      <header class="topbar navbar">
-        <div class="brand">
-          <img src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-          <div>
-            <h1>BISU Faculty Evaluation System</h1>
-            <p>Bohol Island State University - Candijay Campus</p>
+  <body id="home">
+    <header class="landing-header">
+      <nav class="navbar navbar-expand-lg site-navbar" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand d-flex align-items-center gap-3" href="#home">
+            <img class="brand-seal" src="{% static 'core/bisu.png' %}" alt="BISU seal" />
+            <span>
+              <span class="brand-title d-block">Bohol Island State University</span>
+              <span class="brand-subtitle d-block">
+                <strong>Balance</strong> &bull; <strong>Integrity</strong> &bull;
+                <strong>Stewardship</strong> &bull; <strong>Uprightness</strong>
+              </span>
+            </span>
+          </a>
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#landingNavbar"
+            aria-controls="landingNavbar"
+            aria-expanded="false"
+            aria-label="Toggle navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+          <div class="collapse navbar-collapse" id="landingNavbar">
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2 py-3 py-lg-0">
+              <li class="nav-item"><a class="nav-link" href="#home">Home</a></li>
+              <li class="nav-item"><a class="nav-link" href="#about">About</a></li>
+              <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+              <li class="nav-item"><a class="nav-link" href="#process">How It Works</a></li>
+              <li class="nav-item"><a class="nav-link" href="#users">Users</a></li>
+              <li class="nav-item ms-lg-2">
+                <a class="btn btn-bisu px-4" href="{% url 'login' %}">Login</a>
+              </li>
+            </ul>
           </div>
         </div>
-        <div class="actions">
-          <a class="btn btn-outline btn-outline-secondary" href="{% url 'login' %}">Login</a>
-          <a class="btn btn-primary" href="{% url 'signup_student' %}"
-            >Create Account</a
-          >
+      </nav>
+      <div class="scroll-progress" aria-hidden="true">
+        <div class="scroll-progress-bar" id="landingScrollProgress"></div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero-banner">
+        <div class="container hero-content py-5">
+          <div class="row align-items-center g-5">
+            <div class="col-lg-8">
+              <div class="hero-kicker mb-4">
+                <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                Bohol Island State University - Candijay Campus
+              </div>
+              <h1 class="hero-title mb-4">Faculty Evaluation System</h1>
+              <p class="hero-lead mb-4">
+                A centralized academic platform for organized faculty evaluation,
+                monitoring, reporting, and authorized review of evaluation records.
+              </p>
+              <div class="d-flex flex-wrap gap-3">
+                <a class="btn btn-light btn-lg px-4 fw-bold" href="#about">Learn More</a>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="hero-stat p-4">
+                <img class="brand-seal hero-floating-seal mb-3" src="{% static 'core/bisu.png' %}" alt="BISU seal" />
+                <h2 class="h5 fw-bold mb-3">Digital Evaluation Service</h2>
+                <p class="mb-0 text-white-75">
+                  Supports student evaluations, supervisor evaluations, reports,
+                  role-based access, and academic evaluation period management.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-      </header>
+      </section>
 
-      <main>
-        <section class="hero">
-          <article class="panel hero-copy card shadow-sm">
-            <h2>
-              Collect, score, and review faculty performance in one workflow.
-            </h2>
-            <p>
-              The platform manages student and supervisor evaluations, computes
-              scores from questionnaire responses, and supports sentiment-aware
-              feedback review for faculty reporting.
+      <section id="about" class="section-pad reveal-on-scroll">
+        <div class="container">
+          <div class="mx-auto text-center" style="max-width: 820px">
+            <div class="section-eyebrow mb-2">Welcome to BISU-FES</div>
+            <h2 class="section-title display-6 mb-3">A focused evaluation portal for an academic institution</h2>
+            <p class="section-copy fs-5 mb-0">
+              The BISU Faculty Evaluation System provides an organized digital
+              platform for conducting student and supervisor evaluations, managing
+              evaluation periods and questionnaires, monitoring submission progress,
+              and preparing faculty evaluation reports for authorized users.
             </p>
-            <div class="cta">
-              <a class="btn btn-primary" href="{% url 'login' %}">Login</a>
-              <a class="btn btn-outline btn-outline-secondary" href="{% url 'signup_student' %}"
-                >Register as Student</a
-              >
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section-pad bg-light reveal-on-scroll">
+        <div class="container">
+          <div class="row align-items-end g-3 mb-4">
+            <div class="col-lg-7">
+              <div class="section-eyebrow mb-2">Online Services</div>
+              <h2 class="section-title mb-0">Key BISU-FES services</h2>
             </div>
-            <div class="meta">
-              <div class="meta-item card">
-                <strong>Role-Based Access</strong>
-                <span>Student, faculty, supervisor, and admin views.</span>
-              </div>
-              <div class="meta-item card">
-                <strong>Structured Forms</strong>
-                <span>Sectioned questionnaires with rating validation.</span>
-              </div>
-              <div class="meta-item card">
-                <strong>Export Ready</strong>
-                <span>Faculty reports in PDF and Excel formats.</span>
+            <div class="col-lg-5">
+              <p class="section-copy mb-0">
+                Tools are organized around the actual evaluation workflow, from
+                class setup to submission tracking and report preparation.
+              </p>
+            </div>
+          </div>
+
+          <div class="row g-4">
+            <div class="col-md-6 col-lg-4">
+              <article class="card service-card h-100 p-4">
+                <span class="service-icon mb-3"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold">Student Faculty Evaluation</h3>
+                <p class="section-copy mb-0">
+                  Students access assigned evaluations and submit structured
+                  feedback for enrolled subjects during an open evaluation period.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-4">
+              <article class="card service-card h-100 p-4">
+                <span class="service-icon mb-3"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold">Supervisor Evaluation</h3>
+                <p class="section-copy mb-0">
+                  Authorized academic supervisors complete SEF evaluations and
+                  review reports within their assigned academic scope.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-4">
+              <article class="card service-card h-100 p-4">
+                <span class="service-icon mb-3"><i class="bi bi-activity" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold">Evaluation Monitoring</h3>
+                <p class="section-copy mb-0">
+                  Secretaries and administrators monitor submitted responses,
+                  completion rates, and sentiment analysis readiness.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-4">
+              <article class="card service-card h-100 p-4">
+                <span class="service-icon mb-3"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold">Class and Subject Management</h3>
+                <p class="section-copy mb-0">
+                  Course offerings, assigned classes, evaluation codes, and
+                  student lists support accurate evaluation access.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-4">
+              <article class="card service-card h-100 p-4">
+                <span class="service-icon mb-3"><i class="bi bi-ui-checks-grid" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold">Questionnaire and Period Setup</h3>
+                <p class="section-copy mb-0">
+                  Published SET and SEF questionnaires, evaluation periods, and
+                  academic year settings are managed by authorized users.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-4">
+              <article class="card service-card h-100 p-4">
+                <span class="service-icon mb-3"><i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i></span>
+                <h3 class="h5 fw-bold">Faculty Reports and Exports</h3>
+                <p class="section-copy mb-0">
+                  Faculty evaluation summaries, detailed ratings, approvals, and
+                  export-ready reports support official review.
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="process" class="section-pad reveal-on-scroll">
+        <div class="container">
+          <div class="text-center mx-auto mb-5" style="max-width: 760px">
+            <div class="section-eyebrow mb-2">Process</div>
+            <h2 class="section-title mb-3">How the faculty evaluation process works</h2>
+            <p class="section-copy mb-0">
+              BISU-FES follows a controlled academic workflow where access,
+              submission, analysis, and reporting are handled by assigned roles.
+            </p>
+          </div>
+          <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+              <article class="process-card card h-100 p-4">
+                <span class="process-number mb-3">01</span>
+                <h3 class="h5 fw-bold">Sign In</h3>
+                <p class="section-copy mb-0">
+                  Authorized users access BISU-FES through their assigned account.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-3">
+              <article class="process-card card h-100 p-4">
+                <span class="process-number mb-3">02</span>
+                <h3 class="h5 fw-bold">Access Evaluation</h3>
+                <p class="section-copy mb-0">
+                  Students and supervisors access evaluation tasks available for
+                  the selected evaluation period.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-3">
+              <article class="process-card card h-100 p-4">
+                <span class="process-number mb-3">03</span>
+                <h3 class="h5 fw-bold">Submit Responses</h3>
+                <p class="section-copy mb-0">
+                  Users complete validated questionnaire items and submit ratings
+                  and comments through the system.
+                </p>
+              </article>
+            </div>
+            <div class="col-md-6 col-lg-3">
+              <article class="process-card card h-100 p-4">
+                <span class="process-number mb-3">04</span>
+                <h3 class="h5 fw-bold">Review Reports</h3>
+                <p class="section-copy mb-0">
+                  Authorized personnel review analyzed results, approvals, and
+                  faculty report exports.
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="users" class="section-pad bg-light reveal-on-scroll">
+        <div class="container">
+          <div class="row align-items-center g-5">
+            <div class="col-lg-4">
+              <div class="section-eyebrow mb-2">Access</div>
+              <h2 class="section-title mb-3">Users of the system</h2>
+              <p class="section-copy mb-4">
+                BISU-FES uses role-based dashboards so each user sees the
+                tools appropriate to their responsibilities.
+              </p>
+              <a class="btn btn-bisu-outline" href="{% url 'signup_student' %}">Student Registration</a>
+            </div>
+            <div class="col-lg-8">
+              <div class="row g-4">
+                <div class="col-md-6">
+                  <article class="card role-card h-100 p-4">
+                    <span class="role-icon mb-3"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
+                    <h3 class="h5 fw-bold">Students</h3>
+                    <p class="section-copy mb-0">Submit assigned faculty evaluations and view submitted evaluation history.</p>
+                  </article>
+                </div>
+                <div class="col-md-6">
+                  <article class="card role-card h-100 p-4">
+                    <span class="role-icon mb-3"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                    <h3 class="h5 fw-bold">Faculty</h3>
+                    <p class="section-copy mb-0">Manage assigned class access and view authorized faculty evaluation reports.</p>
+                  </article>
+                </div>
+                <div class="col-md-6">
+                  <article class="card role-card h-100 p-4">
+                    <span class="role-icon mb-3"><i class="bi bi-people" aria-hidden="true"></i></span>
+                    <h3 class="h5 fw-bold">Chairpersons and Deans</h3>
+                    <p class="section-copy mb-0">Complete supervisor evaluations, development plans, and report approvals where assigned.</p>
+                  </article>
+                </div>
+                <div class="col-md-6">
+                  <article class="card role-card h-100 p-4">
+                    <span class="role-icon mb-3"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+                    <h3 class="h5 fw-bold">Administrators</h3>
+                    <p class="section-copy mb-0">Configure periods, questionnaires, user access, academic records, monitoring, and reports.</p>
+                  </article>
+                </div>
               </div>
             </div>
-          </article>
+          </div>
+        </div>
+      </section>
 
-          <aside class="panel hero-card card shadow-sm">
-            <h3>How it works</h3>
-            <ol class="steps">
-              <li>
-                <b>1</b>
-                <span
-                  >Students and supervisors submit guided evaluations during an
-                  open period.</span
-                >
-              </li>
-              <li>
-                <b>2</b>
-                <span
-                  >Scores and sentiment labels are computed and attached to each
-                  submission.</span
-                >
-              </li>
-              <li>
-                <b>3</b>
-                <span
-                  >Faculty and administrators review summaries and export
-                  official reports.</span
-                >
-              </li>
-            </ol>
-            <div class="roles">
-              <div class="role card">
-                <strong>Students</strong>
-                <span>Enter code and evaluate subjects.</span>
-              </div>
-              <div class="role card">
-                <strong>Faculty</strong>
-                <span>Generate codes and view evaluation reports.</span>
-              </div>
-              <div class="role card">
-                <strong>Supervisors</strong>
-                <span>Submit SEF evaluations.</span>
-              </div>
-              <div class="role card">
-                <strong>Admins</strong>
-                <span>Manage periods, items, and analytics.</span>
+    </main>
+
+    <footer class="footer py-5 reveal-on-scroll">
+      <div class="container">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <div class="d-flex align-items-center gap-3 mb-3">
+              <img class="brand-seal" src="{% static 'core/bisu.png' %}" alt="BISU seal" />
+              <div>
+                <div class="fw-bold text-white">Bohol Island State University</div>
+                <div>Candijay Campus</div>
               </div>
             </div>
-          </aside>
-        </section>
+            <p class="mb-0">Faculty Evaluation System</p>
+          </div>
+          <div class="col-6 col-lg-3">
+            <h2 class="h6 text-white fw-bold">Quick Links</h2>
+            <ul class="list-unstyled d-grid gap-2 mb-0">
+              <li><a href="#home">Home</a></li>
+              <li><a href="#about">About</a></li>
+              <li><a href="#features">Features</a></li>
+              <li><a href="#process">How It Works</a></li>
+            </ul>
+          </div>
+          <div class="col-6 col-lg-2">
+            <h2 class="h6 text-white fw-bold">System</h2>
+            <ul class="list-unstyled d-grid gap-2 mb-0">
+              <li><a href="{% url 'login' %}">Login</a></li>
+              <li><a href="{% url 'signup_student' %}">Student Registration</a></li>
+            </ul>
+          </div>
+        </div>
+        <hr class="border-light opacity-25 my-4" />
+        <div class="d-flex flex-wrap justify-content-between gap-2 small">
+          <span>&copy; {% now "Y" %} Bohol Island State University - Candijay Campus</span>
+          <span>BISU Faculty Evaluation System</span>
+        </div>
+      </div>
+    </footer>
+    <script>
+      document.documentElement.classList.add("scroll-reveal-ready");
 
-        <section class="features">
-          <article class="feature card h-100">
-            <h4>Period Control</h4>
-            <p>
-              Open and close evaluation windows with centralized admin control.
-            </p>
-          </article>
-          <article class="feature card h-100">
-            <h4>Questionnaire Management</h4>
-            <p>
-              Maintain student and supervisor question sets and section
-              guidance.
-            </p>
-          </article>
-          <article class="feature card h-100">
-            <h4>Traceable Reporting</h4>
-            <p>
-              Track respondents, averages, and submission trends by faculty and
-              subject.
-            </p>
-          </article>
-        </section>
-      </main>
+      document.addEventListener("DOMContentLoaded", function () {
+        const revealItems = Array.from(document.querySelectorAll(".reveal-on-scroll"));
+        const progressBar = document.getElementById("landingScrollProgress");
 
-      <footer class="footer">
-        Integrated Feedback and Sentiment Analysis for Faculty Performance
-        Evaluation.
-      </footer>
-    </div>
+        const updateScrollProgress = () => {
+          if (!progressBar) return;
+          const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+          const progress = maxScroll > 0 ? (window.scrollY / maxScroll) * 100 : 0;
+          progressBar.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+        };
+
+        updateScrollProgress();
+        window.addEventListener("scroll", updateScrollProgress, { passive: true });
+        window.addEventListener("resize", updateScrollProgress);
+
+        if (!revealItems.length) return;
+
+        if (!("IntersectionObserver" in window)) {
+          revealItems.forEach((item) => item.classList.add("is-visible"));
+          return;
+        }
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add("is-visible");
+              observer.unobserve(entry.target);
+            });
+          },
+          {
+            threshold: 0.16,
+            rootMargin: "0px 0px -8% 0px",
+          }
+        );
+
+        revealItems.forEach((item) => observer.observe(item));
+      });
+    </script>
   </body>
 </html>

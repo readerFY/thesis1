@@ -119,6 +119,34 @@
     margin-top: 14px;
   }
 
+  .version-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .version-picker-row .form-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .version-delete-inline {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    color: #b91c1c;
+  }
+
+  .version-delete-inline:hover,
+  .version-delete-inline:focus {
+    background: rgba(185, 28, 28, 0.08);
+    color: #991b1b;
+    outline: none;
+  }
+
   .questionnaire-toolbar,
   .questionnaire-tabs {
     display: flex;
@@ -153,10 +181,10 @@
       </div>
     </div>
     <div class="questionnaire-toolbar">
-      <form method="post" action="{% url 'questionnaire_version_duplicate' questionnaire_version.pk %}">
-        {% csrf_token %}
-        <button class="btn btn-outline-primary" type="submit">Duplicate Draft</button>
-      </form>
+      <button type="button" class="btn btn-outline-primary js-open-edit" data-modal-target="create-version-modal">Create New</button>
+      {% if active_draft %}
+      <button type="button" class="btn btn-primary js-open-edit" data-modal-target="draft-editor-modal">Continue Draft</button>
+      {% endif %}
       {% if questionnaire_version.status == "draft" %}
       <button type="button" class="btn btn-outline-danger js-open-edit" data-modal-target="cancel-draft-modal">Cancel Draft</button>
       <form method="post" action="{% url 'questionnaire_version_publish' questionnaire_version.pk %}">
@@ -188,18 +216,34 @@
   <form method="get" class="mt-3">
     <input type="hidden" name="type" value="{{ current_type }}" />
     <label class="edit-label" for="questionnaire-version-select">Version</label>
+    <div class="version-picker-row">
     <select class="form-select" id="questionnaire-version-select" name="version" onchange="this.form.submit()">
+      {% if questionnaire_version.status == "draft" %}
+      <option value="{{ questionnaire_version.pk }}" selected>{{ questionnaire_version.title }} - Draft</option>
+      {% endif %}
       {% for version in questionnaire_versions %}
       <option value="{{ version.pk }}" {% if version.pk == questionnaire_version.pk %}selected{% endif %}>
         {{ version.title }} · {{ version.get_status_display }}
       </option>
       {% endfor %}
     </select>
+    {% if can_delete_questionnaire_version %}
+    <button
+      type="button"
+      class="icon-btn delete version-delete-inline js-open-edit"
+      data-modal-target="delete-version-modal"
+      title="Delete selected version"
+      aria-label="Delete selected version"
+    >
+      <i data-lucide="trash-2"></i>
+    </button>
+    {% endif %}
+    </div>
   </form>
 
   {% if not can_edit_questionnaire %}
   <div class="alert alert-light mt-3 mb-0">
-    Published questionnaire versions are locked. Duplicate this version to create an editable draft.
+    Published questionnaire versions are locked. Create a new draft from a published template before editing.
   </div>
   {% endif %}
 
@@ -274,6 +318,159 @@
   </div>
   {% include "includes/pagination_controls.html" %}
 </div>
+
+<div class="edit-modal" id="create-version-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="create-version-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="create-version-title">Create New Questionnaire</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">Choose a published questionnaire to use as the template for a new draft.</p>
+
+    <form method="post" action="{% url 'questionnaire_version_create' %}">
+      {% csrf_token %}
+      <input type="hidden" name="type" value="{{ current_type }}" />
+      <div class="edit-field">
+        <label class="edit-label" for="create-version-title-input">New Questionnaire Title</label>
+        <input
+          class="form-control"
+          id="create-version-title-input"
+          type="text"
+          name="title"
+          maxlength="150"
+          value="{% if current_type == 'student' %}SET Draft Questionnaire{% else %}SEF Draft Questionnaire{% endif %}"
+          required
+        />
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="create-version-source">Template</label>
+        <select class="form-select" id="create-version-source" name="source_version" required>
+          {% for version in published_template_versions %}
+          <option value="{{ version.pk }}" {% if version.pk == questionnaire_version.pk %}selected{% endif %}>
+            {{ version.title }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-primary" type="submit">Create Draft</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if can_delete_questionnaire_version %}
+<div class="edit-modal" id="delete-version-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-version-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="delete-version-title">Delete Questionnaire Version</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">This will permanently delete this unused published questionnaire version.</p>
+
+    <div class="card" style="background: #fafafa; border-color: var(--border); margin-bottom: 12px">
+      <div class="text-secondary small fw-bold">Version</div>
+      <div>{{ questionnaire_version.title }}</div>
+    </div>
+
+    <form method="post" action="{% url 'questionnaire_version_delete' questionnaire_version.pk %}">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-danger" type="submit">Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if active_draft %}
+<div class="edit-modal" id="draft-editor-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="draft-editor-title">
+    <div class="edit-modal-head">
+      <h3 class="edit-modal-title" id="draft-editor-title">Edit Draft Questionnaire</h3>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+    <p class="edit-modal-hint">{{ active_draft.title }} stays as a draft until you publish it.</p>
+
+    <div class="edit-actions" style="margin-bottom: 14px">
+      <form method="post" action="{% url 'questionnaire_version_cancel_draft' active_draft.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-danger" type="submit">Cancel Draft</button>
+      </form>
+      <form method="post" action="{% url 'questionnaire_version_publish' active_draft.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-success" type="submit">Publish</button>
+      </form>
+    </div>
+
+    {% for r in draft_rows %}
+    <form method="post" action="{% url 'questionnaire_edit' r.pk %}" class="card" style="background: #fff; border-color: var(--border); margin-bottom: 12px">
+      {% csrf_token %}
+      <input type="hidden" name="_draft_modal" value="1" />
+      <input type="hidden" name="evaluator_type" value="{{ r.evaluator_type }}" />
+      <input type="hidden" name="order" value="{{ r.order }}" />
+      <div class="text-secondary small fw-bold">Question #{{ r.order }}</div>
+      <div class="edit-field">
+        <label class="edit-label" for="draft-section-{{ r.pk }}">Section</label>
+        <input class="form-control" id="draft-section-{{ r.pk }}" type="text" name="section" value="{{ r.section }}" />
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="draft-section-desc-{{ r.pk }}">Section Description</label>
+        <textarea class="form-control" id="draft-section-desc-{{ r.pk }}" name="section_description" rows="3">{{ r.section_description }}</textarea>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="draft-text-{{ r.pk }}">Question</label>
+        <textarea class="form-control" id="draft-text-{{ r.pk }}" name="text" rows="2" required>{{ r.text }}</textarea>
+      </div>
+      {% if current_type == "supervisor" %}
+      <div class="edit-field">
+        <label class="edit-label" for="draft-guide-{{ r.pk }}">Suggested Means for Verification (SEF)</label>
+        <textarea class="form-control" id="draft-guide-{{ r.pk }}" name="verification_guide" rows="3">{{ r.verification_guide }}</textarea>
+      </div>
+      {% endif %}
+      <div class="edit-actions">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <button class="btn btn-danger" type="submit" formaction="{% url 'questionnaire_delete' r.pk %}">Delete</button>
+      </div>
+    </form>
+    {% empty %}
+    <div class="alert alert-light mb-0">No draft questions yet.</div>
+    {% endfor %}
+
+    <form method="post" action="{% url 'questionnaire_add' %}?type={{ current_type }}&version={{ active_draft.pk }}" class="card" style="background: #fafafa; border-color: var(--border); margin-bottom: 12px">
+      {% csrf_token %}
+      <input type="hidden" name="_from_modal" value="1" />
+      <input type="hidden" name="_draft_modal" value="1" />
+      <input type="hidden" name="evaluator_type" value="{{ current_type }}" />
+      <div class="text-secondary small fw-bold">New Question #{{ next_question_order }}</div>
+      <div class="edit-field">
+        <label class="edit-label" for="draft-add-section">Section</label>
+        <input class="form-control" id="draft-add-section" type="text" name="section" />
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="draft-add-section-desc">Section Description</label>
+        <textarea class="form-control" id="draft-add-section-desc" name="section_description" rows="3"></textarea>
+      </div>
+      <div class="edit-field">
+        <label class="edit-label" for="draft-add-text">Question</label>
+        <textarea class="form-control" id="draft-add-text" name="text" rows="2" required></textarea>
+      </div>
+      {% if current_type == "supervisor" %}
+      <div class="edit-field">
+        <label class="edit-label" for="draft-add-guide">Suggested Means for Verification (SEF)</label>
+        <textarea class="form-control" id="draft-add-guide" name="verification_guide" rows="3"></textarea>
+      </div>
+      {% endif %}
+      <input type="hidden" name="order" value="{{ next_question_order }}" />
+      <div class="edit-actions">
+        <button class="btn btn-primary" type="submit">Add Question #{{ next_question_order }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 
 {% if can_edit_questionnaire %}
 <div class="edit-modal" id="cancel-draft-modal" aria-hidden="true">
@@ -519,6 +716,18 @@
     const params = new URLSearchParams(window.location.search);
     if (params.get("open_add") === "1") {
       const modal = document.getElementById("add-question-modal");
+      if (modal) {
+        modal.classList.add("show");
+        modal.setAttribute("aria-hidden", "false");
+        const focusTarget = modal.querySelector("input, select, textarea, button");
+        if (focusTarget) {
+          window.setTimeout(() => focusTarget.focus(), 10);
+        }
+      }
+    }
+
+    if (params.get("open_draft") === "1") {
+      const modal = document.getElementById("draft-editor-modal");
       if (modal) {
         modal.classList.add("show");
         modal.setAttribute("aria-hidden", "false");

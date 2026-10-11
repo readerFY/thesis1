@@ -45,12 +45,44 @@
         width: 72px;
         height: 72px;
         object-fit: contain;
+        transition: transform 0.18s ease, filter 0.18s ease;
       }
 
       .brand-title {
         color: var(--bisu-purple);
         font-size: 1.05rem;
         letter-spacing: 0.04em;
+        transition: color 0.18s ease;
+      }
+
+      .brand-home-link {
+        display: inline-block;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        border-radius: 0.75rem;
+        transition: transform 0.18s ease;
+      }
+
+      .brand-home-link:hover,
+      .brand-home-link:focus {
+        transform: translateY(-2px);
+      }
+
+      .brand-home-link:hover .brand-logo,
+      .brand-home-link:focus .brand-logo {
+        transform: scale(1.04);
+        filter: drop-shadow(0 8px 14px rgba(129, 0, 123, 0.18));
+      }
+
+      .brand-home-link:hover .brand-title,
+      .brand-home-link:focus .brand-title {
+        color: var(--bisu-purple-dark);
+      }
+
+      .brand-home-link:focus-visible {
+        outline: 3px solid rgba(129, 0, 123, 0.18);
+        outline-offset: 8px;
       }
 
       .brand-divider {
@@ -89,11 +121,13 @@
           <div class="auth-card card bg-white">
             <div class="card-body p-4 p-sm-5">
               <div class="text-center mb-4">
-                <img class="brand-logo mb-3" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
-                <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Faculty Evaluation System</h1>
-                <p class="text-secondary small mb-3">
-                  Bohol Island State University - Candijay Campus
-                </p>
+                <a class="brand-home-link" href="{% url 'home' %}" aria-label="Go to dashboard or landing page">
+                  <img class="brand-logo mb-3" src="{% static 'core/bisu.png' %}" alt="BISU logo" />
+                  <h1 class="brand-title fw-bold text-uppercase mb-1">BISU Faculty Evaluation System</h1>
+                  <p class="text-secondary small mb-3">
+                    Bohol Island State University - Candijay Campus
+                  </p>
+                </a>
                 <div class="brand-divider mx-auto"></div>
               </div>
 
@@ -171,12 +205,6 @@
                 <span class="text-secondary">Don&apos;t have an account?</span>
                 <a class="register-pill badge rounded-pill text-decoration-none ms-1" href="/signup/student/">
                   Register
-                </a>
-              </div>
-
-              <div class="text-center mt-3">
-                <a class="auth-link small fw-semibold text-decoration-none" href="{% url 'home' %}">
-                  Back to Landing Page
                 </a>
               </div>
 

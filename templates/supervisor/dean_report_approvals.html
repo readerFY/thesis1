@@ -81,10 +81,58 @@
 
   .approval-actions {
     display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 0.5rem;
-    flex-wrap: wrap;
     margin-top: 1rem;
+  }
+
+  .approval-icon-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+
+  .approval-icon-action {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .approval-icon-action svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .approval-approve-action {
+    --bs-btn-bg: #16a34a;
+    --bs-btn-border-color: #16a34a;
+    --bs-btn-hover-bg: #15803d;
+    --bs-btn-hover-border-color: #15803d;
+    color: #fff;
+  }
+
+  .approval-view-action:disabled {
+    --bs-btn-disabled-bg: #e2e8f0;
+    --bs-btn-disabled-border-color: #cbd5e1;
+    --bs-btn-disabled-color: #64748b;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  .approval-approve-action:disabled {
+    --bs-btn-disabled-bg: #e2e8f0;
+    --bs-btn-disabled-border-color: #cbd5e1;
+    --bs-btn-disabled-color: #64748b;
+    opacity: 1;
+    cursor: not-allowed;
   }
 
   .approval-ready-btn {
@@ -95,21 +143,24 @@
     color: #fff;
   }
 
-  .pending-approval-btn {
-    --bs-btn-color: #64748b;
-    --bs-btn-bg: #f8fafc;
-    --bs-btn-border-color: #cbd5e1;
-    opacity: 1;
+  .pending-approval-note {
+    display: block;
+    color: #92400e;
+    font-size: 0.82rem;
+    font-weight: 800;
+    line-height: 1.3;
+    text-align: center;
   }
 
   @media (max-width: 575.98px) {
-    .approval-actions .btn,
+    .approval-actions,
+    .approval-icon-row,
     .approval-actions form {
       width: 100%;
     }
 
-    .approval-actions form .btn {
-      width: 100%;
+    .approval-icon-row {
+      justify-content: flex-start;
     }
   }
 </style>
@@ -172,29 +223,47 @@
         {% endif %}
 
         <div class="approval-actions">
-          {% if period %}
-          <a
-            class="btn btn-outline-secondary"
-            href="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
-          >
-            View Report
-          </a>
-          {% endif %}
+          <div class="approval-icon-row">
+            {% if period %}
+            {% if row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan %}
+            <a
+              class="btn btn-primary approval-icon-action approval-view-action"
+              href="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
+              title="View report"
+              aria-label="View report"
+            >
+              <i data-lucide="eye"></i>
+            </a>
+            {% else %}
+            <button class="btn btn-primary approval-icon-action approval-view-action" type="button" disabled title="Report not ready" aria-label="Report not ready">
+              <i data-lucide="eye"></i>
+            </button>
+            {% endif %}
+            {% endif %}
 
-          {% if period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and not row.is_approved and row.is_viewed_for_approval %}
-          <form
-            method="post"
-            action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}?next={{ request.get_full_path|urlencode }}"
-            class="m-0"
-          >
-            {% csrf_token %}
-            <input type="hidden" name="period_id" value="{{ period.id }}" />
-            <button class="btn approval-ready-btn" type="submit">Approve</button>
-          </form>
-          {% elif row.is_approved %}
-          <span class="muted">Already approved</span>
-          {% else %}
-          <button class="btn pending-approval-btn" type="button" disabled>Pending Approval</button>
+            {% if period and not row.is_approved %}
+              {% if row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and row.is_viewed_for_approval %}
+              <form
+                method="post"
+                action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}?next={{ request.get_full_path|urlencode }}"
+                class="m-0"
+              >
+                {% csrf_token %}
+                <input type="hidden" name="period_id" value="{{ period.id }}" />
+                <button class="btn approval-icon-action approval-approve-action" type="submit" title="Approve report" aria-label="Approve report">
+                  <i data-lucide="check"></i>
+                </button>
+              </form>
+              {% else %}
+              <button class="btn approval-icon-action approval-approve-action" type="button" disabled title="View report first" aria-label="Approval unavailable">
+                <i data-lucide="check"></i>
+              </button>
+              {% endif %}
+            {% endif %}
+          </div>
+
+          {% if not row.is_approved %}
+          <span class="pending-approval-note">Pending approval</span>
           {% endif %}
         </div>
       </article>
