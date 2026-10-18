@@ -1,15 +1,17 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from core.models import (
     CourseOffering,
+    EvaluationPeriod,
     Feedback,
     QuestionnaireResponse,
     StudentEnrollment,
 )
-from core.view_helpers.questionnaires import questionnaire_questions_for_period
+from core.view_helpers.questionnaires import QuestionnaireConfigurationError, questionnaire_questions_for_period
 from core.view_helpers.roles import role_of, role_required
 from core.views import (
     SENTIMENT_PENDING_LABEL,
@@ -33,6 +35,7 @@ def submit_feedback(request):
 
 @login_required
 @role_required("student")
+@transaction.atomic
 def student_evaluate_offering(request, offering_id):
     if role_of(request.user) != "student":
         return redirect("home")
@@ -52,8 +55,9 @@ def student_evaluate_offering(request, offering_id):
         enrollment_qs = enrollment_qs.filter(is_submitted=False, period__is_open=True)
     enrollment = enrollment_qs.order_by("-period__start_date", "-period__id", "-id").first()
     period = enrollment.period if enrollment else None
-    questions = questionnaire_questions_for_period(period, "student")
-    max_score = questions.count() * 5
+    if period and request.method == "POST":
+        period = EvaluationPeriod.objects.select_for_update().get(pk=period.pk)
+        enrollment.refresh_from_db(fields=["is_submitted"])
     evaluate_url = (
         f"{reverse('student_evaluate_offering', args=[offering.id])}?period={period.id}"
         if period
@@ -72,6 +76,13 @@ def student_evaluate_offering(request, offering_id):
         messages.warning(request, "You already submitted evaluation for this subject in the selected period.")
         return redirect("student_dashboard")
 
+    try:
+        questions = questionnaire_questions_for_period(period, "student")
+    except QuestionnaireConfigurationError as exc:
+        messages.error(request, "Evaluation is unavailable. " + str(exc))
+        return redirect("student_dashboard")
+    max_score = questions.count() * 5
+
     already = Feedback.objects.filter(
         student=request.user,
         teacher=offering.teacher,
@@ -79,7 +90,7 @@ def student_evaluate_offering(request, offering_id):
         offering=offering,
         period=period,
     ).exists()
-    if already and request.method == "GET":
+    if already:
         messages.warning(request, "You already submitted evaluation for this subject in the selected period.")
         return redirect("student_dashboard")
 

@@ -1,5 +1,90 @@
 {% extends "superadmin/base_superadmin.html" %} {% block title %}Questionnaire | BISU TES{% endblock %} {% block content %}
 <style>
+  .questionnaire-heading {
+    margin: 0 0 10px;
+    color: var(--p);
+  }
+
+  #draft-editor-modal textarea[name="section_description"],
+  #draft-editor-modal textarea[name="text"] {
+    overflow-y: hidden;
+    resize: none;
+    max-height: none;
+  }
+
+  #draft-editor-modal .draft-question-card input[name="section"],
+  #draft-editor-modal .draft-question-card textarea[name="section_description"],
+  #draft-editor-modal .draft-question-card textarea[name="text"] {
+    font-size: 0.875rem;
+  }
+
+  .draft-editor-header {
+    margin: -16px -16px 16px;
+    padding: 16px;
+    border-radius: 16px 16px 0 0;
+    background: #f2e8f3;
+    color: #5a0056;
+  }
+
+  .draft-editor-header .edit-modal-title,
+  .draft-editor-header .edit-modal-hint {
+    color: #5a0056;
+  }
+
+  .draft-editor-header .edit-modal-close {
+    background: #fff;
+    border-color: #dec7e2;
+    color: #5a0056;
+  }
+
+  .draft-editor-header .edit-modal-close:hover {
+    background: #e7d7ea;
+  }
+
+  #draft-editor-modal .draft-editor-actions {
+    margin: 0 0 14px;
+  }
+
+  #draft-editor-modal .draft-question-card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .draft-question-header {
+    margin: -16px -16px 14px;
+    padding: 10px 16px;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid #dec7e2;
+    background: #f2e8f3;
+    color: #5a0056;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .status-badge i,
+  .status-badge svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.25;
+  }
+
+  .status-badge.active {
+    color: #15803d;
+  }
+
+  .status-badge.inactive {
+    color: #b91c1c;
+  }
+
   .edit-modal {
     position: fixed;
     inset: 0;
@@ -90,10 +175,33 @@
     margin-top: 14px;
   }
 
+  .questionnaire-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .questionnaire-version-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  .questionnaire-version-form .edit-label {
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
   .version-picker-row {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    width: 250px;
   }
 
   .version-picker-row .form-select {
@@ -117,24 +225,42 @@
     color: #991b1b;
     outline: none;
   }
+
+  .questionnaire-toolbar,
+  .questionnaire-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .questionnaire-tabs .btn,
+  .questionnaire-toolbar .btn {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 575.98px) {
+    .questionnaire-toolbar,
+    .questionnaire-tabs {
+      width: 100%;
+    }
+
+    .questionnaire-tabs .btn {
+      flex: 1 1 140px;
+    }
+  }
 </style>
 
 <div class="card">
   <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
-      <h2 class="section-title">Questionnaire</h2>
-      <div class="muted">
-        Manage Annex A (Student SET) and Annex B (Supervisor SEF) question sets.
-      </div>
+      <h2 class="questionnaire-heading">Questionnaire</h2>
       <div class="muted">
         {{ questionnaire_version.title }} · {{ questionnaire_version.get_status_display }}
       </div>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <button type="button" class="btn btn-outline-primary js-open-edit" data-modal-target="create-version-modal">Create New</button>
-      {% if active_draft %}
-      <button type="button" class="btn btn-primary js-open-edit" data-modal-target="draft-editor-modal">Continue Draft</button>
-      {% endif %}
+    <div class="questionnaire-toolbar">
+      <button type="button" class="btn btn-outline-primary js-open-edit" data-modal-target="{% if active_draft %}draft-editor-modal{% else %}create-version-modal{% endif %}">Create New</button>
       {% if questionnaire_version.status == "draft" %}
       <button type="button" class="btn btn-outline-danger js-open-edit" data-modal-target="cancel-draft-modal">Cancel Draft</button>
       <form method="post" action="{% url 'questionnaire_version_publish' questionnaire_version.pk %}">
@@ -148,7 +274,8 @@
     </div>
   </div>
 
-  <div class="d-flex gap-2 flex-wrap mt-3">
+  <div class="questionnaire-controls mt-3">
+  <div class="questionnaire-tabs">
     <a
       class="btn {% if current_type == 'student' %}btn-primary{% else %}btn-outline-primary{% endif %}"
       href="{% url 'questionnaire_list' %}?type=student"
@@ -163,7 +290,7 @@
     </a>
   </div>
 
-  <form method="get" class="mt-3">
+  <form method="get" class="questionnaire-version-form">
     <input type="hidden" name="type" value="{{ current_type }}" />
     <label class="edit-label" for="questionnaire-version-select">Version</label>
     <div class="version-picker-row">
@@ -190,6 +317,7 @@
     {% endif %}
     </div>
   </form>
+  </div>
 
   {% if not can_edit_questionnaire %}
   <div class="alert alert-light mt-3 mb-0">
@@ -219,27 +347,23 @@
           <td>{{ r.section|default:"General" }}</td>
           <td>{{ r.text }}</td>
           {% if current_type == "supervisor" %}
-          <td class="text-wrap" style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
+          <td style="max-width: 280px; white-space: pre-line">{{ r.verification_guide|default:"-" }}</td>
           {% endif %}
           <td>
             {% if r.is_active %}
-            <span class="pill">Active</span>
+            <span class="status-badge active" title="Active" aria-label="Active">
+              <i data-lucide="badge-check"></i>
+            </span>
             {% else %}
-            <span class="pill">Inactive</span>
+            <span class="status-badge inactive" title="Inactive" aria-label="Inactive">
+              <i data-lucide="circle-off"></i>
+            </span>
             {% endif %}
           </td>
           <td>{{ r.updated_at }}</td>
           <td>
-            <div class="d-flex gap-2 justify-content-end">
+            <div style="display: flex; gap: 6px">
               {% if can_edit_questionnaire %}
-              <button
-                type="button"
-                class="icon-btn delete js-open-edit"
-                data-modal-target="delete-question-{{ r.pk }}"
-                title="Delete"
-              >
-                <i data-lucide="trash-2"></i>
-              </button>
               <button
                 type="button"
                 class="icon-btn edit js-open-edit"
@@ -247,6 +371,14 @@
                 title="Edit"
               >
                 <i data-lucide="pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="icon-btn delete js-open-edit"
+                data-modal-target="delete-question-{{ r.pk }}"
+                title="Delete"
+              >
+                <i data-lucide="trash-2"></i>
               </button>
               {% else %}
               <span class="text-secondary small">Locked</span>
@@ -334,13 +466,15 @@
 {% if active_draft %}
 <div class="edit-modal" id="draft-editor-modal" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="draft-editor-title">
+    <div class="draft-editor-header">
     <div class="edit-modal-head">
       <h3 class="edit-modal-title" id="draft-editor-title">Edit Draft Questionnaire</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint">{{ active_draft.title }} stays as a draft until you publish it.</p>
+    <p class="edit-modal-hint">{{ active_draft.title }} stays as a draft until you publish it. Closing this window keeps your draft; Cancel Draft discards it.</p>
+    </div>
 
-    <div class="edit-actions" style="margin-bottom: 14px">
+    <div class="edit-actions draft-editor-actions">
       <form method="post" action="{% url 'questionnaire_version_cancel_draft' active_draft.pk %}">
         {% csrf_token %}
         <button class="btn btn-outline-danger" type="submit">Cancel Draft</button>
@@ -352,12 +486,12 @@
     </div>
 
     {% for r in draft_rows %}
-    <form method="post" action="{% url 'questionnaire_edit' r.pk %}" class="card" style="background: #fff; border-color: var(--border); margin-bottom: 12px">
+    <form method="post" action="{% url 'questionnaire_edit' r.pk %}" class="card draft-question-card" style="background: #fff; border-color: var(--border); margin-bottom: 12px">
       {% csrf_token %}
       <input type="hidden" name="_draft_modal" value="1" />
       <input type="hidden" name="evaluator_type" value="{{ r.evaluator_type }}" />
       <input type="hidden" name="order" value="{{ r.order }}" />
-      <div class="text-secondary small fw-bold">Question #{{ r.order }}</div>
+      <div class="draft-question-header">Question #{{ r.order }}</div>
       <div class="edit-field">
         <label class="edit-label" for="draft-section-{{ r.pk }}">Section</label>
         <input class="form-control" id="draft-section-{{ r.pk }}" type="text" name="section" value="{{ r.section }}" />
@@ -385,12 +519,12 @@
     <div class="alert alert-light mb-0">No draft questions yet.</div>
     {% endfor %}
 
-    <form method="post" action="{% url 'questionnaire_add' %}?type={{ current_type }}&version={{ active_draft.pk }}" class="card" style="background: #fafafa; border-color: var(--border); margin-bottom: 12px">
+    <form method="post" action="{% url 'questionnaire_add' %}?type={{ current_type }}&version={{ active_draft.pk }}" class="card draft-question-card" style="background: #fafafa; border-color: var(--border); margin-bottom: 12px">
       {% csrf_token %}
       <input type="hidden" name="_from_modal" value="1" />
       <input type="hidden" name="_draft_modal" value="1" />
       <input type="hidden" name="evaluator_type" value="{{ current_type }}" />
-      <div class="text-secondary small fw-bold">New Question #{{ next_question_order }}</div>
+      <div class="draft-question-header">New Question #{{ next_question_order }}</div>
       <div class="edit-field">
         <label class="edit-label" for="draft-add-section">Section</label>
         <input class="form-control" id="draft-add-section" type="text" name="section" />
@@ -657,6 +791,48 @@
           closeModal(modal);
         }
       });
+    });
+
+    {% if active_draft %}
+    // Keep interrupted typing in this browser, without publishing or changing saved questions.
+    document.querySelectorAll('#draft-editor-modal .draft-question-card input:not([type="hidden"]), #draft-editor-modal .draft-question-card textarea').forEach(field => {
+      const key = 'questionnaire-draft:{{ request.user.pk }}:{{ active_draft.pk }}:' + field.id;
+      const savedValue = field.value;
+      try {
+        const pending = JSON.parse(localStorage.getItem(key) || 'null');
+        if (pending && pending.base === savedValue) field.value = pending.value;
+        else localStorage.removeItem(key);
+      } catch (_) { /* Storage may be unavailable in private browser settings. */ }
+      field.addEventListener('input', () => {
+        try {
+          localStorage.setItem(key, JSON.stringify({base: savedValue, value: field.value}));
+        } catch (_) { /* The Save button still saves the question on the server. */ }
+      });
+    });
+    {% endif %}
+
+    document.querySelectorAll(
+      '#draft-editor-modal textarea[name="section_description"], #draft-editor-modal textarea[name="text"]'
+    ).forEach((field) => {
+      const fitText = () => {
+        if (!field.clientWidth) return;
+        field.style.height = "auto";
+        field.style.height = `${field.scrollHeight + 2}px`;
+      };
+      field.addEventListener("input", fitText);
+      fitText();
+      window.addEventListener("load", fitText, { once: true });
+      if (window.ResizeObserver) {
+        let previousWidth = field.clientWidth;
+        new ResizeObserver(() => {
+          if (field.clientWidth !== previousWidth) {
+            previousWidth = field.clientWidth;
+            fitText();
+          }
+        }).observe(field);
+      } else {
+        window.addEventListener("resize", fitText);
+      }
     });
 
     const params = new URLSearchParams(window.location.search);

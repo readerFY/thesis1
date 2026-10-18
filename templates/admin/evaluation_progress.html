@@ -318,7 +318,7 @@
     </div>
     <div class="progress-kpi">
       <div class="progress-kpi-label">Enrolled Students</div>
-      <div class="progress-kpi-value">{{ overall_total }}</div>
+      <div class="progress-kpi-value">{{ overall_unique_students }}</div>
     </div>
     <div class="progress-kpi">
       <div class="progress-kpi-label">Completion Rate</div>
@@ -533,9 +533,32 @@
             </td>
             <td class="text-end">
               {% if row.status == "sent" %}
-              <span class="sent-action-icon" title="Sent" aria-label="Sent">
-                <i data-lucide="check"></i>
-              </span>
+              <div class="d-inline-flex align-items-center gap-2">
+                <span class="sent-action-icon" title="Sent" aria-label="Sent">
+                  <i data-lucide="check"></i>
+                </span>
+                <form method="post" action="{% url 'admin_run_sentiment_analysis' %}" class="m-0 d-inline-flex">
+                  {% csrf_token %}
+                  <input type="hidden" name="period_id" value="{{ period.id }}" />
+                  <input type="hidden" name="refresh_summaries" value="1" />
+                  {% if row.analysis_target == "sef" %}
+                  <input type="hidden" name="analysis_teacher_id" value="{{ row.teacher.id }}" />
+                  <input type="hidden" name="analysis_course_id" value="{{ row.evaluation_course_id }}" />
+                  {% elif row.offering %}
+                  <input type="hidden" name="offering_id" value="{{ row.offering.id }}" />
+                  {% endif %}
+                  <input type="hidden" name="q" value="{{ q }}" />
+                  <input type="hidden" name="teacher" value="{{ teacher_filter }}" />
+                  <input type="hidden" name="course" value="{{ course_filter }}" />
+                  <input type="hidden" name="evaluation_type" value="{{ evaluation_type_filter }}" />
+                  <input type="hidden" name="year_level" value="{{ year_level_filter }}" />
+                  <input type="hidden" name="section" value="{{ section_filter }}" />
+                  <input type="hidden" name="status" value="{{ status_filter }}" />
+                  <button type="submit" class="btn btn-sm btn-outline-primary" title="Refresh comment summary">
+                    <i data-lucide="refresh-cw"></i>
+                  </button>
+                </form>
+              </div>
               {% elif row.can_analyze %}
               <form
                 method="post"

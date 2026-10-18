@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -10,7 +11,7 @@ from core.view_helpers.periods import (
     select_period_from_list as _select_period_from_list,
     sort_periods as _sort_periods,
 )
-from core.view_helpers.questionnaires import questionnaire_questions_for_period
+from core.view_helpers.questionnaires import QuestionnaireConfigurationError, questionnaire_questions_for_period
 from core.view_helpers.roles import role_of, role_required
 
 
@@ -49,6 +50,7 @@ def _supervisor_evaluation_course_for_teacher(*args, **kwargs):
 
 @login_required
 @role_required("supervisor")
+@transaction.atomic
 def supervisor_evaluate_teacher(request, teacher_id):
     if role_of(request.user) != "supervisor":
         return redirect("home")
@@ -61,6 +63,8 @@ def supervisor_evaluate_teacher(request, teacher_id):
     if not period:
         messages.error(request, "Evaluation period is closed.")
         return redirect("supervisor_dashboard")
+    if request.method == "POST":
+        period = EvaluationPeriod.objects.select_for_update().get(pk=period.pk)
     if not period.is_open:
         messages.error(request, "Evaluation period is closed.")
         return redirect("supervisor_dashboard")
@@ -73,7 +77,11 @@ def supervisor_evaluate_teacher(request, teacher_id):
     if teacher.id == request.user.id:
         messages.error(request, "Self-evaluation is not allowed.")
         return redirect("supervisor_dashboard")
-    questions = questionnaire_questions_for_period(period, "supervisor")
+    try:
+        questions = questionnaire_questions_for_period(period, "supervisor")
+    except QuestionnaireConfigurationError as exc:
+        messages.error(request, "Evaluation is unavailable. " + str(exc))
+        return redirect("supervisor_dashboard")
     max_score = questions.count() * 5
 
     evaluation_course = _supervisor_evaluation_course_for_teacher(request.user, teacher, period)
@@ -97,7 +105,7 @@ def supervisor_evaluate_teacher(request, teacher_id):
     else:
         already_qs = already_qs.filter(student=request.user)
     already = already_qs.exists()
-    if already and request.method == "GET":
+    if already:
         messages.warning(request, "You already submitted a supervisor evaluation for this faculty member.")
         return redirect(f"{reverse('supervisor_dashboard')}?period={period.id}")
 

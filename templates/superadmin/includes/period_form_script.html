@@ -1,0 +1,83 @@
+<script>
+(() => {
+  document.querySelectorAll('.js-academic-year').forEach(input => {
+    const error = input.closest('[data-period-field]')?.querySelector('.js-period-error');
+    const validate = (showError) => {
+      const value = input.value.trim();
+      let message = '';
+      if (!value) message = 'Enter an academic year, for example 2026-2027.';
+      else if (!/^[0-9]{4}-[0-9]{4}$/.test(value)) message = 'Use YYYY-YYYY format, for example 2026-2027.';
+      else {
+        const [start, end] = value.split('-').map(Number);
+        if (start < 1000 || end !== start + 1) message = 'Use consecutive years, for example 2026-2027.';
+      }
+      input.setCustomValidity(message);
+      if (showError || !message) {
+        input.classList.toggle('is-invalid', Boolean(message));
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        if (error) error.textContent = message;
+      }
+    };
+    input.addEventListener('input', () => validate(input.classList.contains('is-invalid')));
+    input.addEventListener('blur', () => validate(true));
+    input.addEventListener('invalid', () => validate(true));
+    // Validate prefilled values without showing errors on an untouched form.
+    validate(false);
+  });
+
+  document.querySelectorAll('.js-period-form').forEach(form => {
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (form.dataset.saving === '1' || !form.reportValidity()) return;
+      const summary = form.querySelector('.js-period-summary');
+      const button = form.querySelector('button[type="submit"]');
+      const originalLabel = button.textContent;
+      form.querySelectorAll('.js-period-error').forEach(node => node.replaceChildren());
+      form.querySelectorAll('.is-invalid').forEach(node => {
+        node.classList.remove('is-invalid');
+        node.removeAttribute('aria-invalid');
+      });
+      summary.hidden = true;
+      form.dataset.saving = '1';
+      button.disabled = true;
+      button.textContent = 'Saving…';
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST', body: new FormData(form), credentials: 'same-origin',
+          headers: {'X-Requested-With': 'XMLHttpRequest'},
+        });
+        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Unexpected response');
+        const data = await response.json();
+        if (response.ok && data.redirect_url) {
+          const destination = new URL(data.redirect_url, window.location.origin);
+          if (destination.pathname === window.location.pathname) destination.search = window.location.search;
+          window.location.assign(destination.href);
+          return;
+        }
+        if (response.status !== 400 || !data.errors) throw new Error('Save failed');
+        summary.textContent = 'Please correct the highlighted fields.';
+        summary.hidden = false;
+        Object.entries(data.errors).forEach(([name, errors]) => {
+          const message = errors.map(error => error.message).join(' ');
+          const input = form.elements.namedItem(name);
+          if (input && name !== '__all__') {
+            input.classList.add('is-invalid');
+            input.setAttribute('aria-invalid', 'true');
+            const container = input.closest('[data-period-field]')?.querySelector('.js-period-error');
+            if (container) container.textContent = message;
+            else summary.textContent += ' ' + message;
+          } else summary.textContent += ' ' + message;
+        });
+        form.querySelector('.is-invalid')?.focus();
+      } catch (error) {
+        summary.textContent = 'Unable to confirm the save. Reload the page before trying again. Your entered values are still shown here.';
+        summary.hidden = false;
+      } finally {
+        form.dataset.saving = '0';
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    });
+  });
+})();
+</script>

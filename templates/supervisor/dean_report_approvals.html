@@ -10,10 +10,15 @@
   }
 
   .approval-hero {
-    border: 1px solid rgba(129, 0, 123, 0.14);
-    border-radius: 1rem;
-    background: rgba(255, 255, 255, 0.92);
-    padding: 1.1rem;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    border-radius: 18px;
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    padding: 20px 22px;
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
   }
 
   .approval-hero-head,
@@ -34,8 +39,81 @@
 
   .approval-card {
     min-height: 100%;
+    position: relative;
     border-radius: 0.9rem;
+    overflow: visible;
   }
+
+  .approval-title-row {
+    overflow: hidden;
+    border-radius: 0.9rem 0.9rem 0 0;
+  }
+
+  .approval-faculty-heading {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(135deg, #f7eefb, #efe2f5);
+  }
+
+  .approval-faculty-copy { min-width: 0; }
+
+  .approval-card .approval-faculty-name,
+  .approval-course-name {
+    color: #650060;
+    overflow-wrap: anywhere;
+  }
+
+  .approval-course-name {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .approval-faculty-avatar {
+    display: flex;
+    flex: 0 0 72px;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: #fff;
+    color: #81007b;
+    box-shadow: 0 2px 8px rgba(31, 17, 50, 0.15);
+  }
+
+  .approval-faculty-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .approval-faculty-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  .approval-faculty-fallback[hidden],
+  .approval-faculty-photo[hidden] { display: none !important; }
+
+  .approval-faculty-fallback svg { width: 26px; height: 26px; }
 
   .approval-card h4 {
     margin: 0;
@@ -53,14 +131,71 @@
   }
 
   .approval-status {
-    margin-top: 0.9rem;
-    padding: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0.55rem 0.75rem;
     border: 1px solid rgba(129, 0, 123, 0.12);
     border-radius: 0.75rem;
     background: #faf5ff;
     color: #581c87;
     font-size: 0.82rem;
     font-weight: 700;
+  }
+
+  .approval-reason {
+    position: relative;
+    margin: 0;
+    text-align: left;
+  }
+
+  .approval-reason summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid rgba(129, 0, 123, 0.18);
+    border-radius: 50%;
+    background: #f7eefb;
+    color: #650060;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .approval-reason summary::-webkit-details-marker { display: none; }
+  .approval-reason summary svg { width: 19px; height: 19px; }
+  .approval-reason[open] { z-index: 20; }
+
+  .approval-reason-popover {
+    position: absolute;
+    left: calc(100% + 0.5rem);
+    top: 50%;
+    z-index: 20;
+    width: min(280px, calc(100vw - 3rem));
+    padding: 0.7rem 0.8rem;
+    border: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 0.7rem;
+    background: #faf5ff;
+    color: #581c87;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.45;
+    text-align: left;
+    box-shadow: 0 10px 24px rgba(31, 17, 50, 0.18);
+    transform: translateY(-50%);
+  }
+
+  .approval-reason:hover .approval-reason-popover,
+  .approval-reason:focus-within .approval-reason-popover {
+    display: block;
+  }
+
+  .approval-pending-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
   }
 
   .approved-check-icon {
@@ -93,6 +228,10 @@
     justify-content: center;
     gap: 0.55rem;
     flex-wrap: wrap;
+  }
+
+  .approval-approved-row {
+    flex-wrap: nowrap;
   }
 
   .approval-icon-action {
@@ -153,6 +292,12 @@
   }
 
   @media (max-width: 575.98px) {
+    .approval-faculty-avatar {
+      flex-basis: 64px;
+      width: 64px;
+      height: 64px;
+    }
+
     .approval-actions,
     .approval-icon-row,
     .approval-actions form {
@@ -189,43 +334,25 @@
       {% for row in approval_rows %}
       <article class="approval-card card">
         <div class="approval-title-row">
-          <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
-          {% if row.is_approved %}
-          <span class="approved-check-icon" title="Approved" aria-label="Approved">
-            <i data-lucide="check"></i>
-          </span>
-          {% endif %}
+          <div class="approval-faculty-heading">
+            <div class="approval-faculty-copy">
+              <h4 class="approval-faculty-name">{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+              {% if row.course %}<div class="approval-course-name">{{ row.course }}</div>{% endif %}
+            </div>
+            <div class="approval-faculty-avatar" {% if row.teacher.userprofile.profile_photo %}data-faculty-avatar{% endif %}>
+              {% if row.teacher.userprofile.profile_photo %}
+              <img class="approval-faculty-photo" src="{{ row.teacher.userprofile.profile_photo.url }}" alt="Photo of {{ row.teacher.get_full_name|default:row.teacher.username }}" loading="lazy" />
+              <span class="approval-faculty-fallback" data-faculty-avatar-fallback hidden aria-hidden="true"><i data-lucide="user-round"></i></span>
+              {% else %}
+              <span class="approval-faculty-fallback" aria-hidden="true"><i data-lucide="user-round"></i></span>
+              {% endif %}
+            </div>
+          </div>
         </div>
-
-        <div class="approval-meta">
-          <div>Course: <b>{{ row.course|default:"-" }}</b></div>
-          <div>SET Rating: <b>{{ row.overall_set_rating|floatformat:2|default:"-" }}</b></div>
-          <div>SEF Rating: <b>{{ row.sef_rating|floatformat:2|default:"-" }}</b></div>
-          <div>Student responses: <b>{{ row.total_students }}</b></div>
-        </div>
-
-        {% if row.approval and row.approval.approved_at %}
-        <div class="approval-status">
-          Approved at {{ row.approval.approved_at|date:"M d, Y h:i A" }}
-        </div>
-        {% elif period and not row.is_set_ready %}
-        <div class="approval-status">Waiting for the secretary to run sentiment analysis.</div>
-        {% elif period and row.is_sentiment_analyzed and not row.has_supervisor_evaluation %}
-        <div class="approval-status">
-          Waiting for chairperson SEF evaluation{% if row.missing_sef_courses %} from {{ row.missing_sef_courses|join:", " }}{% endif %}.
-        </div>
-        {% elif period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
-        <div class="approval-status">Waiting for the chairperson to submit the faculty evaluation and development plan.</div>
-        {% elif period and not row.is_sentiment_analyzed %}
-        <div class="approval-status">Waiting for the secretary to run sentiment analysis.</div>
-        {% elif period and not row.is_viewed_for_approval %}
-        <div class="approval-status">View the report contents first to enable approval.</div>
-        {% endif %}
 
         <div class="approval-actions">
-          <div class="approval-icon-row">
-            {% if period %}
-            {% if row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan %}
+          {% if period and row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan %}
+          <div class="approval-icon-row{% if row.is_approved %} approval-approved-row{% endif %}">
             <a
               class="btn btn-primary approval-icon-action approval-view-action"
               href="{% url 'supervisor_view_evaluation_report' row.teacher.id %}?period={{ period.id }}&next={{ request.get_full_path|urlencode }}"
@@ -234,15 +361,15 @@
             >
               <i data-lucide="eye"></i>
             </a>
-            {% else %}
-            <button class="btn btn-primary approval-icon-action approval-view-action" type="button" disabled title="Report not ready" aria-label="Report not ready">
-              <i data-lucide="eye"></i>
-            </button>
-            {% endif %}
+
+            {% if row.is_approved and row.approval and row.approval.approved_at %}
+            <div class="approval-status">
+              Approved at {{ row.approval.approved_at|date:"M d, Y h:i A" }}
+            </div>
             {% endif %}
 
             {% if period and not row.is_approved %}
-              {% if row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and row.has_development_plan and row.is_viewed_for_approval %}
+              {% if row.is_viewed_for_approval %}
               <form
                 method="post"
                 action="{% url 'supervisor_approve_evaluation_report' row.teacher.id %}?next={{ request.get_full_path|urlencode }}"
@@ -254,16 +381,35 @@
                   <i data-lucide="check"></i>
                 </button>
               </form>
-              {% else %}
-              <button class="btn approval-icon-action approval-approve-action" type="button" disabled title="View report first" aria-label="Approval unavailable">
-                <i data-lucide="check"></i>
-              </button>
               {% endif %}
             {% endif %}
           </div>
+          {% endif %}
 
           {% if not row.is_approved %}
-          <span class="pending-approval-note">Pending approval</span>
+          <div class="approval-pending-inline">
+            {% if period %}
+            <details class="approval-reason">
+              <summary aria-label="Show why approval is pending" title="Show why approval is pending"><i data-lucide="info" aria-hidden="true"></i></summary>
+              <div class="approval-reason-popover" role="status">
+                {% if not row.is_set_ready %}
+                Waiting for the secretary to run sentiment analysis.
+                {% elif row.is_sentiment_analyzed and not row.has_supervisor_evaluation %}
+                Waiting for chairperson SEF evaluation{% if row.missing_sef_courses %} from {{ row.missing_sef_courses|join:", " }}{% endif %}.
+                {% elif row.is_set_ready and row.is_sentiment_analyzed and row.has_supervisor_evaluation and not row.has_development_plan %}
+                Waiting for the chairperson to submit the faculty evaluation and development plan.
+                {% elif not row.is_sentiment_analyzed %}
+                Waiting for the secretary to run sentiment analysis.
+                {% elif not row.is_viewed_for_approval %}
+                View the report contents first to enable approval.
+                {% else %}
+                Ready for dean approval.
+                {% endif %}
+              </div>
+            </details>
+            {% endif %}
+            <span class="pending-approval-note">Pending approval</span>
+          </div>
           {% endif %}
         </div>
       </article>
@@ -276,4 +422,19 @@
     {% endif %}
   </section>
 </div>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-faculty-avatar]").forEach(function (avatar) {
+      const photo = avatar.querySelector(".approval-faculty-photo");
+      const fallback = avatar.querySelector("[data-faculty-avatar-fallback]");
+      if (!photo || !fallback) return;
+      const showFallback = function () {
+        photo.hidden = true;
+        fallback.hidden = false;
+      };
+      photo.addEventListener("error", showFallback, { once: true });
+      if (photo.complete && photo.naturalWidth === 0) showFallback();
+    });
+  });
+</script>
 {% endblock %}

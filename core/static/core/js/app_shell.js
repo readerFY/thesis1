@@ -31,32 +31,6 @@
     });
   }
 
-  function setupLogoutConfirm() {
-    var modalEl = document.getElementById("logoutConfirmModal");
-    var confirmBtn = document.getElementById("logoutConfirmBtn");
-    var logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
-    if (!modalEl || !confirmBtn || !logoutForms.length || !window.bootstrap) return;
-
-    var modal = new bootstrap.Modal(modalEl);
-    var pendingForm = null;
-
-    logoutForms.forEach(function (form) {
-      form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        pendingForm = form;
-        modal.show();
-      });
-    });
-
-    confirmBtn.addEventListener("click", function () {
-      if (!pendingForm) return;
-      var formToSubmit = pendingForm;
-      pendingForm = null;
-      modal.hide();
-      formToSubmit.submit();
-    });
-  }
-
   function pruneOfferingCountPills() {
     if (!window.location.pathname.includes("/course-offerings/")) return;
 
@@ -71,7 +45,6 @@
   document.addEventListener("DOMContentLoaded", function () {
     refreshIcons();
     setupSidebar();
-    setupLogoutConfirm();
     pruneOfferingCountPills();
   });
 })();

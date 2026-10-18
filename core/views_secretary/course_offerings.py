@@ -136,10 +136,15 @@ def course_offering_list(request):
     selected_course = None
     if selected_course_id.isdigit():
         selected_course = next((course for course in course_options if course.id == int(selected_course_id)), None)
-    if not selected_course:
+    if not selected_course and course_options:
+        selected_course = course_options[0]
+        selected_course_id = str(selected_course.id)
+    elif not selected_course:
         selected_course_id = ""
 
     workload_teachers = list(_admin_workload_teachers_qs(request.user))
+    for teacher in workload_teachers:
+        teacher.assignment_option_label = _teacher_assignment_option_label(teacher)
     workload_teacher_lookup = {teacher.id: teacher for teacher in workload_teachers}
     selected_workload_teacher_id = (
         (request.POST.get("workload_teacher") if request.method == "POST" else request.GET.get("workload_teacher")) or ""

@@ -37,10 +37,17 @@
     color: #0f172a;
     font-weight: 800;
     margin-top: 0.2rem;
+    font-size: 2rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
   .summary-item.descriptive-rating-card .summary-value {
-    font-size: 0.95rem;
+    font-size: 1.9rem;
     line-height: 1.2;
+  }
+  .summary-item.faculty-name-item .summary-value {
+    font-size: 1rem;
+    line-height: 1.35;
   }
   .numerical-rating-note {
     color: #64748b;
@@ -175,7 +182,7 @@
     </div>
 
     <div class="summary-grid">
-      <div class="summary-item">
+      <div class="summary-item faculty-name-item">
         <div class="summary-label">{{ target_label|default:"faculty"|capfirst }}</div>
         <div class="summary-value">{{ teacher.get_full_name|default:teacher.username }}</div>
       </div>
@@ -312,26 +319,15 @@
       </div>
 
       <div class="reference-subsection">
-        <h4 class="section-title fs-6 mb-2">Qualitative Comments and Suggestions</h4>
-        {% if ifer.anonymous_comments %}
-        <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
-          <button type="button" class="comment-filter-tab active" data-comment-filter="all">All</button>
-          <button type="button" class="comment-filter-tab" data-comment-filter="positive">Positive</button>
-          <button type="button" class="comment-filter-tab" data-comment-filter="negative">Negative</button>
-        </div>
+        <h4 class="section-title fs-6 mb-2">Summarized Qualitative Comments and Suggestions</h4>
+        {% if ifer.comment_summaries %}
         <div class="d-flex flex-column gap-2 annex-comments-scroll">
           <div class="comment-group">
             <ul class="list-group list-group-flush mt-2">
-              {% for comment in ifer.anonymous_comments_with_sentiment %}
-              <li
-                class="list-group-item px-0 js-comment-item"
-                data-comment-sentiment="{{ comment.sentiment }}"
-              >
-                {{ comment.text }}
-              </li>
+              {% for comment in ifer.comment_summaries %}
+              <li class="list-group-item px-0">{{ comment }}</li>
               {% endfor %}
             </ul>
-            <div class="muted comment-filter-empty js-comment-filter-empty">No comments found for this sentiment.</div>
           </div>
         </div>
         {% else %}

@@ -122,16 +122,8 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        'OPTIONS': {'min_length': 6},
     },
 ]
 
@@ -169,6 +161,25 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'BISU TES <noreply@localhos
 EMAIL_FILE_PATH = os.getenv('EMAIL_FILE_PATH', str(BASE_DIR / 'tmp_logs' / 'emails'))
 if not Path(EMAIL_FILE_PATH).is_absolute():
     EMAIL_FILE_PATH = str(BASE_DIR / EMAIL_FILE_PATH)
+STUDENT_ACCOUNT_EMAIL_ASYNC = os.getenv(
+    'STUDENT_ACCOUNT_EMAIL_ASYNC', '1' if DEBUG else '0'
+).strip().lower() in {'1', 'true', 'yes', 'on'}
+STUDENT_IMPORT_PERFORMANCE_LOGGING = os.getenv(
+    'STUDENT_IMPORT_PERFORMANCE_LOGGING', '0'
+).strip().lower() in {'1', 'true', 'yes', 'on'}
+EMAIL_DELIVERY_MODE = os.getenv('EMAIL_DELIVERY_MODE', 'file').strip().lower()
+SYSTEM_BASE_URL = os.getenv('SYSTEM_BASE_URL', '').strip().rstrip('/')
+EMAILJS_SERVICE_ID = os.getenv('EMAILJS_SERVICE_ID', '').strip()
+EMAILJS_TEMPLATE_ID = os.getenv('EMAILJS_TEMPLATE_ID', '').strip()
+EMAILJS_PUBLIC_KEY = os.getenv('EMAILJS_PUBLIC_KEY', '').strip()
+EMAILJS_PRIVATE_KEY = os.getenv('EMAILJS_PRIVATE_KEY', '').strip()
+COMMENT_SUMMARIES_ASYNC = os.getenv(
+    'COMMENT_SUMMARIES_ASYNC', '1' if DEBUG else '0'
+).strip().lower() in {'1', 'true', 'yes', 'on'}
+
+COMMENT_SUMMARY_BACKEND = os.getenv('COMMENT_SUMMARY_BACKEND', 'local').strip().lower()
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+GEMINI_SUMMARY_MODEL = os.getenv('GEMINI_SUMMARY_MODEL', 'gemini-3.5-flash-lite').strip()
 
 # Keep auto-generated primary keys as INT (AutoField) for schema consistency
 # with the manuscript/ERD.

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models.deletion import ProtectedError
 from django.db.models import Count, Max
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,8 +26,7 @@ from .view_helpers.questionnaires import (
     latest_published_questionnaire_version,
     next_questionnaire_version_number,
 )
-from .views import _admin_template_for_request
-from .view_helpers.roles import is_secretary_role as _is_secretary_role
+from .view_helpers.roles import is_superadmin_role as _is_superadmin_role
 
 
 def _upsert_questionnaire_set(evaluator_type, records, default_section_descriptions=None, version=None):
@@ -156,9 +156,20 @@ def _draft_question_number_exists(version, order, exclude_pk=None):
 
 
 @login_required
+def questionnaire_version_preview(request, pk):
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can preview questionnaire versions.")
+    version = get_object_or_404(QuestionnaireVersion, pk=pk, status__in=["published", "archived"])
+    return render(request, "superadmin/questionnaire_preview.html", {
+        "active": "period", "version": version,
+        "questions": version.questions.filter(is_active=True).order_by("order", "id"),
+    })
+
+
+@login_required
 def questionnaire_list(request):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
 
     evaluator_type = (request.GET.get("type") or "student").strip().lower()
     valid_types = {"student", "supervisor"}
@@ -193,6 +204,10 @@ def questionnaire_list(request):
                     questionnaire_version=active_draft,
                 ).order_by("order", "id")
             )
+    if active_draft is None:
+        active_draft = _unfinished_questionnaire_draft(request, evaluator_type)
+        if active_draft:
+            draft_rows = list(active_draft.questions.order_by("order", "id"))
     next_question_order = (
         QuestionnaireQuestion.objects.filter(
             evaluator_type=evaluator_type,
@@ -204,7 +219,7 @@ def questionnaire_list(request):
     rows = pagination["rows"]
     return render(
         request,
-        _admin_template_for_request(request, "questionnaire_list.html"),
+        "superadmin/questionnaire_list.html",
         {
             "active": "questionnaire",
             "current_type": evaluator_type,
@@ -227,8 +242,8 @@ def questionnaire_list(request):
 
 @login_required
 def questionnaire_load_cmo_defaults(request):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
 
     if request.method != "POST":
         return redirect("questionnaire_list")
@@ -255,8 +270,8 @@ def questionnaire_load_cmo_defaults(request):
 
 @login_required
 def questionnaire_add(request):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
 
     initial_type = (request.GET.get("type") or "student").strip().lower()
     if initial_type not in {"student", "supervisor"}:
@@ -319,7 +334,7 @@ def questionnaire_add(request):
 
     return render(
         request,
-        _admin_template_for_request(request, "questionnaire_add.html"),
+        "superadmin/questionnaire_add.html",
         {
             "active": "questionnaire",
             "form": form,
@@ -329,8 +344,8 @@ def questionnaire_add(request):
 
 @login_required
 def questionnaire_edit(request, pk):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
 
     obj = get_object_or_404(QuestionnaireQuestion, pk=pk)
     version = obj.questionnaire_version
@@ -358,7 +373,7 @@ def questionnaire_edit(request, pk):
 
     return render(
         request,
-        _admin_template_for_request(request, "questionnaire_edit.html"),
+        "superadmin/questionnaire_edit.html",
         {
             "active": "questionnaire",
             "form": form,
@@ -369,8 +384,8 @@ def questionnaire_edit(request, pk):
 
 @login_required
 def questionnaire_delete(request, pk):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
 
     obj = get_object_or_404(QuestionnaireQuestion, pk=pk)
     version = obj.questionnaire_version
@@ -401,7 +416,7 @@ def questionnaire_delete(request, pk):
 
     return render(
         request,
-        _admin_template_for_request(request, "questionnaire_delete.html"),
+        "superadmin/questionnaire_delete.html",
         {
             "active": "questionnaire",
             "object": obj,
@@ -411,8 +426,8 @@ def questionnaire_delete(request, pk):
 
 @login_required
 def questionnaire_version_duplicate(request, pk):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
@@ -424,14 +439,18 @@ def questionnaire_version_duplicate(request, pk):
 
 @login_required
 def questionnaire_version_create(request):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
     evaluator_type = (request.POST.get("type") or "student").strip().lower()
     if evaluator_type not in {"student", "supervisor"}:
         evaluator_type = "student"
+
+    existing = _unfinished_questionnaire_draft(request, evaluator_type)
+    if existing:
+        return redirect(_draft_modal_redirect(existing))
 
     source_id = (request.POST.get("source_version") or "").strip()
     source_qs = QuestionnaireVersion.objects.filter(
@@ -457,10 +476,21 @@ def questionnaire_version_create(request):
     return redirect(_draft_modal_redirect(draft))
 
 
+def _unfinished_questionnaire_draft(request, evaluator_type):
+    drafts = QuestionnaireVersion.objects.filter(
+        evaluator_type=evaluator_type, status="draft", created_by=request.user,
+    )
+    # Cancelling the current draft must not expose an older leftover draft.
+    cutoff = getattr(request, "session", {}).get(f"questionnaire_cancelled_{evaluator_type}")
+    if cutoff:
+        drafts = drafts.filter(created_at__gt=cutoff)
+    return drafts.order_by("-created_at", "-questionnaire_version_id").first()
+
+
 @login_required
 def questionnaire_version_cancel_draft(request, pk):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
@@ -481,6 +511,7 @@ def questionnaire_version_cancel_draft(request, pk):
         )
         return redirect(_version_redirect(version))
 
+    request.session[f"questionnaire_cancelled_{evaluator_type}"] = timezone.now().isoformat()
     messages.success(request, "Draft questionnaire version cancelled.")
     if fallback:
         return redirect(_version_redirect(fallback))
@@ -489,8 +520,8 @@ def questionnaire_version_cancel_draft(request, pk):
 
 @login_required
 def questionnaire_version_delete(request, pk):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
@@ -520,8 +551,8 @@ def questionnaire_version_delete(request, pk):
 
 @login_required
 def questionnaire_version_publish(request, pk):
-    if not _is_secretary_role(request.user):
-        return redirect("home")
+    if not _is_superadmin_role(request.user):
+        raise PermissionDenied("Only superadmin can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 

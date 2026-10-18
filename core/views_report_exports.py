@@ -185,7 +185,11 @@ def teacher_ifer_report_export_excel(request):
         export_rows.append(["Overall SET Rating", round(ifer["overall_set_rating"], 2)])
         export_rows.append(["SEF Rating", round(ifer["sef_rating"], 2)])
         _append_excel_sentiment_summary(export_rows, ifer.get("sentiment_summary"), title="Sentiment Summary")
-        _append_excel_comments(export_rows, ifer.get("anonymous_comments"), title="Comments and Suggestions")
+        _append_excel_comments(
+            export_rows,
+            ifer.get("comment_summaries"),
+            title="Summarized Comments and Suggestions",
+        )
 
     excel_xml = _build_excel_xml(
         sheet_name="Evaluation Report",

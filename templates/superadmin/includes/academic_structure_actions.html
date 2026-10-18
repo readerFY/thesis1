@@ -1,0 +1,9 @@
+<span class="academic-actions">
+  <span class="academic-more">
+    <button class="academic-action academic-more-toggle" type="button" aria-expanded="false" aria-label="More actions for {{ item.name }}"><i data-lucide="ellipsis" aria-hidden="true"></i></button>
+    <span class="academic-more-menu" hidden>
+      <a href="{% url edit_route item.pk %}" data-academic-modal>Edit <span class="visually-hidden">{{ item.name }}</span></a>
+      <a href="{% url delete_route item.pk %}" data-academic-modal>Delete <span class="visually-hidden">{{ item.name }}</span></a>
+    </span>
+  </span>
+</span>

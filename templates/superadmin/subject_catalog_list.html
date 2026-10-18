@@ -35,6 +35,72 @@
     padding: 16px;
   }
 
+  .edit-modal-card.curriculum-edit-card {
+    width: min(520px, 100%);
+    padding: 16px 18px;
+  }
+
+  .curriculum-edit-header {
+    margin: -16px -18px 16px;
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 16px 16px 0 0;
+    background: #f2e8f3;
+  }
+
+  .curriculum-edit-title-group {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .curriculum-edit-title-icon {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+  }
+
+  .curriculum-edit-title-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .curriculum-edit-header .edit-modal-title {
+    color: #5a0056;
+    font-size: 21px;
+  }
+
+  .curriculum-edit-header .edit-modal-close {
+    color: #5a0056;
+    border-color: #dec7e2;
+    flex-shrink: 0;
+  }
+
+  .curriculum-edit-header .edit-modal-close:hover {
+    background: #e7d7ea;
+  }
+
+  .curriculum-edit-card .edit-field {
+    margin-bottom: 14px;
+  }
+
+  .curriculum-edit-card .form-control,
+  .curriculum-edit-card .form-select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .curriculum-edit-card .edit-actions {
+    margin-top: 18px;
+  }
+
   .edit-modal-head {
     display: flex;
     align-items: center;
@@ -719,9 +785,12 @@
 
 {% for curriculum in curricula %}
 <div class="edit-modal" id="curriculum-edit-{{ curriculum.id }}" aria-hidden="true">
-  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-edit-title-{{ curriculum.id }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="curriculum-edit-title-{{ curriculum.id }}">Edit Curriculum</h3>
+  <div class="edit-modal-card curriculum-edit-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-edit-title-{{ curriculum.id }}">
+    <div class="edit-modal-head curriculum-edit-header">
+      <div class="curriculum-edit-title-group">
+        <span class="curriculum-edit-title-icon" aria-hidden="true"><i data-lucide="book-open-check"></i></span>
+        <h3 class="edit-modal-title" id="curriculum-edit-title-{{ curriculum.id }}">Edit Curriculum</h3>
+      </div>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
 

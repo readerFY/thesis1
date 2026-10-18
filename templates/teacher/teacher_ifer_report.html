@@ -395,31 +395,60 @@ BISU TES{% endblock %} {% block content %}
     <h3 class="section-title fs-5 mb-0">
       Summary of Qualitative Comments and Suggestions
     </h3>
-    {% if ifer.anonymous_comments %}
-    <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
+    {% if ifer.anonymous_comments or ifer.comment_summaries %}
+    <div class="comment-filter-tabs" aria-label="Choose a comment view">
       <button
         type="button"
         class="comment-filter-tab active"
+        data-comment-view="summary"
+        aria-pressed="true"
+      >
+        Summary
+      </button>
+      <button
+        type="button"
+        class="comment-filter-tab"
+        data-comment-view="comments"
         data-comment-filter="all"
+        aria-pressed="false"
       >
         All
       </button>
       <button
         type="button"
         class="comment-filter-tab"
+        data-comment-view="comments"
         data-comment-filter="positive"
+        aria-pressed="false"
       >
         Positive
       </button>
       <button
         type="button"
         class="comment-filter-tab"
+        data-comment-view="comments"
         data-comment-filter="negative"
+        aria-pressed="false"
       >
         Negative
       </button>
     </div>
-    <div class="teacher-comments-scroll mt-3">
+    <div class="teacher-comments-scroll mt-3 js-comment-summary-panel">
+      {% if ifer.comment_summaries %}
+      <div class="comment-subject-groups is-flat">
+        <div class="comment-subject-group">
+          <ul class="list-group list-group-flush">
+            {% for summary in ifer.comment_summaries %}
+            <li class="list-group-item px-0">{{ summary }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% else %}
+      <div class="muted">No summarized comments available yet.</div>
+      {% endif %}
+    </div>
+    <div class="teacher-comments-scroll mt-3 js-comment-list-panel" hidden>
       <div class="comment-subject-groups is-flat">
         <div class="comment-subject-group">
           <ul class="list-group list-group-flush">
@@ -493,7 +522,9 @@ BISU TES{% endblock %} {% block content %}
     const tabs = Array.from(document.querySelectorAll(".comment-filter-tab"));
     const items = Array.from(document.querySelectorAll(".js-comment-item"));
     const emptyState = document.querySelector(".js-comment-filter-empty");
-    if (!tabs.length || !items.length) return;
+    const summaryPanel = document.querySelector(".js-comment-summary-panel");
+    const commentPanel = document.querySelector(".js-comment-list-panel");
+    if (!tabs.length || !summaryPanel || !commentPanel) return;
 
     const applyFilter = (filter) => {
       let visibleCount = 0;
@@ -510,9 +541,17 @@ BISU TES{% endblock %} {% block content %}
 
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => {
-        tabs.forEach((item) => item.classList.remove("active"));
-        tab.classList.add("active");
-        applyFilter(tab.dataset.commentFilter || "all");
+        const view = tab.dataset.commentView || "comments";
+        tabs.forEach((item) => {
+          const isActive = item === tab;
+          item.classList.toggle("active", isActive);
+          item.setAttribute("aria-pressed", String(isActive));
+        });
+        summaryPanel.hidden = view !== "summary";
+        commentPanel.hidden = view !== "comments";
+        if (view === "comments") {
+          applyFilter(tab.dataset.commentFilter || "all");
+        }
       });
     });
   })();

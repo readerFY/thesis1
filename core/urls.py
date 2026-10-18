@@ -102,6 +102,7 @@ urlpatterns = [
     path("admin-dashboard/evaluation-periods/<int:pk>/delete/", views.evaluation_period_delete, name="evaluation_period_delete"),
     path("admin-dashboard/evaluation-periods/<int:pk>/toggle-open/", views.evaluation_period_toggle_open, name="evaluation_period_toggle_open"),
     path("admin-dashboard/questionnaire/", views_questionnaire.questionnaire_list, name="questionnaire_list"),
+    path("admin-dashboard/questionnaire/versions/<int:pk>/preview/", views_questionnaire.questionnaire_version_preview, name="questionnaire_version_preview"),
     path("admin-dashboard/questionnaire/add/", views_questionnaire.questionnaire_add, name="questionnaire_add"),
     path("admin-dashboard/questionnaire/load-cmo/", views_questionnaire.questionnaire_load_cmo_defaults, name="questionnaire_load_cmo_defaults"),
     path("admin-dashboard/questionnaire/versions/create/", views_questionnaire.questionnaire_version_create, name="questionnaire_version_create"),

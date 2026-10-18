@@ -7,7 +7,7 @@ from openpyxl.formula.translate import Translator
 
 from core.models import Feedback
 from core.view_helpers.names import formal_user_full_name
-from core.view_helpers.questionnaires import questionnaire_questions_for_period
+from core.view_helpers.questionnaires import QuestionnaireConfigurationError, questionnaire_questions_for_period
 
 
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "report_templates" / "SET_Dynamic_Loop_Template.xlsx"
@@ -102,7 +102,10 @@ def _write_clean_decimal(cell, value):
 
 
 def _student_question_orders_for_period(period):
-    questions = questionnaire_questions_for_period(period, "student")
+    try:
+        questions = questionnaire_questions_for_period(period, "student")
+    except QuestionnaireConfigurationError as exc:
+        raise SetDetailedRatingExportError(str(exc)) from exc
     question_orders = list(questions.values_list("id", "order"))
     if len(question_orders) != 15:
         raise SetDetailedRatingExportError(

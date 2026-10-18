@@ -206,6 +206,35 @@
     font-weight: 800;
     min-width: 120px;
   }
+  .student-import-processing-status {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    border-color: rgba(129, 0, 123, 0.2);
+    background: #fbf8ff;
+    color: #4f0a4d;
+    box-shadow: 0 6px 14px rgba(26, 35, 68, 0.08);
+  }
+  .student-import-progress {
+    height: 6px;
+    overflow: hidden;
+    background: rgba(129, 0, 123, 0.12);
+  }
+  .student-import-progress-bar {
+    width: 35%;
+    background: #a23a96;
+    animation: student-import-progress-slide 1.4s ease-in-out infinite;
+  }
+  @keyframes student-import-progress-slide {
+    from { transform: translateX(-110%); }
+    to { transform: translateX(310%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .student-import-progress-bar {
+      animation: none;
+      transform: translateX(90%);
+    }
+  }
   .uploaded-students-summary {
     margin-top: 10px;
     color: var(--muted);
@@ -470,7 +499,7 @@
 
 {% if student_import_preview %}
 <div class="modal fade student-import-modal" id="studentImportPreviewModal" tabindex="-1" aria-labelledby="studentImportPreviewTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
       <div class="modal-header">
         <div>
@@ -482,6 +511,16 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
+        <div class="alert small mb-3 student-import-processing-status" id="studentImportProcessingStatus" role="status" aria-live="polite" hidden>
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <strong class="js-student-import-processing-message">Importing students...</strong>
+            <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
+          </div>
+          <div class="small mb-2">Please keep this window open while the import is processing.</div>
+          <div class="progress student-import-progress" role="progressbar" aria-label="Student import progress" aria-valuetext="Import in progress">
+            <div class="progress-bar student-import-progress-bar"></div>
+          </div>
+        </div>
         <div class="student-import-class">
           <div>Class: {{ student_import_preview.class_label }}</div>
           <div>Period: {{ student_import_preview.period_label }}</div>
@@ -515,11 +554,17 @@
         </div>
 
         <div class="student-import-actions">
-          <form method="post" action="{% url 'teacher_import_students' student_import_preview.offering_id %}?period={{ student_import_preview.period_id }}" class="m-0">
+          <form
+            method="post"
+            action="{% url 'teacher_import_students' student_import_preview.offering_id %}?period={{ student_import_preview.period_id }}"
+            class="m-0 js-confirm-student-import"
+            data-import-count="{{ student_import_preview.import_count }}"
+          >
             {% csrf_token %}
             <input type="hidden" name="action" value="confirm_students" />
-            <button class="btn btn-primary" type="submit" aria-label="Upload students" title="Upload students" {% if student_import_preview.error_count %}disabled{% endif %}>
-              <i data-lucide="upload"></i>
+            <button class="btn btn-primary" type="submit" {% if student_import_preview.error_count %}disabled{% endif %}>
+              <i data-lucide="upload" aria-hidden="true"></i>
+              <span>Confirm import</span>
             </button>
           </form>
         </div>
@@ -544,6 +589,47 @@
 {% endif %}
 <script>
   document.addEventListener("DOMContentLoaded", function () {
+    const importForm = document.querySelector(".js-confirm-student-import");
+    if (importForm) {
+      const submitButton = importForm.querySelector('button[type="submit"]');
+      const processingStatus = document.getElementById("studentImportProcessingStatus");
+      const processingMessage = processingStatus && processingStatus.querySelector(".js-student-import-processing-message");
+      const originalButtonHtml = submitButton ? submitButton.innerHTML : "";
+      const initiallyDisabled = submitButton ? submitButton.disabled : false;
+
+      importForm.addEventListener("submit", function (event) {
+        if (importForm.dataset.submitting === "true") {
+          event.preventDefault();
+          return;
+        }
+        if (!submitButton || submitButton.disabled) {
+          return;
+        }
+
+        importForm.dataset.submitting = "true";
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Importing...';
+        if (processingMessage) {
+          const count = Number(importForm.dataset.importCount || 0);
+          processingMessage.textContent = "Importing " + count + " student row(s)...";
+        }
+        if (processingStatus) {
+          processingStatus.hidden = false;
+        }
+      });
+
+      window.addEventListener("pageshow", function () {
+        delete importForm.dataset.submitting;
+        if (submitButton) {
+          submitButton.disabled = initiallyDisabled;
+          submitButton.innerHTML = originalButtonHtml;
+        }
+        if (processingStatus) {
+          processingStatus.hidden = true;
+        }
+      });
+    }
+
     document.querySelectorAll(".js-student-import-file").forEach(function (input) {
       input.addEventListener("change", function () {
         if (input.files && input.files.length) {

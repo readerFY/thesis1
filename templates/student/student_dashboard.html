@@ -187,38 +187,57 @@
   }
 
   .subject-card {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 0;
     border-radius: 14px;
     border: 1px solid rgba(129, 0, 123, 0.14);
     background: #fff;
-    padding: 14px;
+    padding: 0;
+    overflow: hidden;
     box-shadow: 0 8px 16px rgba(15, 23, 42, 0.05);
   }
 
   .subject-head {
-    display: block;
+    position: relative;
+    padding: 16px 86px 22px 14px;
+    background: linear-gradient(135deg, #f7eefb, #efe2f5);
+    color: #650060;
   }
 
   .subject-code {
-    margin: 0;
-    color: #0f172a;
-    font-size: 20px;
-    line-height: 1.1;
+    margin: 0 0 7px;
+    color: #650060;
+    font-size: 18px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   .subject-name {
-    margin: 0;
-    color: #334155;
+    margin: 0 0 8px;
+    color: #650060;
     font-size: 14px;
-    line-height: 1.38;
-    min-height: 38px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .subject-instructor {
+    margin: 0;
+    color: #650060;
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 
   .subject-meta {
-    display: grid;
-    gap: 5px;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 42px 14px 14px;
     font-size: 13px;
     color: #475569;
   }
@@ -226,6 +245,45 @@
   .subject-meta b {
     color: #0f172a;
   }
+
+  .instructor-avatar {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% - 35px);
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 0;
+    background: #f7eefb;
+    box-shadow: 0 3px 10px rgba(31, 17, 50, 0.2);
+    overflow: hidden;
+  }
+
+  .instructor-avatar-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .instructor-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: #81007b;
+  }
+
+  .instructor-avatar-fallback[hidden] { display: none !important; }
+  .instructor-avatar-fallback svg { width: 28px; height: 28px; }
+  .instructor-avatar-image[hidden] { display: none !important; }
 
   .subject-period-row {
     display: flex;
@@ -259,9 +317,11 @@
   }
 
   .subject-card .btn {
-    width: 100%;
+    align-self: stretch;
+    width: auto;
+    margin: 0 14px 14px;
     text-align: center;
-    padding: 10px 12px;
+    padding: 8px 14px;
   }
 
   .student-info-grid {
@@ -626,6 +686,10 @@
       grid-template-columns: 1fr;
     }
 
+    .subject-head { padding: 14px 76px 20px 14px; }
+    .instructor-avatar { width: 64px; height: 64px; top: calc(100% - 31px); right: 12px; }
+    .subject-meta { padding: 38px 14px 14px; }
+
     .student-info-card:hover .student-info-body,
     .student-info-card:focus .student-info-body {
       max-width: calc(100vw - 150px);
@@ -684,22 +748,28 @@
       <article class="subject-card card h-100">
         <div class="subject-head">
           <h4 class="subject-code">{{ e.offering.course_code }}</h4>
-        </div>
-        <p class="subject-name">{{ e.offering.course_name }}</p>
-        <div class="subject-meta small">
-          <div>Instructor: <b>{{ e.offering.instructor.get_full_name|default:e.offering.instructor.username }}</b></div>
-          <div class="subject-period-row">
-            {% if e.period.is_open %}
-            <span class="subject-period-status open">Open</span>
+          <p class="subject-name">{{ e.offering.course_name }}</p>
+          <p class="subject-instructor">{{ e.offering.instructor.get_full_name|default:e.offering.instructor.username }}</p>
+          <div class="instructor-avatar" {% if e.offering.instructor.userprofile.profile_photo %}data-instructor-avatar{% endif %}>
+            {% if e.offering.instructor.userprofile.profile_photo %}
+            <img class="instructor-avatar-image" src="{{ e.offering.instructor.userprofile.profile_photo.url }}" alt="Photo of {{ e.offering.instructor.get_full_name|default:e.offering.instructor.username }}" loading="lazy" />
+            <span class="instructor-avatar-fallback" data-avatar-fallback hidden aria-hidden="true"><i data-lucide="user-round"></i></span>
             {% else %}
-            <span class="subject-period-status closed">Closed</span>
+            <span class="instructor-avatar-fallback" aria-hidden="true"><i data-lucide="user-round"></i></span>
             {% endif %}
           </div>
+        </div>
+        <div class="subject-meta small">
+          {% if not e.period.is_open %}
+          <div class="subject-period-row">
+            <span class="subject-period-status closed">Closed</span>
+          </div>
+          {% endif %}
         </div>
         {% if e.period.is_open %}
         <a class="btn btn-primary" href="{% url 'student_evaluate_offering' e.offering.id %}?period={{ e.period.id }}">Start Evaluation</a>
         {% else %}
-        <div class="closed-action-wrap">
+        <div class="closed-action-wrap w-100">
           <button class="period-closed-btn js-period-closed-info" type="button" aria-describedby="closed-note-{{ e.id }}">Period Closed</button>
           <div class="closed-period-note" id="closed-note-{{ e.id }}" role="status">
             This evaluation period is closed. Please contact your instructor or admin if this needs to be reopened.
@@ -845,7 +915,7 @@
       </table>
     </div>
     {% else %}
-    <div class="empty-state alert alert-light mb-0">No submissions yet. Start by adding a subject with an evaluation code.</div>
+    <div class="empty-state alert alert-light mb-0">No submissions yet.</div>
     {% endif %}
   </section>
 </div>
@@ -878,6 +948,18 @@
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-instructor-avatar]").forEach(function (avatar) {
+      const photo = avatar.querySelector(".instructor-avatar-image");
+      const fallback = avatar.querySelector("[data-avatar-fallback]");
+      if (!photo || !fallback) return;
+      const showFallback = function () {
+        photo.hidden = true;
+        fallback.hidden = false;
+      };
+      photo.addEventListener("error", showFallback, { once: true });
+      if (photo.complete && photo.naturalWidth === 0) showFallback();
+    });
+
     const modalEl = document.getElementById("enrollModal");
     const topbarOpenBtn = document.getElementById("openEnrollTopbarBtn");
     const codeInput = document.getElementById("enrollCodeInput");

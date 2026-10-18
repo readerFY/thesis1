@@ -1,0 +1,36 @@
+<div class="alert alert-danger js-period-summary" role="alert" {% if not form.errors %}hidden{% endif %}>
+  Please correct the highlighted fields. {{ form.non_field_errors }}
+</div>
+<div class="row g-3">
+  <div class="col-md-6" data-period-field="semester">
+    <label class="form-label" for="{{ form.semester.id_for_label }}">Semester</label>
+    {{ form.semester }}
+    <div class="text-danger small js-period-error">{{ form.semester.errors }}</div>
+  </div>
+  <div class="col-md-6" data-period-field="academic_year">
+    <label class="form-label" for="{{ form.academic_year.id_for_label }}">Academic Year</label>
+    {{ form.academic_year }}
+    <div class="form-text">Use consecutive years, for example 2026-2027.</div>
+    <div class="text-danger small js-period-error" aria-live="polite">{{ form.academic_year.errors }}</div>
+  </div>
+  <div class="col-md-6" data-period-field="start_date">
+    <label class="form-label" for="{{ form.start_date.id_for_label }}">Start Date</label>
+    {{ form.start_date }}
+    <div class="text-danger small js-period-error">{{ form.start_date.errors }}</div>
+  </div>
+  <div class="col-md-6" data-period-field="end_date">
+    <label class="form-label" for="{{ form.end_date.id_for_label }}">End Date</label>
+    {{ form.end_date }}
+    <div class="text-danger small js-period-error">{{ form.end_date.errors }}</div>
+  </div>
+</div>
+<div class="mt-3" data-period-field="description">
+  <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
+  {{ form.description }}
+  <div class="text-danger small js-period-error">{{ form.description.errors }}</div>
+</div>
+{% include "superadmin/includes/period_questionnaires.html" %}
+<div class="mt-3" data-period-field="is_open">
+  <label class="form-check-label">{{ form.is_open }} Mark this period as open</label>
+  <div class="text-danger small js-period-error">{{ form.is_open.errors }}</div>
+</div>

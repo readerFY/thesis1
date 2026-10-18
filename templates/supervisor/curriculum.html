@@ -2,6 +2,95 @@
 {% block title %}Curriculum | BISU TES{% endblock %}
 {% block content %}
 <style>
+  .curriculum-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .curriculum-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(129, 0, 123, 0.16);
+    background:
+      radial-gradient(260px 160px at 98% 0%, rgba(246, 195, 67, 0.2), transparent 72%),
+      linear-gradient(135deg, #fff1fc 0%, #f5f0ff 58%, #f2f8ff 100%);
+    box-shadow: 0 16px 30px rgba(26, 35, 68, 0.08);
+  }
+
+  .curriculum-hero .section-title {
+    color: var(--bisu-purple-dark);
+    font-weight: 800;
+  }
+
+  .curriculum-hero .muted {
+    margin-top: 0.35rem;
+  }
+
+  #curriculum-add-modal .curriculum-add-modal-header {
+    margin: -16px -16px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 16px 16px 0 0;
+    background: #f2e8f3;
+  }
+
+  #curriculum-add-modal .curriculum-add-modal-header .edit-modal-title,
+  #curriculum-add-modal .curriculum-add-modal-header .edit-modal-hint {
+    color: #5a0056;
+  }
+
+  #curriculum-add-modal .curriculum-add-modal-header .edit-modal-head {
+    margin-bottom: 5px;
+  }
+
+  #curriculum-add-modal .curriculum-add-modal-header .edit-modal-hint {
+    margin-bottom: 0;
+  }
+
+  #curriculum-add-modal .curriculum-add-modal-header .edit-modal-close {
+    color: #5a0056;
+    border-color: #dec7e2;
+    flex-shrink: 0;
+  }
+
+  #curriculum-add-modal .curriculum-add-modal-header .edit-modal-close:hover {
+    background: #e7d7ea;
+  }
+
+  .curriculum-edit-modal-header {
+    margin: -16px -16px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 16px 16px 0 0;
+    background: #f2e8f3;
+  }
+
+  .curriculum-edit-modal-header .edit-modal-title,
+  .curriculum-edit-modal-header .edit-modal-hint {
+    color: #5a0056;
+  }
+
+  .curriculum-edit-modal-header .edit-modal-head {
+    margin-bottom: 5px;
+  }
+
+  .curriculum-edit-modal-header .edit-modal-hint {
+    margin-bottom: 0;
+  }
+
+  .curriculum-edit-modal-header .edit-modal-close {
+    color: #5a0056;
+    border-color: #dec7e2;
+    flex-shrink: 0;
+  }
+
+  .curriculum-edit-modal-header .edit-modal-close:hover {
+    background: #e7d7ea;
+  }
+
   .edit-modal {
     position: fixed;
     inset: 0;
@@ -283,7 +372,8 @@
 </style>
 
 {% if not selected_curriculum %}
-<div class="card">
+<div class="curriculum-page">
+  <section class="curriculum-hero">
   <div class="catalog-top-row">
     <div>
       <h2 class="section-title">Curriculum</h2>
@@ -295,7 +385,9 @@
       </button>
     </div>
   </div>
+  </section>
 
+  <section class="card">
   <form method="get" class="catalog-search-form">
     <label class="edit-label" for="curriculum-search">Search</label>
     <div class="catalog-search-box">
@@ -346,6 +438,7 @@
     </table>
   </div>
   {% include "includes/pagination_controls.html" %}
+  </section>
 </div>
 {% else %}
 <div class="card curriculum-detail-header-card">
@@ -412,11 +505,13 @@
 
 <div class="edit-modal" id="curriculum-add-modal" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-add-title">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="curriculum-add-title">Add Curriculum</h3>
-      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    <div class="curriculum-add-modal-header">
+      <div class="edit-modal-head">
+        <h3 class="edit-modal-title" id="curriculum-add-title">Add Curriculum</h3>
+        <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <p class="edit-modal-hint">Create a curriculum label like "{{ course_scope.name }} 2026 Curriculum".</p>
     </div>
-    <p class="edit-modal-hint">Create a curriculum label like "{{ course_scope.name }} 2026 Curriculum".</p>
     <form method="post" action="{% url 'supervisor_curriculum_add' %}">
       {% csrf_token %}
       <input type="hidden" name="course" value="{{ course_scope.id }}">
@@ -498,9 +593,12 @@
 {% for curriculum in all_curricula %}
 <div class="edit-modal" id="curriculum-edit-{{ curriculum.id }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="curriculum-edit-title-{{ curriculum.id }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="curriculum-edit-title-{{ curriculum.id }}">Edit Curriculum</h3>
-      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    <div class="curriculum-edit-modal-header">
+      <div class="edit-modal-head">
+        <h3 class="edit-modal-title" id="curriculum-edit-title-{{ curriculum.id }}">Edit Curriculum</h3>
+        <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <p class="edit-modal-hint">Update the curriculum name for {{ course_scope.name }}.</p>
     </div>
     <form method="post" action="{% url 'supervisor_curriculum_edit' curriculum.id %}">
       {% csrf_token %}

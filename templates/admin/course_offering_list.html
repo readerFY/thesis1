@@ -211,6 +211,18 @@
     padding: 16px;
   }
 
+  .workload-icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  .workload-icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
   .edit-modal-head {
     display: flex;
     align-items: center;
@@ -800,17 +812,17 @@
           <i class="course-search-icon" data-lucide="search" aria-hidden="true"></i>
         </div>
       </div>
-      <div class="academic-year-filter-wrap">
-        <div class="academic-year-pill">
-          <label class="edit-label">Course:</label>
-          <select name="course" class="js-auto-submit">
-            <option value="" {% if not selected_course_id %}selected{% endif %}>All Courses</option>
-            {% for course in course_options %}
-            <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:"s" %}selected{% endif %}>{% if course.code %}{{ course.code }} - {% endif %}{{ course.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
+      <button
+        type="button"
+        class="btn btn-primary workload-icon-btn d-inline-flex align-items-center justify-content-center{% if selected_period and selected_period.is_open %} js-open-modal{% endif %}"
+        data-modal-target="workload-upload-modal"
+        title="{% if selected_period and selected_period.is_open %}Add Workload{% else %}Workload upload is unavailable because this evaluation period is closed.{% endif %}"
+        aria-label="Add Workload"
+        {% if not selected_period or not selected_period.is_open %}disabled aria-disabled="true"{% endif %}
+      >
+        <i data-lucide="upload"></i>
+      </button>
+      <input type="hidden" name="course" value="{{ selected_course_id }}" />
       <input type="hidden" name="period" value="{{ selected_period_id }}" />
     </div>
   </form>
@@ -837,6 +849,21 @@
         <i data-lucide="upload"></i>
         <span>Upload</span>
       </button>
+      {% else %}
+      <form method="get" class="m-0">
+        <input type="hidden" name="period" value="{{ selected_period_id }}" />
+        <input type="hidden" name="q" value="{{ q }}" />
+        <div class="academic-year-filter-wrap">
+          <div class="academic-year-pill">
+            <label class="edit-label">Course:</label>
+            <select name="course" class="js-auto-submit">
+              {% for course in course_options %}
+              <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:"s" %}selected{% endif %}>{% if course.code %}{{ course.code }} - {% endif %}{{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </form>
       {% endif %}
     </div>
 
@@ -1038,14 +1065,13 @@
   </section>
 </div>
 
-{% if selected_workload_teacher %}
 <div class="edit-modal" id="workload-upload-modal" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="workload-upload-title">
     <div class="edit-modal-head">
       <h3 class="edit-modal-title" id="workload-upload-title">Upload Faculty Workload</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint"><b>{{ selected_workload_teacher.get_full_name|default:selected_workload_teacher.username }}</b>{% if selected_period %} | {{ selected_period.display_label }}{% endif %}</p>
+    <p class="edit-modal-hint">{% if selected_period %}{{ selected_period.display_label }}{% else %}Select an evaluation period before uploading workload.{% endif %}</p>
 
     {% if selected_period and not selected_period.is_open %}
     <div class="alert alert-warning py-2">
@@ -1056,10 +1082,38 @@
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
       <input type="hidden" name="workload_upload" value="1" />
-      <input type="hidden" name="workload_teacher" value="{{ selected_workload_teacher.id }}" />
       <input type="hidden" name="q" value="{{ q }}" />
       <input type="hidden" name="period" value="{{ selected_period_id }}" />
       <input type="hidden" name="course_filter" value="{{ selected_course_id }}" />
+      <div class="edit-field">
+        <label class="edit-label" for="workload-teacher-input">Faculty</label>
+        <div class="js-teacher-combobox">
+          <input
+            id="workload-teacher-input"
+            type="text"
+            class="js-teacher-input"
+            list="teacher-options-workload-upload"
+            placeholder="Type to search faculty..."
+            autocomplete="off"
+            value="{% if selected_workload_teacher %}{{ selected_workload_teacher.assignment_option_label }}{% endif %}"
+            required
+          />
+          <input
+            type="hidden"
+            class="js-teacher-hidden-input"
+            name="workload_teacher"
+            value="{% if selected_workload_teacher %}{{ selected_workload_teacher.id }}{% endif %}"
+          />
+          <datalist id="teacher-options-workload-upload">
+          {% for teacher in workload_teachers %}
+            <option
+              value="{{ teacher.assignment_option_label }}"
+              data-teacher-id="{{ teacher.id }}"
+            ></option>
+          {% endfor %}
+          </datalist>
+        </div>
+      </div>
       <div class="edit-field">
         <label class="edit-label" for="{{ workload_upload_form.file.id_for_label }}">Workload CSV</label>
         {{ workload_upload_form.file }}
@@ -1075,7 +1129,6 @@
     </form>
   </div>
 </div>
-{% endif %}
 
 {% for row in rows %}
   {% if row.has_assignable_semester %}
@@ -1405,11 +1458,11 @@
         hiddenInput.value = teacherId;
 
         if (!typedValue) {
-          teacherInput.setCustomValidity("Please select a instructor.");
+          teacherInput.setCustomValidity("Please select a faculty member.");
           return;
         }
         if (!hiddenInput.value) {
-          teacherInput.setCustomValidity("Please choose a teacher from the autocomplete list.");
+          teacherInput.setCustomValidity("Please choose a faculty member from the autocomplete list.");
           return;
         }
         teacherInput.setCustomValidity("");

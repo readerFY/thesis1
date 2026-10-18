@@ -426,10 +426,6 @@
             <i data-lucide="layout-dashboard" class="nav-icon"></i>
             <span class="nav-label">Dashboard</span>
           </a>
-          <a href="{% url 'questionnaire_list' %}" class="nav-link {% if active == 'questionnaire' %}active{% endif %}">
-            <i data-lucide="clipboard-list" class="nav-icon"></i>
-            <span class="nav-label">Questionnaire</span>
-          </a>
           <a href="{% url 'course_offering_list' %}" class="nav-link {% if active == 'offerings' %}active{% endif %}">
             <i data-lucide="book-open-check" class="nav-icon"></i>
             <span class="nav-label">Course Offerings</span>
@@ -490,10 +486,6 @@
             <i data-lucide="layout-dashboard" class="nav-icon"></i>
             <span>Dashboard</span>
           </a>
-          <a href="{% url 'questionnaire_list' %}" class="nav-link {% if active == 'questionnaire' %}active{% endif %}">
-            <i data-lucide="clipboard-list" class="nav-icon"></i>
-            <span>Questionnaire</span>
-          </a>
           <a href="{% url 'course_offering_list' %}" class="nav-link {% if active == 'offerings' %}active{% endif %}">
             <i data-lucide="book-open-check" class="nav-icon"></i>
             <span>Course Offerings</span>
@@ -520,8 +512,6 @@
         </form>
       </div>
     </div>
-
-    {% include "includes/logout_confirm_modal.html" %}
 
     <script defer src="{% static 'core/js/app_shell.js' %}"></script>
   </body>

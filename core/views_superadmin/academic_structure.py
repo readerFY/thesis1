@@ -1,13 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
+from django.db.models import Prefetch
+from django.http import JsonResponse
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from ..forms import AcademicCollegeForm, AcademicCourseForm, AcademicDepartmentForm
 from ..models import AcademicCollege, AcademicCourse, AcademicDepartment
-from ..view_helpers.pagination import paginate as _paginate
 from ..view_helpers.roles import is_superadmin_role as _is_superadmin_role
 
 
@@ -16,76 +16,62 @@ def academic_structure_list(request):
     if not _is_superadmin_role(request.user):
         return redirect("home")
 
-    current_type = (request.GET.get("type") or "college").strip().lower()
-    if current_type not in {"college", "department", "course"}:
-        current_type = "college"
-
     q = (request.GET.get("q") or "").strip()
-    rows = []
-    colleges = []
-    departments = []
+    college_filter = (request.GET.get("college") or "").strip()
+    colleges = list(AcademicCollege.objects.prefetch_related(
+        Prefetch("departments", queryset=AcademicDepartment.objects.order_by("name").prefetch_related(
+            Prefetch("courses", queryset=AcademicCourse.objects.order_by("name")),
+        )),
+    ).order_by("name"))
+    needle = q.casefold()
+    def matches(record):
+        return needle in record.name.casefold() or needle in record.code.casefold()
 
-    if current_type == "college":
-        rows_qs = AcademicCollege.objects.all().annotate(
-            departments_count=Count("departments", distinct=True),
-            courses_count=Count("departments__courses", distinct=True),
-        )
-        if q:
-            rows_qs = rows_qs.filter(
-                Q(name__icontains=q) | Q(code__icontains=q)
-            )
-        rows = rows_qs.order_by("name")
-    elif current_type == "department":
-        rows_qs = AcademicDepartment.objects.select_related("college").annotate(
-            courses_count=Count("courses", distinct=True),
-        )
-        colleges = list(AcademicCollege.objects.all().order_by("name"))
-        if q:
-            rows_qs = rows_qs.filter(
-                Q(name__icontains=q)
-                | Q(code__icontains=q)
-                | Q(college__name__icontains=q)
-                | Q(college__code__icontains=q)
-            )
-        rows = rows_qs.order_by("college__name", "name")
-    else:
-        rows_qs = AcademicCourse.objects.select_related(
-            "department",
-            "department__college",
-        )
-        departments = list(
-            AcademicDepartment.objects.select_related("college").order_by(
-                "college__name",
-                "name",
-            )
-        )
-        if q:
-            rows_qs = rows_qs.filter(
-                Q(name__icontains=q)
-                | Q(code__icontains=q)
-                | Q(department__name__icontains=q)
-                | Q(department__college__name__icontains=q)
-            )
-        rows = rows_qs.order_by("department__college__name", "department__name", "name")
+    hierarchy = []
+    for college in colleges:
+        departments = list(college.departments.all())
+        college.departments_count = len(departments)
+        college.courses_count = sum(len(department.courses.all()) for department in departments)
+        if college_filter and str(college.pk) != college_filter:
+            continue
+        college_matches = not q or matches(college)
+        college.tree_departments = []
+        for department in departments:
+            courses = list(department.courses.all())
+            department.courses_count = len(courses)
+            department_matches = college_matches or matches(department)
+            department.tree_courses = courses if department_matches else [course for course in courses if matches(course)]
+            if department_matches or department.tree_courses:
+                college.tree_departments.append(department)
+        if college_matches or college.tree_departments:
+            hierarchy.append(college)
+    return render(request, "superadmin/academic_structure_list.html", {
+        "active": "academic", "q": q, "college_filter": college_filter,
+        "colleges": colleges, "hierarchy": hierarchy,
+    })
 
-    pagination = _paginate(request, rows)
-    rows = pagination["rows"]
 
-    from ..views import _admin_template_for_request
+def _academic_redirect(request, url):
+    if request.GET.get("modal") == "1":
+        return JsonResponse({"saved": True})
+    return redirect(url)
 
-    return render(request, _admin_template_for_request(request, "academic_structure_list.html"),
-        {
-            "active": "academic",
-            "current_type": current_type,
-            "q": q,
-            "rows": rows,
-            "colleges": colleges,
-            "departments": departments,
-            **pagination,
-            "pagination_label": current_type,
-            "pagination_aria_label": "Academic structure pagination",
-        },
-    )
+
+def _render_academic(request, template, context):
+    if request.GET.get("modal") == "1":
+        form = context.get("form")
+        if form:
+            form.fields["code"].widget = form.fields["code"].hidden_widget()
+            form.fields["name"].label = {
+                AcademicCollegeForm: "College Name", AcademicDepartmentForm: "Department Name",
+                AcademicCourseForm: "Degree Program Name",
+            }[type(form)]
+            if request.method == "GET":
+                for parent in ("college", "department"):
+                    if parent in form.fields and request.GET.get(parent, "").isdigit():
+                        form.initial[parent] = request.GET[parent]
+        return render(request, "superadmin/includes/academic_structure_modal.html", context)
+    return render(request, template, context)
 
 
 @login_required
@@ -97,11 +83,11 @@ def academic_college_add(request):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "College added successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=college")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=college")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_college_form.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_college_form.html"),
         {
             "active": "academic",
             "form": form,
@@ -121,11 +107,11 @@ def academic_college_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "College updated successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=college")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=college")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_college_form.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_college_form.html"),
         {
             "active": "academic",
             "form": form,
@@ -144,11 +130,11 @@ def academic_college_delete(request, pk):
     if request.method == "POST":
         obj.delete()
         messages.success(request, "College deleted successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=college")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=college")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_item_delete.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_item_delete.html"),
         {
             "active": "academic",
             "object_name": str(obj),
@@ -167,11 +153,11 @@ def academic_department_add(request):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Department added successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=department")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=department")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_department_form.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_department_form.html"),
         {
             "active": "academic",
             "form": form,
@@ -191,11 +177,11 @@ def academic_department_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Department updated successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=department")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=department")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_department_form.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_department_form.html"),
         {
             "active": "academic",
             "form": form,
@@ -214,11 +200,11 @@ def academic_department_delete(request, pk):
     if request.method == "POST":
         obj.delete()
         messages.success(request, "Department deleted successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=department")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=department")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_item_delete.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_item_delete.html"),
         {
             "active": "academic",
             "object_name": str(obj),
@@ -236,17 +222,17 @@ def academic_course_add(request):
     form = AcademicCourseForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Course added successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=course")
+        messages.success(request, "Degree program added successfully.")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=course")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_course_form.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_course_form.html"),
         {
             "active": "academic",
             "form": form,
-            "form_title": "Add Course",
-            "form_subtitle": "Assign course to a department.",
+            "form_title": "Add Degree Program",
+            "form_subtitle": "Assign degree program to a department.",
         },
     )
 
@@ -260,17 +246,17 @@ def academic_course_edit(request, pk):
     form = AcademicCourseForm(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Course updated successfully.")
-        return redirect(f"{reverse('academic_structure_list')}?type=course")
+        messages.success(request, "Degree program updated successfully.")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=course")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_course_form.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_course_form.html"),
         {
             "active": "academic",
             "form": form,
-            "form_title": "Edit Course",
-            "form_subtitle": "Update course and linked department.",
+            "form_title": "Edit Degree Program",
+            "form_subtitle": "Update degree program and linked department.",
         },
     )
 
@@ -284,21 +270,21 @@ def academic_course_delete(request, pk):
     if request.method == "POST":
         try:
             obj.delete()
-            messages.success(request, "Course deleted successfully.")
+            messages.success(request, "Degree program deleted successfully.")
         except ProtectedError:
             messages.error(
                 request,
-                "Cannot delete this course because it is already linked to curriculum or existing offerings.",
+                "Cannot delete this degree program because it is already linked to curriculum or existing offerings.",
             )
-        return redirect(f"{reverse('academic_structure_list')}?type=course")
+        return _academic_redirect(request, f"{reverse('academic_structure_list')}?type=course")
 
     from ..views import _admin_template_for_request
 
-    return render(request, _admin_template_for_request(request, "academic_item_delete.html"),
+    return _render_academic(request, _admin_template_for_request(request, "academic_item_delete.html"),
         {
             "active": "academic",
             "object_name": str(obj),
-            "entity_label": "Course",
+            "entity_label": "Degree Program",
             "cancel_url": f"{reverse('academic_structure_list')}?type=course",
         },
     )

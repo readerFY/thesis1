@@ -84,7 +84,7 @@ def student_dashboard(request):
     enrollments_qs = StudentEnrollment.objects.filter(
         student=request.user,
         is_submitted=False,
-    ).select_related("offering", "offering__teacher", "period")
+    ).select_related("offering", "offering__teacher", "offering__teacher__userprofile", "period")
     kpi_pending_count = enrollments_qs.filter(period=period).count() if period else 0
     pending_count = enrollments_qs.count()
     available_pending_count = enrollments_qs.filter(period__is_open=True).count()

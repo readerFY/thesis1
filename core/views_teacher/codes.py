@@ -1,11 +1,16 @@
 import csv
 import io
+import logging
+import time
+from functools import wraps
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
@@ -13,12 +18,16 @@ from core.forms import StudentEnrollmentUploadForm
 from core.models import (
     AcademicCourse,
     CourseOffering,
+    Role,
     StudentEnrollment,
     UserProfile,
-    primary_role_for_user,
-    user_has_role,
 )
-from core.student_accounts import generate_bisu_email, parse_ismis_name, provision_student_account
+from core.student_accounts import (
+    generate_bisu_email,
+    parse_ismis_name,
+    provision_student_account,
+    send_student_account_emails,
+)
 from core.view_helpers.periods import period_filter_options as _period_filter_options
 from core.view_helpers.periods import select_period_from_list as _select_period_from_list
 from core.view_helpers.roles import access_required
@@ -34,6 +43,125 @@ from core.views import (
 
 
 STUDENT_IMPORT_PREVIEW_SESSION_KEY = "teacher_student_import_preview"
+logger = logging.getLogger(__name__)
+
+
+class _StudentImportQueryCounter:
+    """Count executed SQL without retaining SQL text or parameters."""
+
+    def __init__(self):
+        self.count = 0
+
+    def __call__(self, execute, sql, params, many, context):
+        self.count += 1
+        return execute(sql, params, many, context)
+
+
+def _student_import_collision_lookup_sets(rows):
+    """Load existing usernames/emails relevant to this import in one query."""
+    lookup = Q()
+    has_lookup = False
+    for row in rows:
+        if row.get("status") != "new":
+            continue
+
+        student_id = (row.get("student_id") or "").strip()
+        if student_id:
+            lookup |= Q(username__iexact=student_id)
+            has_lookup = True
+
+        preferred_email = (row.get("email") or "").strip()
+        if preferred_email:
+            lookup |= Q(email__iexact=preferred_email)
+            has_lookup = True
+
+    if not has_lookup:
+        return set(), set()
+
+    existing_emails = set()
+    existing_usernames = set()
+    for email, username in User.objects.filter(lookup).values_list("email", "username"):
+        if email:
+            existing_emails.add(email.lower())
+        if username:
+            existing_usernames.add(username.lower())
+    return existing_emails, existing_usernames
+
+
+def _measure_student_import_confirmation(view_func):
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        enabled = getattr(settings, "STUDENT_IMPORT_PERFORMANCE_LOGGING", False)
+        is_confirmation = (
+            request.method == "POST"
+            and (request.POST.get("action") or "preview_students").strip() == "confirm_students"
+        )
+        if not enabled or not is_confirmation:
+            return view_func(request, *args, **kwargs)
+
+        metrics = {
+            "provision_seconds": 0.0,
+            "enrollment_seconds": 0.0,
+            "transaction_seconds": 0.0,
+            "password_hash_seconds": 0.0,
+            "new_accounts": 0,
+            "existing_accounts": 0,
+            "created_enrollments": 0,
+            "emails_queued": 0,
+            "emails_attempted": 0,
+            "emails_sent": None,
+            "smtp_connection_seconds": None,
+            "email_send_seconds": 0.0,
+            "individual_email_seconds": [],
+        }
+        request._student_import_performance_metrics = metrics
+        query_counter = _StudentImportQueryCounter()
+        started = time.perf_counter()
+        failed = False
+        try:
+            # This wraps the full view body, including offering/period reads and
+            # transaction queries, but stores no SQL or parameter values.
+            with connection.execute_wrapper(query_counter):
+                response = view_func(request, *args, **kwargs)
+            return response
+        except Exception:
+            failed = True
+            raise
+        finally:
+            total_seconds = time.perf_counter() - started
+            individual_ms = ",".join(
+                str(round(seconds * 1000, 1))
+                for seconds in metrics["individual_email_seconds"]
+            ) or "none"
+            smtp_connect_ms = metrics["smtp_connection_seconds"]
+            smtp_connect_ms = "n/a" if smtp_connect_ms is None else round(smtp_connect_ms * 1000, 1)
+            sent_count = metrics["emails_sent"]
+            sent_count = "unknown" if sent_count is None else sent_count
+            logger.warning(
+                "student_import_performance total_ms=%.1f db_provision_ms=%.1f "
+                "enrollment_ms=%.1f transaction_ms=%.1f password_hash_ms=%.1f smtp_connect_ms=%s "
+                "email_send_ms=%.1f individual_email_ms=%s sql_queries=%d "
+                "new_accounts=%d existing_accounts=%d enrollments_created=%d "
+                "emails_attempted=%d emails_queued=%d emails_sent=%s failed=%s",
+                total_seconds * 1000,
+                metrics["provision_seconds"] * 1000,
+                metrics["enrollment_seconds"] * 1000,
+                metrics["transaction_seconds"] * 1000,
+                metrics["password_hash_seconds"] * 1000,
+                smtp_connect_ms,
+                metrics["email_send_seconds"] * 1000,
+                individual_ms,
+                query_counter.count,
+                metrics["new_accounts"],
+                metrics["existing_accounts"],
+                metrics["created_enrollments"],
+                metrics["emails_attempted"],
+                metrics["emails_queued"],
+                sent_count,
+                failed,
+            )
+
+    return wrapped
 
 
 def _student_import_redirect_url(period, preview_offering_id=None):
@@ -115,11 +243,6 @@ def _build_student_import_preview(reader, offering, period):
                 period=period,
             ).values_list("student_id", flat=True)
         )
-    existing_emails = {
-        (email or "").strip().lower()
-        for email in User.objects.exclude(email="").values_list("email", flat=True)
-    }
-
     for preview in parsed_rows:
         name_error = preview.pop("name_error")
 
@@ -135,7 +258,11 @@ def _build_student_import_preview(reader, offering, period):
             if profile:
                 student = profile.user
                 preview["email"] = student.email or ""
-                if not user_has_role(student, "student") and primary_role_for_user(student) != "student":
+                role_names = {
+                    assignment.role.role_name
+                    for assignment in student.role_assignments.all()
+                }
+                if role_names and "student" not in role_names:
                     preview["error"] = "Student ID belongs to a non-student account."
                 elif student.id in enrolled_student_ids:
                     preview["status"] = "already_enrolled"
@@ -148,7 +275,6 @@ def _build_student_import_preview(reader, offering, period):
                     preview["first_name"],
                     preview["last_name"],
                     reserved_emails=reserved_emails,
-                    existing_emails=existing_emails,
                 )
                 if not generated_email:
                     preview["error"] = "Could not generate BISU email from this name."
@@ -236,6 +362,7 @@ def teacher_codes(request):
 
 
 @login_required
+@_measure_student_import_confirmation
 @access_required(lambda user: _can_access_teacher_panel(user))
 def teacher_import_students(request, offering_id):
     if not _can_access_teacher_panel(request.user):
@@ -284,13 +411,30 @@ def teacher_import_students(request, offering_id):
         created_enrollments = 0
         already_enrolled = 0
         skipped = 0
+        queued_account_emails = 0
         email_errors = []
+        account_emails_to_send = []
+        async_account_email = getattr(settings, "STUDENT_ACCOUNT_EMAIL_ASYNC", False)
+        performance_metrics = getattr(request, "_student_import_performance_metrics", None)
 
+        transaction_started = time.perf_counter() if performance_metrics is not None else None
         with transaction.atomic():
+            new_preview_rows = [
+                row for row in preview.get("rows", [])
+                if row.get("status") == "new"
+            ]
+            existing_emails, existing_usernames = _student_import_collision_lookup_sets(
+                preview.get("rows", [])
+            )
+            student_role = None
+            if new_preview_rows:
+                student_role, _role_created = Role.objects.get_or_create(role_name="student")
+            reserved_import_emails = set()
             for row in preview.get("rows", []):
                 if row.get("status") == "error":
                     skipped += 1
                     continue
+                provision_started = time.perf_counter() if performance_metrics is not None else None
                 result = provision_student_account(
                     row.get("student_id"),
                     row.get("first_name"),
@@ -298,29 +442,65 @@ def teacher_import_students(request, offering_id):
                     offering,
                     preferred_email=row.get("email"),
                     request=request,
+                    send_email=async_account_email,
+                    performance_metrics=performance_metrics,
+                    existing_emails=existing_emails,
+                    existing_usernames=existing_usernames,
+                    reserved_import_emails=reserved_import_emails,
+                    student_role=student_role,
                 )
+                if performance_metrics is not None:
+                    performance_metrics["provision_seconds"] += time.perf_counter() - provision_started
                 student = result["user"]
                 if result.get("created"):
                     created_accounts += 1
-                if result.get("email_error"):
+                    if performance_metrics is not None:
+                        performance_metrics["new_accounts"] += 1
+                    if not async_account_email:
+                        account_emails_to_send.append((student, result["temporary_password"]))
+                elif performance_metrics is not None:
+                    performance_metrics["existing_accounts"] += 1
+                if result.get("email_queued"):
+                    queued_account_emails += 1
+                    if performance_metrics is not None:
+                        performance_metrics["emails_queued"] += 1
+                elif result.get("email_error"):
                     email_errors.append(f"{student.email}: {result['email_error']}")
 
+                enrollment_started = time.perf_counter() if performance_metrics is not None else None
                 _enrollment, enrollment_created = StudentEnrollment.objects.get_or_create(
                     student=student,
                     offering=offering,
                     period=period,
                 )
+                if performance_metrics is not None:
+                    performance_metrics["enrollment_seconds"] += time.perf_counter() - enrollment_started
                 if enrollment_created:
                     created_enrollments += 1
+                    if performance_metrics is not None:
+                        performance_metrics["created_enrollments"] += 1
                 else:
                     already_enrolled += 1
+        if performance_metrics is not None:
+            performance_metrics["transaction_seconds"] += time.perf_counter() - transaction_started
+
+        if account_emails_to_send:
+            email_errors.extend(
+                f"{email}: {error}"
+                for email, error in send_student_account_emails(
+                    account_emails_to_send,
+                    request=request,
+                    performance_metrics=performance_metrics,
+                )
+            )
 
         request.session.pop(STUDENT_IMPORT_PREVIEW_SESSION_KEY, None)
         messages.success(
             request,
             (
                 f"Import complete: {created_accounts} account(s) created, "
-                f"{created_enrollments} enrollment(s) added."
+                f"{created_enrollments} enrollment(s) added. "
+                f"{queued_account_emails} account email(s) queued to send in the background."
             ),
         )
         if already_enrolled:
@@ -356,6 +536,7 @@ def teacher_import_students(request, offering_id):
         "period_id": period.id,
         "period_label": period.display_label,
         "rows": rows,
+        "import_count": sum(1 for row in rows if row.get("status") != "error"),
         "error_count": sum(1 for row in rows if row.get("status") == "error"),
         "new_count": sum(1 for row in rows if row.get("status") == "new"),
         "existing_count": sum(1 for row in rows if row.get("status") == "existing"),

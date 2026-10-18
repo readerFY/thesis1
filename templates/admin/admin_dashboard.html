@@ -282,12 +282,12 @@ TES{% endblock %} {% block content %}
     <div class="kpi-card faculty card h-100">
       <div class="kpi-label">Faculty</div>
       <div class="kpi-value">{{ total_allowed|default:"0" }}</div>
-      <div class="kpi-note">In {{ dashboard_scope_label }}</div>
+      <div class="kpi-note">Assigned in {{ dashboard_scope_label }} for the selected period</div>
     </div>
 
     <div class="kpi-card students card h-100">
       <div class="kpi-label">Students</div>
-      <div class="kpi-value">{{ student_completion_overall_total|default:"0" }}</div>
+      <div class="kpi-value">{{ dashboard_student_count|default:"0" }}</div>
       <div class="kpi-note">Enrolled in {{ dashboard_scope_label }} for the selected period</div>
     </div>
 
@@ -301,7 +301,7 @@ TES{% endblock %} {% block content %}
       </div>
       <div class="kpi-meta-row">
         <div class="kpi-meta-stat">
-          Submitted: {{ student_completion_overall_submitted }} / {{ student_completion_overall_total }}
+          Evaluations submitted: {{ student_completion_overall_submitted }} / {{ student_completion_overall_total }}
         </div>
         <div class="kpi-meta-stat">Pending: {{ student_completion_overall_pending }}</div>
       </div>

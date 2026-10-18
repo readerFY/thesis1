@@ -1,0 +1,20 @@
+<div class="mt-3 questionnaire-selection">
+  <h4 class="h6 fw-bold text-primary">Questionnaires for this period</h4>
+  {% if form.questionnaires_locked %}
+  <p class="small text-secondary">Selections are locked while the period is open or after any submissions exist.</p>
+  {% else %}
+  <p class="small text-secondary">Choose published SET and SEF versions. Publishing a newer version will not change these selections.</p>
+  {% endif %}
+  <div class="mb-3" data-period-field="student_questionnaire">
+    <label class="form-label" for="{{ form.student_questionnaire.id_for_label }}">Student Questionnaire (SET)</label>
+    {{ form.student_questionnaire }}
+    <div class="text-danger small js-period-error">{{ form.student_questionnaire.errors }}</div>
+    <a class="small js-questionnaire-preview" target="_blank" rel="noopener" hidden>Preview SET questions</a>
+  </div>
+  <div class="mb-3" data-period-field="supervisor_questionnaire">
+    <label class="form-label" for="{{ form.supervisor_questionnaire.id_for_label }}">Supervisor Questionnaire (SEF)</label>
+    {{ form.supervisor_questionnaire }}
+    <div class="text-danger small js-period-error">{{ form.supervisor_questionnaire.errors }}</div>
+    <a class="small js-questionnaire-preview" target="_blank" rel="noopener" hidden>Preview SEF questions</a>
+  </div>
+</div>

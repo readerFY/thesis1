@@ -468,7 +468,11 @@
           </a>
           <a href="{% url 'academic_structure_list' %}" class="nav-link {% if active == 'academic' %}active{% endif %}">
             <i data-lucide="graduation-cap" class="nav-icon"></i>
-            <span class="nav-label">Departments</span>
+            <span class="nav-label">Colleges</span>
+          </a>
+          <a href="{% url 'questionnaire_list' %}" class="nav-link {% if active == 'questionnaire' %}active{% endif %}">
+            <i data-lucide="clipboard-list" class="nav-icon"></i>
+            <span class="nav-label">Questionnaire</span>
           </a>
           <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
             <i data-lucide="book-marked" class="nav-icon"></i>
@@ -536,7 +540,11 @@
           </a>
           <a href="{% url 'academic_structure_list' %}" class="nav-link {% if active == 'academic' %}active{% endif %}">
             <i data-lucide="graduation-cap" class="nav-icon"></i>
-            <span>Departments</span>
+            <span>Colleges</span>
+          </a>
+          <a href="{% url 'questionnaire_list' %}" class="nav-link {% if active == 'questionnaire' %}active{% endif %}">
+            <i data-lucide="clipboard-list" class="nav-icon"></i>
+            <span>Questionnaire</span>
           </a>
           <a href="{% url 'subject_catalog_list' %}" class="nav-link {% if active == 'subjects' %}active{% endif %}">
             <i data-lucide="book-marked" class="nav-icon"></i>
@@ -564,8 +572,6 @@
         </form>
       </div>
     </div>
-
-    {% include "includes/logout_confirm_modal.html" %}
 
     <script defer src="{% static 'core/js/app_shell.js' %}"></script>
   </body>

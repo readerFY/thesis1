@@ -1,4 +1,3 @@
-from django.db import models
 from django.utils import timezone
 
 from ..models import EvaluationPeriodQuestionnaire, Feedback, QuestionnaireQuestion, QuestionnaireVersion
@@ -28,31 +27,36 @@ def assigned_questionnaire_version(period, evaluator_type):
     return None
 
 
+class QuestionnaireConfigurationError(ValueError):
+    pass
+
+
+def questionnaire_version_errors(version, evaluator_type):
+    label = "Student SET" if evaluator_type == "student" else "Supervisor SEF"
+    if not version:
+        return [f"{label} questionnaire is not assigned."]
+    if version.status != "published" or version.evaluator_type != evaluator_type:
+        return [f"{label} must use a published questionnaire of the correct type."]
+    items = list(version.questions.filter(is_active=True).values_list("order", "evaluator_type"))
+    if not items:
+        return [f"{label} questionnaire has no active questions."]
+    orders = [order for order, _ in items]
+    errors = []
+    if any(kind != evaluator_type for _, kind in items):
+        errors.append(f"{label} contains questions of the wrong evaluator type.")
+    if len(orders) != len(set(orders)) or any(order < 1 for order in orders):
+        errors.append(f"{label} must have unique positive question numbers.")
+    if evaluator_type == "student" and sorted(orders) != list(range(1, 16)):
+        errors.append("Student SET must contain exactly 15 active questions numbered 1 to 15 for the detailed rating report.")
+    return errors
+
+
 def questionnaire_questions_for_period(period, evaluator_type):
     version = assigned_questionnaire_version(period, evaluator_type)
-    if version:
-        questions = QuestionnaireQuestion.objects.filter(
-            evaluator_type=evaluator_type,
-            questionnaire_version=version,
-            is_active=True,
-        ).order_by("order", "id")
-        if questions.exists():
-            return questions
-
-    latest_version = latest_published_questionnaire_version(evaluator_type)
-    if latest_version:
-        questions = QuestionnaireQuestion.objects.filter(
-            evaluator_type=evaluator_type,
-            questionnaire_version=latest_version,
-            is_active=True,
-        ).order_by("order", "id")
-        if questions.exists():
-            return questions
-
-    return QuestionnaireQuestion.objects.filter(
-        evaluator_type=evaluator_type,
-        is_active=True,
-    ).order_by("order", "id")
+    errors = questionnaire_version_errors(version, evaluator_type)
+    if errors:
+        raise QuestionnaireConfigurationError(" ".join(errors))
+    return version.questions.filter(evaluator_type=evaluator_type, is_active=True).order_by("order", "id")
 
 
 def ensure_default_questionnaire_version(evaluator_type, actor=None):
@@ -77,85 +81,31 @@ def ensure_default_questionnaire_version(evaluator_type, actor=None):
 
 
 def ensure_period_questionnaire_assignments(period, actor=None):
+    """Synchronize locks only; never create or substitute questionnaire assignments."""
     if not period:
         return []
-
-    assignments = []
-    has_feedback = Feedback.objects.filter(period=period).exists()
-    for evaluator_type in ("student", "supervisor"):
-        version = latest_published_questionnaire_version(evaluator_type) or ensure_default_questionnaire_version(
-            evaluator_type,
-            actor,
-        )
-        assignment, _created = EvaluationPeriodQuestionnaire.objects.get_or_create(
-            evaluation_period=period,
-            evaluator_type=evaluator_type,
-            defaults={
-                "questionnaire_version": version,
-                "assigned_by": actor,
-                "is_locked": bool(period.is_open),
-                "locked_at": timezone.now() if period.is_open else None,
-            },
-        )
-        if (
-            not assignment.is_locked
-            and not has_feedback
-            and assignment.questionnaire_version_id != version.questionnaire_version_id
-        ):
-            assignment.questionnaire_version = version
-            assignment.assigned_by = actor
-            assignment.assigned_at = timezone.now()
-            assignment.save(update_fields=["questionnaire_version", "assigned_by", "assigned_at"])
-        if period.is_open and not assignment.is_locked:
-            assignment.is_locked = True
-            assignment.locked_at = timezone.now()
+    assignments = list(EvaluationPeriodQuestionnaire.objects.filter(
+        evaluation_period=period
+    ).select_related("questionnaire_version"))
+    locked = period.is_open or Feedback.objects.filter(period=period).exists()
+    for assignment in assignments:
+        if assignment.is_locked != locked:
+            assignment.is_locked = locked
+            assignment.locked_at = timezone.now() if locked else None
             assignment.save(update_fields=["is_locked", "locked_at"])
-        assignments.append(assignment)
     return assignments
 
 
 def questionnaire_assignment_errors_for_period(period):
-    assignments = ensure_period_questionnaire_assignments(period)
-    assignment_by_type = {assignment.evaluator_type: assignment for assignment in assignments}
-    labels = {
-        "student": "Student SET",
-        "supervisor": "Supervisor SEF",
-    }
+    assignments = {a.evaluator_type: a for a in EvaluationPeriodQuestionnaire.objects.filter(
+        evaluation_period=period
+    ).select_related("questionnaire_version")}
     errors = []
-
     for evaluator_type in ("student", "supervisor"):
-        label = labels[evaluator_type]
-        assignment = assignment_by_type.get(evaluator_type)
-        if not assignment or not assignment.questionnaire_version_id:
-            errors.append(f"{label} questionnaire is not assigned.")
-            continue
-
-        version = assignment.questionnaire_version
-        if version.status != "published":
-            errors.append(f"{label} questionnaire must be published before opening the period.")
-            continue
-
-        questions = QuestionnaireQuestion.objects.filter(
-            questionnaire_version=version,
-            evaluator_type=evaluator_type,
-            is_active=True,
-        )
-        if not questions.exists():
-            errors.append(f"{label} questionnaire has no active questions.")
-            continue
-
-        duplicate_orders = (
-            questions.values("order")
-            .order_by("order")
-            .annotate(total=models.Count("id"))
-            .filter(total__gt=1)
-            .values_list("order", flat=True)
-        )
-        duplicate_orders = list(duplicate_orders)
-        if duplicate_orders:
-            shown = ", ".join(str(order) for order in duplicate_orders[:5])
-            errors.append(f"{label} questionnaire has duplicate active display order(s): {shown}.")
-
+        assignment = assignments.get(evaluator_type)
+        errors.extend(questionnaire_version_errors(
+            assignment.questionnaire_version if assignment else None, evaluator_type
+        ))
     return errors
 
 

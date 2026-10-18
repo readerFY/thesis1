@@ -59,6 +59,7 @@ from .models import (
     AcademicSubject,
     AcademicYear,
     AllowedEmail,
+    CommentSummary,
     CourseOffering,
     EvaluationCode,
     EvaluationPeriod,
@@ -128,6 +129,7 @@ from .view_helpers.roles import (
     role_of,
     role_required,
 )
+from .comment_summary import summarize_comments_locally
 
 
 SENTIMENT_PENDING_LABEL = "pending"
@@ -357,6 +359,7 @@ def _apply_user_scope(users_qs, profile):
 
 def _teaching_user_ids_for_period(period):
     offerings = _filter_offerings_to_period_term(CourseOffering.objects.all(), period)
+    offerings = _filter_offerings_to_period_curriculum(offerings, period)
     return offerings.values_list("teacher_id", flat=True).distinct()
 
 
@@ -498,6 +501,10 @@ def _supervisor_assigned_teachers(supervisor_user, period=None):
             scoped_offerings = scoped_offerings.filter(course__department__college_id=profile.college_id)
         else:
             scoped_offerings = scoped_offerings.none()
+        scoped_offerings = _filter_offerings_to_period_curriculum(
+            scoped_offerings,
+            period,
+        )
         scoped_teacher_ids = scoped_offerings.values_list("teacher_id", flat=True).distinct()
         teachers = users_qs.filter(
             Q(role_assignments__role__role_name="teacher")
@@ -541,24 +548,25 @@ def _filter_offerings_to_period_term(offerings_qs, period):
     return offerings_qs
 
 
-def _subject_semester_q(semester_label):
+def _subject_semester_q(semester_label, field_prefix=""):
     normalized = (semester_label or "").strip().lower()
+    semester_field = f"{field_prefix}semester"
     if normalized in {"1", "1st", "first", "first semester"}:
         return (
-            Q(semester__iexact="1")
-            | Q(semester__iexact="1st")
-            | Q(semester__iexact="first")
-            | Q(semester__iexact="first semester")
+            Q(**{f"{semester_field}__iexact": "1"})
+            | Q(**{f"{semester_field}__iexact": "1st"})
+            | Q(**{f"{semester_field}__iexact": "first"})
+            | Q(**{f"{semester_field}__iexact": "first semester"})
         )
     if normalized in {"2", "2nd", "second", "second semester"}:
         return (
-            Q(semester__iexact="2")
-            | Q(semester__iexact="2nd")
-            | Q(semester__iexact="second")
-            | Q(semester__iexact="second semester")
+            Q(**{f"{semester_field}__iexact": "2"})
+            | Q(**{f"{semester_field}__iexact": "2nd"})
+            | Q(**{f"{semester_field}__iexact": "second"})
+            | Q(**{f"{semester_field}__iexact": "second semester"})
         )
     if normalized == "summer":
-        return Q(semester__iexact="summer")
+        return Q(**{f"{semester_field}__iexact": "summer"})
     return Q()
 
 
@@ -566,6 +574,36 @@ def _filter_offerings_to_actor_college(offerings_qs, actor_college):
     if actor_college is None:
         return offerings_qs
     return offerings_qs.filter(course__department__college=actor_college)
+
+
+def _filter_offerings_to_period_curriculum(offerings_qs, period, actor_college=None):
+    if not period:
+        return offerings_qs
+
+    mappings = EvaluationPeriodCurriculum.objects.filter(period=period, is_active=True)
+    if actor_college is not None:
+        mappings = mappings.filter(course__department__college=actor_college)
+    mappings = mappings.filter(course_id__in=offerings_qs.values("course_id"))
+
+    assignments = set(mappings.values_list("course_id", "curriculum_id", "year_level"))
+    if not assignments:
+        return offerings_qs.none()
+
+    mapped_subjects = Q(pk__in=[])
+    for course_id, curriculum_id, year_level in assignments:
+        mapped_subjects |= Q(
+            course_id=course_id,
+            subject__curriculum_id=curriculum_id,
+            subject__year_level=year_level,
+        )
+
+    offerings_qs = offerings_qs.filter(mapped_subjects)
+    period_semester = (getattr(period, "semester", "") or "").strip()
+    if period_semester:
+        offerings_qs = offerings_qs.filter(
+            _subject_semester_q(period_semester, field_prefix="subject__")
+        )
+    return offerings_qs
 
 
 def _course_for_offering(offering):
@@ -907,6 +945,11 @@ def _build_subject_progress_rows(
         _faculty_report_offerings_qs(period=period, actor_college=actor_college)
         .select_related("teacher", "subject", "course", "academic_year_ref", "semester_ref")
         .order_by("subject__subject_code", "year_level", "section", "teacher__last_name", "teacher__first_name", "id")
+    )
+    offerings_qs = _filter_offerings_to_period_curriculum(
+        offerings_qs,
+        period,
+        actor_college=actor_college,
     )
 
     q = (q or "").strip()
@@ -1632,6 +1675,26 @@ def _build_ifer_data(teacher, period, actor_college=None):
     anonymous_comments_with_sentiment = _collect_all_anonymous_comments_with_sentiment(comments_qs)
     student_comments = _collect_all_anonymous_comments(student_feedback_qs)
     supervisor_comments = _collect_all_anonymous_comments(supervisor_feedback_qs)
+    saved_comment_summary = CommentSummary.objects.filter(teacher=teacher, period=period).first()
+    saved_summaries = (getattr(saved_comment_summary, "summaries", None) or {}) if saved_comment_summary else {}
+    if isinstance(saved_summaries, dict):
+        comment_summaries = list(saved_summaries.get("overall") or [])
+        student_comment_summaries = list(saved_summaries.get("student") or [])
+        supervisor_comment_summaries = list(saved_summaries.get("supervisor") or [])
+    else:
+        comment_summaries = list(saved_summaries or [])
+        student_comment_summaries = []
+        supervisor_comment_summaries = []
+    if not comment_summaries:
+        comment_summaries = summarize_comments_locally(anonymous_comments_with_sentiment)
+    if not student_comment_summaries:
+        student_comment_summaries = summarize_comments_locally(
+            _collect_all_anonymous_comments_with_sentiment(student_feedback_qs)
+        )
+    if not supervisor_comment_summaries:
+        supervisor_comment_summaries = summarize_comments_locally(
+            _collect_all_anonymous_comments_with_sentiment(supervisor_feedback_qs)
+        )
 
     return {
         "rows": rows,
@@ -1646,6 +1709,9 @@ def _build_ifer_data(teacher, period, actor_college=None):
         "anonymous_random_comments": anonymous_random_comments,
         "anonymous_comments": anonymous_comments,
         "anonymous_comments_with_sentiment": anonymous_comments_with_sentiment,
+        "comment_summaries": comment_summaries,
+        "student_comment_summaries": student_comment_summaries,
+        "supervisor_comment_summaries": supervisor_comment_summaries,
         "student_comments": student_comments,
         "supervisor_comments": supervisor_comments,
         "anonymous_comment_groups": anonymous_comment_groups,
@@ -1753,6 +1819,7 @@ def _build_student_completion_chart_data(period, actor_college=None):
             "college_submitted_counts": [],
             "college_pending_counts": [],
             "overall_total": 0,
+            "overall_unique_students": 0,
             "overall_submitted": 0,
             "overall_pending": 0,
             "overall_percentage": 0.0,
@@ -1826,6 +1893,7 @@ def _build_student_completion_chart_data(period, actor_college=None):
         enrollment_qs = enrollment_qs.filter(
             offering__course__department__college=actor_college,
         )
+    overall_unique_students = enrollment_qs.values("student_id").distinct().count()
 
     grouped_rows = (
         enrollment_qs
@@ -2021,6 +2089,7 @@ def _build_student_completion_chart_data(period, actor_college=None):
         "college_submitted_counts": college_submitted_counts,
         "college_pending_counts": college_pending_counts,
         "overall_total": overall_total,
+        "overall_unique_students": overall_unique_students,
         "overall_submitted": overall_submitted,
         "overall_pending": overall_pending,
         "overall_percentage": overall_percentage,
@@ -2314,7 +2383,7 @@ def _build_individual_faculty_report_pdf_lines(teacher, period, ifer):
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
 
-    comments = _collect_all_anonymous_comments(feedback_base_qs)
+    comments = list(ifer.get("comment_summaries") or [])
 
     lines.extend(
         [
@@ -2970,7 +3039,7 @@ def _build_individual_faculty_report_styled_pdf(teacher, period, ifer):
     student_sentiment = _build_sentiment_summary(student_feedback_qs)
     supervisor_sentiment = _build_sentiment_summary(supervisor_feedback_qs)
     overall_sentiment = _build_sentiment_summary(feedback_base_qs)
-    comments = _collect_all_anonymous_comments(feedback_base_qs)
+    comments = list(ifer.get("comment_summaries") or [])
 
     pdf = _StyledPdfCanvas(
         left_margin=72,
@@ -3582,39 +3651,13 @@ def admin_dashboard(request):
         actor_college=actor_college,
     )
 
-    scoped_profiles = UserProfile.objects.all()
     dashboard_scope_label = "All colleges"
     if actor_role == "admin":
         if actor_college:
-            scoped_profiles = scoped_profiles.filter(
-                Q(college=actor_college)
-                | Q(department__college=actor_college)
-                | Q(course__department__college=actor_college)
-            )
             dashboard_scope_label = actor_college.name
         else:
-            scoped_profiles = scoped_profiles.none()
             dashboard_scope_label = "No college assigned"
 
-    scoped_user_ids = scoped_profiles.values_list("user_id", flat=True)
-    total_allowed = (
-        UserRole.objects.filter(
-            user_id__in=scoped_user_ids,
-            role__role_name__in=("teacher", "supervisor"),
-        )
-        .values("user_id")
-        .distinct()
-        .count()
-    )
-    total_registered = (
-        UserRole.objects.filter(
-            user_id__in=scoped_user_ids,
-            role__role_name="student",
-        )
-        .values("user_id")
-        .distinct()
-        .count()
-    )
     total_pending = AllowedEmail.objects.filter(is_registered=False).count()
     scoped_offerings = (
         _faculty_report_offerings_qs(
@@ -3624,6 +3667,30 @@ def admin_dashboard(request):
         if has_admin_college_scope
         else CourseOffering.objects.none()
     )
+    if completion_period and has_admin_college_scope:
+        scoped_offerings = _filter_offerings_to_period_curriculum(
+            scoped_offerings,
+            completion_period,
+            actor_college=actor_college,
+        )
+        total_allowed = (
+            scoped_offerings.exclude(teacher_id__isnull=True)
+            .values("teacher_id")
+            .distinct()
+            .count()
+        )
+        total_registered = (
+            StudentEnrollment.objects.filter(
+                period=completion_period,
+                offering_id__in=scoped_offerings.values("id"),
+            )
+            .values("student_id")
+            .distinct()
+            .count()
+        )
+    else:
+        total_allowed = 0
+        total_registered = 0
     teaching_user_ids = scoped_offerings.values_list("teacher_id", flat=True).distinct()
     ranking_qs = Feedback.objects.filter(
         evaluator_role="student",
@@ -3703,6 +3770,7 @@ def admin_dashboard(request):
             "active": "dashboard",
             "total_allowed": total_allowed,
             "total_registered": total_registered,
+            "dashboard_student_count": total_registered,
             "total_pending": total_pending,
             "total_periods": periods_qs.count(),
             "open_period": open_period,

@@ -49,6 +49,12 @@ def _teacher_sentiment_analysis_complete(*args, **kwargs):
     return helper(*args, **kwargs)
 
 
+def _dean_approvable_teachers(*args, **kwargs):
+    from core.views import _dean_approvable_teachers as helper
+
+    return helper(*args, **kwargs)
+
+
 @login_required
 @role_required("supervisor")
 def supervisor_dashboard(request):
@@ -70,6 +76,17 @@ def supervisor_dashboard(request):
         if supervisor_profile.college
         else ""
     )
+    report_approval_count = 0
+    if supervisor_type == "dean" and period:
+        approvable_teacher_ids = list(
+            _dean_approvable_teachers(request.user, period).values_list("id", flat=True)
+        )
+        approved_teacher_count = EvaluationReportApproval.objects.filter(
+            period=period,
+            teacher_id__in=approvable_teacher_ids,
+            status="approved",
+        ).count()
+        report_approval_count = max(len(approvable_teacher_ids) - approved_teacher_count, 0)
 
     feedback_history_qs = Feedback.objects.filter(
         student=request.user,
@@ -260,6 +277,7 @@ def supervisor_dashboard(request):
             "assigned_count": len(rows),
             "pending_count": pending_pagination["total_rows"],
             "submission_count": len(submission_history),
+            "report_approval_count": report_approval_count,
             "latest_submission": latest_submission,
             "submission_history": history_pagination["rows"],
             "assignment_scope": assignment_scope,

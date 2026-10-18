@@ -188,16 +188,23 @@ def build_annex_docx_context(teacher, period, ifer, development_plan=None, appro
             }
         )
 
-    student_comments = [
+    student_summary_comments = [
         {"seq": index, "text": comment}
-        for index, comment in enumerate(ifer.get("student_comments") or [], start=1)
+        for index, comment in enumerate(ifer.get("student_comment_summaries") or [], start=1)
     ]
+    supervisor_summary_comments = [
+        {"seq": index, "text": comment}
+        for index, comment in enumerate(ifer.get("supervisor_comment_summaries") or [], start=1)
+    ]
+    student_comments = student_summary_comments
     if not student_comments:
-        student_comments = _comment_rows(ifer.get("comments_by_subject"))
-    supervisor_comments = [
-        {"seq": index, "text": comment}
-        for index, comment in enumerate(ifer.get("supervisor_comments") or [], start=1)
-    ]
+        student_comments = [{"seq": index, "text": comment} for index, comment in enumerate(ifer.get("student_comments") or [], start=1)]
+    supervisor_comments = supervisor_summary_comments
+    if not supervisor_comments:
+        supervisor_comments = [
+            {"seq": index, "text": comment}
+            for index, comment in enumerate(ifer.get("supervisor_comments") or [], start=1)
+        ]
 
     set_rating = float(ifer.get("overall_set_rating") or 0.0)
     sef_rating = float(ifer.get("sef_rating") or 0.0)

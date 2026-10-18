@@ -78,37 +78,11 @@
       </section>
     </main>
 
-    {% include "includes/logout_confirm_modal.html" %}
-
     <script>
       document.addEventListener("DOMContentLoaded", function () {
         if (window.lucide) {
           lucide.createIcons();
         }
-
-        const modalEl = document.getElementById("logoutConfirmModal");
-        const confirmBtn = document.getElementById("logoutConfirmBtn");
-        const logoutForms = Array.from(document.querySelectorAll("form.logout-form"));
-        if (!modalEl || !confirmBtn || !logoutForms.length || !window.bootstrap) return;
-
-        const modal = new bootstrap.Modal(modalEl);
-        let pendingForm = null;
-
-        logoutForms.forEach((form) => {
-          form.addEventListener("submit", function (event) {
-            event.preventDefault();
-            pendingForm = form;
-            modal.show();
-          });
-        });
-
-        confirmBtn.addEventListener("click", function () {
-          if (!pendingForm) return;
-          const formToSubmit = pendingForm;
-          pendingForm = null;
-          modal.hide();
-          formToSubmit.submit();
-        });
       });
     </script>
   </body>

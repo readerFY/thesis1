@@ -1,0 +1,19 @@
+{% extends "superadmin/base_superadmin.html" %}
+{% block title %}Preview Questionnaire | BISU TES{% endblock %}
+{% block content %}
+<div class="card">
+  <h2 class="section-title">{{ version.title }} · Version {{ version.version_number }}</h2>
+  <p>{{ version.get_evaluator_type_display }} · {{ version.get_status_display }}</p>
+  <p class="text-secondary">Read-only preview. Rating scale: 5 = Always manifested, 4 = Often manifested, 3 = Sometimes manifested, 2 = Seldom manifested, 1 = Never/Rarely manifested.</p>
+  {% for question in questions %}
+  <section class="border rounded p-3 mb-3">
+    <h3 class="h6 text-primary">{{ question.section|default:"General" }}</h3>
+    {% if question.section_description %}<p class="small text-secondary">{{ question.section_description }}</p>{% endif %}
+    <p class="fw-semibold">{{ question.order }}. {{ question.text }}</p>
+    {% if question.verification_guide %}<p class="small">{{ question.verification_guide|linebreaksbr }}</p>{% endif %}
+    <span class="text-secondary small">5 · 4 · 3 · 2 · 1</span>
+  </section>
+  {% empty %}<p>No active questions.</p>{% endfor %}
+  <a href="{% url 'evaluation_period_list' %}" class="btn btn-outline-secondary">Evaluation Periods</a>
+</div>
+{% endblock %}

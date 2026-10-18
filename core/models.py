@@ -424,6 +424,30 @@ class EvaluationReportRelease(models.Model):
         return f"{teacher_name} | {period_name}"
 
 
+class CommentSummary(models.Model):
+    comment_summary_id = models.AutoField(primary_key=True)
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="comment_summaries",
+    )
+    period = models.ForeignKey(
+        "EvaluationPeriod",
+        on_delete=models.CASCADE,
+        related_name="comment_summaries",
+    )
+    summaries = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        unique_together = ("teacher", "period")
+        ordering = ("teacher_id", "period_id")
+
+    def __str__(self):
+        teacher_name = getattr(self.teacher, "username", "teacher")
+        period_name = getattr(self.period, "display_label", None) or getattr(self.period, "name", "period")
+        return f"{teacher_name} | {period_name} comment summary"
+
+
 class AcademicYear(models.Model):
     ay_id = models.AutoField(primary_key=True)
     ay_name = models.CharField(max_length=9, unique=True)
@@ -876,9 +900,12 @@ def get_or_create_role(role_name):
     return role
 
 
-def assign_user_role(user, role_name, supervisor_type=""):
+def assign_user_role(user, role_name, supervisor_type="", role=None):
     normalized = normalize_role_name(role_name)
-    role = get_or_create_role(normalized)
+    if role is None:
+        role = get_or_create_role(normalized)
+    elif role.role_name != normalized:
+        raise ValueError("Provided role does not match the requested role.")
     is_supervisor = normalized == "supervisor"
     desired_supervisor_type = (supervisor_type or "").strip().lower() if is_supervisor else ""
     if is_supervisor and desired_supervisor_type not in {"chairperson", "dean"}:

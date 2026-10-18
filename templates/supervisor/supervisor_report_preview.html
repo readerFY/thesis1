@@ -281,27 +281,16 @@
 </div>
 
 <div class="card shadow-sm preview-comments-card">
-  <h3 class="section-title fs-5 mb-0">Qualitative Comments and Suggestions</h3>
-  {% if ifer.anonymous_comments %}
-  <div class="comment-filter-tabs" aria-label="Filter comments by sentiment">
-    <button type="button" class="comment-filter-tab active" data-comment-filter="all">All</button>
-    <button type="button" class="comment-filter-tab" data-comment-filter="positive">Positive</button>
-    <button type="button" class="comment-filter-tab" data-comment-filter="negative">Negative</button>
-  </div>
+  <h3 class="section-title fs-5 mb-0">Summarized Qualitative Comments and Suggestions</h3>
+  {% if ifer.comment_summaries %}
   <div class="preview-comments-scroll mt-3">
     <div class="comment-subject-groups is-flat">
       <div class="comment-subject-group">
         <ul class="list-group list-group-flush">
-          {% for comment in ifer.anonymous_comments_with_sentiment %}
-          <li
-            class="list-group-item px-0 js-comment-item"
-            data-comment-sentiment="{{ comment.sentiment }}"
-          >
-            {{ comment.text }}
-          </li>
+          {% for comment in ifer.comment_summaries %}
+          <li class="list-group-item px-0">{{ comment }}</li>
           {% endfor %}
         </ul>
-        <div class="muted comment-filter-empty js-comment-filter-empty">No comments found for this sentiment.</div>
       </div>
     </div>
   </div>

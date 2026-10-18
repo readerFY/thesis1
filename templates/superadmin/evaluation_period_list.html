@@ -2,6 +2,125 @@
 {% block title %}Evaluation Periods | BISU TES{% endblock %}
 {% block content %}
 <style>
+  .edit-modal-card.period-delete-modal {
+    width: min(470px, 100%);
+    padding: 16px 18px;
+    scrollbar-width: none;
+  }
+  .edit-modal-card.period-delete-modal::-webkit-scrollbar {
+    display: none;
+  }
+  .period-delete-modal .delete-modal-header {
+    margin: -16px -18px 14px;
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 16px 16px 0 0;
+    background: #f7eefa;
+  }
+  .period-delete-title-group {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .period-delete-icon {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #fff;
+    color: #b42318;
+  }
+  .period-delete-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .period-delete-title {
+    color: #111827;
+    font-size: 21px;
+  }
+  .period-delete-message {
+    margin: 0 0 20px;
+    color: #111827;
+    line-height: 1.5;
+  }
+  .period-delete-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .period-delete-note svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    margin-top: 1px;
+  }
+  .period-delete-modal .edit-actions {
+    margin-top: 16px;
+  }
+
+  .period-form-modal .period-modal-header {
+    margin: -16px -16px 16px;
+    padding: 16px;
+    border-radius: 16px 16px 0 0;
+    background: #f2e8f3;
+  }
+  .period-form-modal .period-modal-header .edit-modal-title,
+  .period-form-modal .period-modal-header .edit-modal-hint {
+    color: #5a0056;
+  }
+  .period-form-modal .period-modal-header .edit-modal-hint {
+    margin-bottom: 0;
+  }
+  .period-form-modal .period-modal-header .edit-modal-close {
+    color: #5a0056;
+    border-color: #dec7e2;
+    flex-shrink: 0;
+  }
+  .period-form-modal .period-modal-header .edit-modal-close:hover {
+    background: #e7d7ea;
+  }
+  .period-form-modal .js-period-form > .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+  }
+  .period-form-modal .js-period-form > .row > div {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .period-form-modal .form-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 900;
+  }
+  .period-form-modal .form-control,
+  .period-form-modal .form-select {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .period-questionnaire-link {
+    color: #000;
+    text-decoration: none;
+  }
+  .period-questionnaire-link:hover,
+  .period-questionnaire-link:focus-visible {
+    color: #0d6efd;
+    text-decoration: none;
+  }
   .status-badge {
     display: inline-flex;
     align-items: center;
@@ -171,6 +290,7 @@
           <th>Semester</th>
           <th>Academic Year</th>
           <th>Schedule</th>
+          <th>Questionnaires</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
@@ -186,6 +306,10 @@
             {% else %}
             -
             {% endif %}
+          </td>
+          <td>
+            <div>SET: {% if r.student_questionnaire_version %}<a class="period-questionnaire-link" href="{% url 'questionnaire_list' %}?type=student&amp;version={{ r.student_questionnaire_version.pk }}">{{ r.student_questionnaire_version.title }} (v{{ r.student_questionnaire_version.version_number }})</a>{% else %}<span class="text-danger">Not assigned</span>{% endif %}</div>
+            <div>SEF: {% if r.supervisor_questionnaire_version %}<a class="period-questionnaire-link" href="{% url 'questionnaire_list' %}?type=supervisor&amp;version={{ r.supervisor_questionnaire_version.pk }}">{{ r.supervisor_questionnaire_version.title }} (v{{ r.supervisor_questionnaire_version.version_number }})</a>{% else %}<span class="text-danger">Not assigned</span>{% endif %}</div>
           </td>
           <td>
             {% if r.is_open %}
@@ -223,7 +347,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5" class="text-secondary">No evaluation periods yet.</td>
+          <td colspan="6" class="text-secondary">No evaluation periods yet.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -232,59 +356,20 @@
   {% include "includes/pagination_controls.html" %}
 </div>
 
-<div class="edit-modal" id="add-period-modal" aria-hidden="true">
+<div class="edit-modal period-form-modal" id="add-period-modal" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-period-title">
+    <div class="period-modal-header">
     <div class="edit-modal-head">
       <h3 class="edit-modal-title" id="add-period-title">Add Evaluation Period</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
     <p class="edit-modal-hint">Set semester, academic year, schedule, and status for the new period.</p>
+    </div>
 
-    <form method="post" action="{% url 'evaluation_period_add' %}">
+    <form method="post" action="{% url 'evaluation_period_add' %}" class="js-period-form">
       {% csrf_token %}
-      <div class="row g-3">
-        <div class="col-md-6">
-          <label class="edit-label" for="period-add-semester">Semester</label>
-          <select class="form-select" id="period-add-semester" name="semester" required>
-            <option value="1st">1st Semester</option>
-            <option value="2nd">2nd Semester</option>
-          </select>
-        </div>
-        <div class="col-md-6">
-          <label class="edit-label" for="period-add-ay">Academic Year</label>
-          <input class="form-control" id="period-add-ay" type="text" name="academic_year" placeholder="e.g. 2025-2026" required />
-        </div>
-      </div>
-
-      <div class="row g-3 mt-1">
-        <div class="col-md-6">
-          <label class="edit-label" for="period-add-start">Start Date</label>
-          <input class="form-control" id="period-add-start" type="date" name="start_date" />
-        </div>
-        <div class="col-md-6">
-          <label class="edit-label" for="period-add-end">End Date</label>
-          <input class="form-control" id="period-add-end" type="date" name="end_date" />
-        </div>
-      </div>
-
-      <div class="edit-field" style="margin-top: 10px">
-        <label class="edit-label" for="period-add-description">Description</label>
-        <textarea
-          class="form-control"
-          id="period-add-description"
-          name="description"
-          rows="4"
-          placeholder="Optional notes for this period"
-        ></textarea>
-      </div>
-
-      <div class="edit-field">
-        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input class="form-check-input" type="checkbox" name="is_open" />
-          Mark this period as open now
-        </label>
-      </div>
-
+      <input type="hidden" name="_period_modal" value="1" />
+      {% include "superadmin/includes/period_form_fields.html" with form=add_form %}
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
         <button class="btn btn-primary" type="submit">Save</button>
@@ -306,7 +391,10 @@
       {% if r.is_open %}
       Closing <b>{{ r.display_label }}</b> will stop new student submissions and code usage for this period.
       {% else %}
-      Opening <b>{{ r.display_label }}</b> will allow period-specific codes and pending evaluations to be used again.
+      Opening <b>{{ r.display_label }}</b> will activate and lock these questionnaires:
+      <br>SET: {{ r.student_questionnaire_version.title|default:"Not assigned" }}
+      <br>SEF: {{ r.supervisor_questionnaire_version.title|default:"Not assigned" }}
+      <br>Both selections must be valid before opening.
       {% endif %}
     </p>
 
@@ -322,66 +410,20 @@
   </div>
 </div>
 
-<div class="edit-modal" id="edit-period-{{ r.pk }}" aria-hidden="true">
+<div class="edit-modal period-form-modal" id="edit-period-{{ r.pk }}" aria-hidden="true">
   <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-period-title-{{ r.pk }}">
+    <div class="period-modal-header">
     <div class="edit-modal-head">
       <h3 class="edit-modal-title" id="edit-period-title-{{ r.pk }}">Edit Evaluation Period</h3>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
     <p class="edit-modal-hint">Update period details for <b>{{ r.display_label }}</b>.</p>
+    </div>
 
-    <form method="post" action="{% url 'evaluation_period_edit' r.pk %}">
+    <form method="post" action="{% url 'evaluation_period_edit' r.pk %}" class="js-period-form">
       {% csrf_token %}
-      <div class="row g-3">
-        <div class="col-md-6">
-          <label class="edit-label" for="period-semester-{{ r.pk }}">Semester</label>
-          <select class="form-select" id="period-semester-{{ r.pk }}" name="semester" required>
-            <option value="1st" {% if r.semester == "1st" %}selected{% endif %}>1st Semester</option>
-            <option value="2nd" {% if r.semester == "2nd" %}selected{% endif %}>2nd Semester</option>
-          </select>
-        </div>
-        <div class="col-md-6">
-          <label class="edit-label" for="period-ay-{{ r.pk }}">Academic Year</label>
-          <input
-            class="form-control"
-            id="period-ay-{{ r.pk }}"
-            type="text"
-            name="academic_year"
-            value="{{ r.academic_year }}"
-            placeholder="e.g. 2025-2026"
-          />
-        </div>
-      </div>
-
-      <div class="row g-3 mt-1">
-        <div class="col-md-6">
-          <label class="edit-label" for="period-start-{{ r.pk }}">Start Date</label>
-          <input class="form-control" id="period-start-{{ r.pk }}" type="date" name="start_date" value="{{ r.start_date|date:'Y-m-d' }}" />
-        </div>
-        <div class="col-md-6">
-          <label class="edit-label" for="period-end-{{ r.pk }}">End Date</label>
-          <input class="form-control" id="period-end-{{ r.pk }}" type="date" name="end_date" value="{{ r.end_date|date:'Y-m-d' }}" />
-        </div>
-      </div>
-
-      <div class="edit-field" style="margin-top: 10px">
-        <label class="edit-label" for="period-description-{{ r.pk }}">Description</label>
-        <textarea
-          class="form-control"
-          id="period-description-{{ r.pk }}"
-          name="description"
-          rows="4"
-          placeholder="Optional notes for this period"
-        >{{ r.description }}</textarea>
-      </div>
-
-      <div class="edit-field">
-        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
-          <input class="form-check-input" type="checkbox" name="is_open" {% if r.is_open %}checked{% endif %} />
-          Mark this period as open
-        </label>
-      </div>
-
+      <input type="hidden" name="_period_modal" value="1" />
+      {% include "superadmin/includes/period_form_fields.html" with form=r.questionnaire_form %}
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
         <button class="btn btn-primary" type="submit">Save</button>
@@ -391,20 +433,28 @@
 </div>
 
 <div class="edit-modal" id="delete-period-{{ r.pk }}" aria-hidden="true">
-  <div class="edit-modal-card delete-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-period-title-{{ r.pk }}">
-    <div class="edit-modal-head">
-      <h3 class="edit-modal-title" id="delete-period-title-{{ r.pk }}">Delete Evaluation Period</h3>
+  <div class="edit-modal-card period-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-period-title-{{ r.pk }}">
+    <div class="edit-modal-head delete-modal-header">
+      <div class="period-delete-title-group">
+        <span class="period-delete-icon" aria-hidden="true"><i data-lucide="trash-2"></i></span>
+        <h3 class="edit-modal-title period-delete-title" id="delete-period-title-{{ r.pk }}">Delete Evaluation Period?</h3>
+      </div>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
-    <p class="edit-modal-hint">
-      This will permanently delete <b>{{ r.display_label }}</b>. This action cannot be undone.
+    <p class="period-delete-message">
+      Delete the evaluation period <span class="fw-semibold">{{ r.display_label }}</span>?
+    </p>
+
+    <p class="period-delete-note">
+      <i data-lucide="info" aria-hidden="true"></i>
+      <span>This action permanently deletes the period and cannot be undone.</span>
     </p>
 
     <form method="post" action="{% url 'evaluation_period_delete' r.pk %}">
       {% csrf_token %}
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
-        <button class="btn btn-danger" type="submit">Delete</button>
+        <button class="btn btn-danger" type="submit">Delete Period</button>
       </div>
     </form>
   </div>
@@ -460,4 +510,18 @@
     });
   })();
 </script>
+{% include "superadmin/includes/period_questionnaire_preview_script.html" %}
+{% include "superadmin/includes/period_form_script.html" %}
+{% if open_period_modal %}
+{{ open_period_modal|json_script:"open-period-modal" }}
+<script>
+(() => {
+  const modal = document.getElementById(JSON.parse(document.getElementById('open-period-modal').textContent));
+  if (!modal) return;
+  modal.classList.add('show');
+  modal.setAttribute('aria-hidden', 'false');
+  modal.querySelector('[aria-invalid="true"], .errorlist')?.scrollIntoView({block: 'center'});
+})();
+</script>
+{% endif %}
 {% endblock %}

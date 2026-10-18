@@ -1,11 +1,13 @@
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from ..comment_summary_tasks import queue_comment_summary_refresh, refresh_comment_summaries
 from ..models import EvaluationPeriod, Feedback, StudentEnrollment
 from ..sentiment import configured_sentiment_backend_name, predict_sentiment, sentiment_backend_name
 from ..view_helpers.pagination import (
@@ -28,6 +30,7 @@ def admin_evaluation_progress(request):
         _build_student_completion_chart_data,
         _build_subject_progress_rows,
         _faculty_report_offerings_qs,
+        _filter_offerings_to_period_curriculum,
         _person_display_name,
         _sentiment_analysis_counts,
         _year_level_sort_value,
@@ -78,7 +81,11 @@ def admin_evaluation_progress(request):
     subject_pagination = _paginate(request, subject_rows, page_param="subject_page")
 
     offering_options = list(
-        _faculty_report_offerings_qs(period=period, actor_college=actor_college)
+        _filter_offerings_to_period_curriculum(
+            _faculty_report_offerings_qs(period=period, actor_college=actor_college),
+            period,
+            actor_college=actor_college,
+        )
         .select_related("teacher", "course", "course__department", "course__department__college")
         .order_by("teacher__last_name", "teacher__first_name", "teacher__username", "year_level", "section")
     ) if period else []
@@ -164,6 +171,7 @@ def admin_evaluation_progress(request):
             "year_level_options": sorted(year_level_options, key=_year_level_sort_value),
             "section_options": sorted(section_options),
             "overall_total": completion_data["overall_total"],
+            "overall_unique_students": completion_data["overall_unique_students"],
             "overall_submitted": completion_data["overall_submitted"],
             "overall_pending": completion_data["overall_pending"],
             "overall_percentage": completion_data["overall_percentage"],
@@ -183,6 +191,7 @@ def admin_run_sentiment_analysis(request):
     from ..views import (
         _admin_actor_college,
         _build_subject_progress_rows,
+        _filter_offerings_to_period_curriculum,
         _faculty_report_offerings_qs,
         _faculty_report_teachers_qs,
         _pending_sentiment_filter,
@@ -205,6 +214,7 @@ def admin_run_sentiment_analysis(request):
     offering_id = (request.POST.get("offering_id") or "").strip()
     analysis_teacher_id = (request.POST.get("analysis_teacher_id") or "").strip()
     analysis_course_id = (request.POST.get("analysis_course_id") or "").strip()
+    refresh_summaries_only = (request.POST.get("refresh_summaries") or "").strip() == "1"
     redirect_items = [("period", str(period.id))]
     for key in ("q", "teacher", "course", "evaluation_type", "year_level", "section", "status"):
         value = (request.POST.get(key) or "").strip()
@@ -219,19 +229,93 @@ def admin_run_sentiment_analysis(request):
             messages.error(request, "Please select a valid subject before running sentiment analysis.")
             return redirect(redirect_url)
         target_offering = get_object_or_404(
-            _faculty_report_offerings_qs(period=period, actor_college=actor_college),
+            _filter_offerings_to_period_curriculum(
+                _faculty_report_offerings_qs(period=period, actor_college=actor_college),
+                period,
+                actor_college=actor_college,
+            ),
             id=int(offering_id),
         )
     elif analysis_teacher_id:
         if not analysis_teacher_id.isdigit():
             messages.error(request, "Please select a valid faculty member before running sentiment analysis.")
             return redirect(redirect_url)
+        valid_teacher_ids = _filter_offerings_to_period_curriculum(
+            _faculty_report_offerings_qs(period=period, actor_college=actor_college),
+            period,
+            actor_college=actor_college,
+        ).values_list("teacher_id", flat=True).distinct()
         target_teacher = _faculty_report_teachers_qs(period=period, actor_college=actor_college).filter(
-            id=int(analysis_teacher_id)
+            id=int(analysis_teacher_id),
+            id__in=valid_teacher_ids,
         ).first()
         if not target_teacher:
             messages.error(request, "This faculty member is outside your report scope.")
             return redirect(redirect_url)
+
+    def _summary_teacher_ids():
+        if target_offering:
+            return [target_offering.teacher_id]
+        if target_teacher:
+            return [target_teacher.id]
+        return list(
+            _sentiment_feedback_qs(period=period, actor_college=actor_college)
+            .values_list("teacher_id", flat=True)
+            .distinct()
+        )
+
+    def _run_or_queue_comment_summaries(teacher_ids, empty_message):
+        if getattr(settings, "COMMENT_SUMMARIES_ASYNC", False):
+            if not teacher_ids:
+                messages.info(request, empty_message)
+                return
+            queued = queue_comment_summary_refresh(
+                period.id,
+                teacher_ids,
+                source=getattr(settings, "COMMENT_SUMMARY_BACKEND", "local"),
+            )
+            if queued:
+                messages.info(
+                    request,
+                    f"Comment summaries are generating in the background for {queued} faculty member(s).",
+                )
+            else:
+                messages.info(request, "Comment summaries are already updating in the background.")
+            return
+
+        result = refresh_comment_summaries(period.id, teacher_ids)
+        summaries_updated = result["summaries_updated"]
+        source_counts = result["source_counts"]
+        fallback_notes = result["fallback_notes"]
+        if summaries_updated:
+            gemini_count = int(source_counts.get("gemini") or 0)
+            local_count = int(source_counts.get("local") or 0)
+            if gemini_count and local_count:
+                messages.success(
+                    request,
+                    f"Comment summaries refreshed for {summaries_updated} faculty member(s): {gemini_count} Gemini, {local_count} local fallback.",
+                )
+            elif gemini_count:
+                messages.success(
+                    request,
+                    f"Comment summaries refreshed for {summaries_updated} faculty member(s) using Gemini.",
+                )
+            else:
+                messages.success(
+                    request,
+                    f"Comment summaries refreshed for {summaries_updated} faculty member(s) using the local fallback.",
+                )
+            for note in fallback_notes[:2]:
+                messages.warning(request, note)
+        else:
+            messages.info(request, empty_message)
+
+    if refresh_summaries_only:
+        _run_or_queue_comment_summaries(
+            _summary_teacher_ids(),
+            f"No comments found for {period.display_label}.",
+        )
+        return redirect(redirect_url)
 
     if target_offering:
         allow_incomplete = (request.POST.get("confirm_incomplete") or "").strip() == "1"
@@ -329,9 +413,13 @@ def admin_run_sentiment_analysis(request):
 
     pending_count = pending_qs.count()
     if not pending_count:
-        messages.info(request, f"No pending feedback found for {period.display_label}.")
+        _run_or_queue_comment_summaries(
+            _summary_teacher_ids(),
+            f"No pending feedback or comments found for {period.display_label}.",
+        )
         return redirect(redirect_url)
 
+    affected_teacher_ids = list(pending_qs.values_list("teacher_id", flat=True).distinct())
     updated = 0
     failed = 0
     for feedback in pending_qs.iterator(chunk_size=50):
@@ -355,6 +443,10 @@ def admin_run_sentiment_analysis(request):
         messages.success(
             request,
             f"Sentiment analysis completed{target_label} for {updated} feedback item(s) using {sentiment_backend_name()}.",
+        )
+        _run_or_queue_comment_summaries(
+            affected_teacher_ids,
+            f"No comments found for {period.display_label}.",
         )
     if failed:
         messages.error(request, f"{failed} feedback item(s) could not be analyzed. Please try again.")

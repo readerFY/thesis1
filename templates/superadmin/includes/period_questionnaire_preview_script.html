@@ -1,0 +1,16 @@
+<script>
+(() => {
+  const url = "{% url 'questionnaire_version_preview' 0 %}";
+  document.querySelectorAll('.js-questionnaire-select').forEach(select => {
+    const link = select.parentElement.querySelector('.js-questionnaire-preview');
+    if (!link) return;
+    const update = () => {
+      link.hidden = !select.value;
+      if (select.value) link.href = url.replace('/0/preview/', `/${encodeURIComponent(select.value)}/preview/`);
+      else link.removeAttribute('href');
+    };
+    select.addEventListener('change', update);
+    update();
+  });
+})();
+</script>

@@ -1,4 +1,4 @@
-﻿{% extends "superadmin/base_superadmin.html" %}
+{% extends "superadmin/base_superadmin.html" %}
 {% block title %}Add Evaluation Period | BISU TES{% endblock %}
 {% block content %}
 <div class="card mx-auto" style="max-width: 760px">
@@ -52,6 +52,8 @@
       {% endif %}
     </div>
 
+    {% include "superadmin/includes/period_questionnaires.html" %}
+
     <div style="margin-top: 10px">
       <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800">
         {{ form.is_open }} Mark this period as open now
@@ -71,5 +73,7 @@
     </div>
   </form>
 </div>
+{% include "superadmin/includes/period_questionnaire_preview_script.html" %}
+{% include "superadmin/includes/period_form_script.html" %}
 {% endblock %}
 

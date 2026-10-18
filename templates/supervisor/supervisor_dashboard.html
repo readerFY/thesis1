@@ -86,6 +86,18 @@
   .kpi:nth-child(4) {
     background: linear-gradient(135deg, #f2fff8 0%, #e6fff2 100%);
   }
+  a.kpi-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  a.kpi-link:hover,
+  a.kpi-link:focus-visible {
+    color: inherit;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+  }
   .faculty-card {
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -114,7 +126,8 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    min-height: 172px;
+    min-height: 132px;
+    padding: 42px 14px 14px;
   }
   .faculty-card h4 {
     margin: 0;
@@ -148,6 +161,62 @@
   .faculty-evaluation-card .approval-title-row h4 {
     font-size: 15px;
   }
+  .faculty-evaluation-head {
+    position: relative;
+    padding: 16px 86px 22px 14px;
+    background: linear-gradient(135deg, #f7eefb, #efe2f5);
+    color: #650060;
+  }
+  .faculty-evaluation-head h4 {
+    margin: 0;
+    color: #650060;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .faculty-evaluation-course {
+    margin: 7px 0 0;
+    color: #650060;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .faculty-evaluation-avatar {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% - 35px);
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #f7eefb;
+    box-shadow: 0 3px 10px rgba(31, 17, 50, 0.2);
+  }
+  .faculty-evaluation-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+  .faculty-evaluation-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: #81007b;
+  }
+  .faculty-evaluation-avatar-fallback[hidden],
+  .faculty-evaluation-photo[hidden] { display: none !important; }
+  .faculty-evaluation-avatar-fallback svg { width: 28px; height: 28px; }
   .approved-check-icon {
     display: inline-flex;
     align-items: center;
@@ -230,6 +299,19 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+  }
+
+  .submission-history-heading {
+    padding: 18px 22px;
+    border-radius: 16px 16px 0 0;
+    background: linear-gradient(135deg, #f4e4fb 0%, #e8cff4 100%);
+    color: #4f0a4d;
+  }
+
+  .submission-history-heading .section-title {
+    margin-bottom: 0;
+    color: #4f0a4d;
+    font-weight: 800;
   }
   .history-icon-btn {
     width: 34px;
@@ -568,6 +650,18 @@
       <div class="value">{{ pending_count }}</div>
     </div>
 
+    {% if supervisor_type == "dean" %}
+    <a
+      class="kpi card h-100 kpi-link"
+      href="{% url 'dean_report_approval_queue' %}?period={{ selected_period_id|urlencode }}"
+      aria-label="Open Report Approvals, {{ report_approval_count }} pending"
+    >
+      <div class="label">Report Approvals</div>
+      <div class="value">{{ report_approval_count }}</div>
+      <div class="hint">Pending dean review</div>
+    </a>
+    {% endif %}
+
     <div class="kpi card h-100">
       <div class="label">My Submissions</div>
       <div class="value">{{ submission_count }}</div>
@@ -589,14 +683,19 @@
     <div class="teacher-grid">
       {% for row in rows %}
       <div class="faculty-card faculty-evaluation-card card h-100">
-        <div class="subject-body">
-        <div class="approval-title-row">
+        <div class="faculty-evaluation-head">
           <h4>{{ row.teacher.get_full_name|default:row.teacher.username }}</h4>
+          <p class="faculty-evaluation-course">{{ row.course|default:"-" }}</p>
+          <div class="faculty-evaluation-avatar" {% if row.teacher.userprofile.profile_photo %}data-evaluation-faculty-avatar{% endif %}>
+            {% if row.teacher.userprofile.profile_photo %}
+            <img class="faculty-evaluation-photo" src="{{ row.teacher.userprofile.profile_photo.url }}" alt="Photo of {{ row.teacher.get_full_name|default:row.teacher.username }}" loading="lazy" />
+            <span class="faculty-evaluation-avatar-fallback" data-evaluation-avatar-fallback hidden aria-hidden="true"><i data-lucide="user-round"></i></span>
+            {% else %}
+            <span class="faculty-evaluation-avatar-fallback" aria-hidden="true"><i data-lucide="user-round"></i></span>
+            {% endif %}
+          </div>
         </div>
-        <div class="teacher-meta">
-          <div>Course: <b>{{ row.course|default:"-" }}</b></div>
-        </div>
-
+        <div class="subject-body">
         <div class="teacher-action-row">
           {% if period and period.is_open %}
           <a class="btn btn-primary" href="{% url 'supervisor_evaluate_teacher' row.teacher.id %}?period={{ period.id }}">Evaluate</a>
@@ -631,7 +730,7 @@
 
 {% if request.GET.view == 'history' %}
 <div class="card shadow-sm" id="submission-history">
-  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+  <div class="submission-history-heading d-flex justify-content-between align-items-center gap-2 flex-wrap">
     <h3 class="section-title">My Previous Submissions</h3>
     <span class="pill badge rounded-pill">{{ history_total_rows }} total</span>
   </div>
@@ -776,12 +875,7 @@
       </div>
 
       <div class="preview-report-section card">
-        <h4 class="preview-section-title">Qualitative Comments and Suggestions</h4>
-        <div id="preview-comment-filters" class="comment-filter-tabs is-hidden" aria-label="Filter comments by sentiment">
-          <button type="button" class="comment-filter-tab active" data-preview-comment-filter="all">All</button>
-          <button type="button" class="comment-filter-tab" data-preview-comment-filter="positive">Positive</button>
-          <button type="button" class="comment-filter-tab" data-preview-comment-filter="negative">Negative</button>
-        </div>
+        <h4 class="preview-section-title">Summarized Qualitative Comments and Suggestions</h4>
         <div id="preview-comments-list" class="preview-comments-list is-scrollable is-hidden"></div>
         <div id="preview-comments-empty" class="preview-hint">No comments available yet.</div>
       </div>
@@ -805,6 +899,18 @@
   </div>
 </div>
 <script>
+  document.querySelectorAll("[data-evaluation-faculty-avatar]").forEach(function (avatar) {
+    const photo = avatar.querySelector(".faculty-evaluation-photo");
+    const fallback = avatar.querySelector("[data-evaluation-avatar-fallback]");
+    if (!photo || !fallback) return;
+    const showFallback = function () {
+      photo.hidden = true;
+      fallback.hidden = false;
+    };
+    photo.addEventListener("error", showFallback, { once: true });
+    if (photo.complete && photo.naturalWidth === 0) showFallback();
+  });
+
   (function () {
     const modal = document.getElementById("report-preview-modal");
     if (!modal) return;
@@ -824,8 +930,6 @@
     const sentimentConfidenceNode = document.getElementById("preview-sentiment-confidence");
     const commentsList = document.getElementById("preview-comments-list");
     const commentsEmpty = document.getElementById("preview-comments-empty");
-    const commentFilters = document.getElementById("preview-comment-filters");
-    const commentFilterTabs = commentFilters ? Array.from(commentFilters.querySelectorAll(".comment-filter-tab")) : [];
     const developmentPlanNode = document.getElementById("preview-development-plan");
     const developmentPlanEmptyNode = document.getElementById("preview-development-plan-empty");
     const previewApproveForm = document.getElementById("preview-approve-form");
@@ -861,9 +965,6 @@
       if (previewApprovedPill) {
         previewApprovedPill.classList.add("is-hidden");
       }
-      if (commentFilters) {
-        commentFilters.classList.add("is-hidden");
-      }
     };
 
     const setErrorState = function (message) {
@@ -876,9 +977,6 @@
       }
       if (previewApprovedPill) {
         previewApprovedPill.classList.add("is-hidden");
-      }
-      if (commentFilters) {
-        commentFilters.classList.add("is-hidden");
       }
     };
 
@@ -905,46 +1003,6 @@
       if (approveNote) {
         approveNote.classList.add("is-hidden");
       }
-    };
-
-    const applyPreviewCommentFilter = function (filter) {
-      if (!commentsList) return;
-      const normalizedFilter = String(filter || "all").trim().toLowerCase();
-      const items = Array.from(commentsList.querySelectorAll("[data-comment-sentiment]"));
-      const emptyState = commentsList.querySelector(".js-preview-comment-filter-empty");
-      let visibleCount = 0;
-      items.forEach(function (item) {
-        const sentiment = String(item.dataset.commentSentiment || "other").trim().toLowerCase();
-        const isVisible = normalizedFilter === "all" || sentiment === normalizedFilter;
-        item.hidden = !isVisible;
-        if (isVisible) visibleCount += 1;
-      });
-      if (emptyState) {
-        emptyState.classList.toggle("is-hidden", visibleCount > 0);
-      }
-    };
-
-    commentFilterTabs.forEach(function (tab) {
-      tab.addEventListener("click", function () {
-        commentFilterTabs.forEach(function (item) {
-          item.classList.remove("active");
-        });
-        tab.classList.add("active");
-        applyPreviewCommentFilter(tab.dataset.previewCommentFilter || "all");
-      });
-    });
-
-    const resetPreviewCommentTabs = function () {
-      const labels = {
-        all: "All",
-        positive: "Positive",
-        negative: "Negative",
-      };
-      commentFilterTabs.forEach(function (tab) {
-        const filter = String(tab.dataset.previewCommentFilter || "all").trim().toLowerCase();
-        tab.textContent = labels[filter] || filter;
-        tab.classList.toggle("active", filter === "all");
-      });
     };
 
     const renderPreview = function (payload) {
@@ -1020,39 +1078,26 @@
       sentimentConfidenceNode.textContent =
         `Average sentiment confidence: ${Number(overallSentiment.avg_confidence || 0).toFixed(2)}`;
 
-      const comments = Array.isArray(payload.anonymous_comments_with_sentiment)
-        ? payload.anonymous_comments_with_sentiment
+      const comments = Array.isArray(payload.comment_summaries)
+        ? payload.comment_summaries
         : [];
       if (!comments.length) {
         commentsList.innerHTML = "";
         commentsList.classList.add("is-hidden");
         commentsEmpty.classList.remove("is-hidden");
-        if (commentFilters) {
-          commentFilters.classList.add("is-hidden");
-        }
       } else {
         const items = comments
           .map(function (comment) {
-            const text = typeof comment === "string" ? comment : comment.text || "";
-            const sentiment = String(typeof comment === "string" ? "other" : comment.sentiment || "other")
-              .trim()
-              .toLowerCase();
-            return `<li data-comment-sentiment="${escapeHtml(sentiment)}">${escapeHtml(text)}</li>`;
+            return `<li>${escapeHtml(comment)}</li>`;
           })
           .join("");
         commentsList.innerHTML = `
           <div class="preview-comment-group">
             <ul>${items}</ul>
           </div>
-          <div class="preview-hint is-hidden js-preview-comment-filter-empty">No comments found for this sentiment.</div>
         `;
         commentsList.classList.remove("is-hidden");
         commentsEmpty.classList.add("is-hidden");
-        if (commentFilters) {
-          commentFilters.classList.remove("is-hidden");
-          resetPreviewCommentTabs();
-        }
-        applyPreviewCommentFilter("all");
       }
 
       const developmentPlan = payload.development_plan || null;

@@ -5,6 +5,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from .models import (
     AcademicCurriculum,
@@ -19,6 +20,8 @@ from .models import (
     CourseOffering,
     UserProfile,
     QuestionnaireQuestion,
+    QuestionnaireVersion,
+    EvaluationPeriodQuestionnaire,
     primary_role_for_user,
     role_label,
     set_user_roles,
@@ -943,7 +946,26 @@ class CourseOfferingForm(forms.ModelForm):
         return obj
 
 
+class QuestionnaireVersionSelect(forms.Select):
+    def create_option(self, *args, **kwargs):
+        option = super().create_option(*args, **kwargs)
+        if option["value"] == "":
+            option["attrs"].update({"disabled": True, "hidden": True})
+        return option
+
+
 class EvaluationPeriodForm(forms.ModelForm):
+    student_questionnaire = forms.ModelChoiceField(
+        queryset=QuestionnaireVersion.objects.none(), label="Student Questionnaire (SET)",
+        widget=QuestionnaireVersionSelect(attrs={"class": "form-select js-questionnaire-select", "data-type": "student"}),
+        empty_label="Select a published SET version",
+    )
+    supervisor_questionnaire = forms.ModelChoiceField(
+        queryset=QuestionnaireVersion.objects.none(), label="Supervisor Questionnaire (SEF)",
+        widget=QuestionnaireVersionSelect(attrs={"class": "form-select js-questionnaire-select", "data-type": "supervisor"}),
+        empty_label="Select a published SEF version",
+    )
+
     ALLOWED_SEMESTER_CHOICES = (
         ("1st", "1st Semester"),
         ("2nd", "2nd Semester"),
@@ -956,11 +978,37 @@ class EvaluationPeriodForm(forms.ModelForm):
     academic_year = forms.CharField(
         required=True,
         max_length=9,
-        widget=forms.TextInput(attrs={"placeholder": "e.g. 2025-2026"}),
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. 2026-2027", "pattern": "[0-9]{4}-[0-9]{4}",
+            "minlength": 9, "maxlength": 9, "autocomplete": "off",
+            "class": "form-control js-academic-year",
+            "title": "Enter consecutive years, for example 2026-2027.",
+        }),
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            if name not in ("academic_year", "student_questionnaire", "supervisor_questionnaire"):
+                field.widget.attrs["class"] = "form-check-input" if name == "is_open" else ("form-select" if name == "semester" else "form-control")
+        assignments = list(self.instance.questionnaire_assignments.select_related("questionnaire_version")) if self.instance.pk else []
+        self.assignment_by_type = {a.evaluator_type: a for a in assignments}
+        self.questionnaires_locked = bool(self.instance.pk and (
+            self.instance.is_open or Feedback.objects.filter(period=self.instance).exists()
+        ))
+        for kind in ("student", "supervisor"):
+            field_name = f"{kind}_questionnaire"
+            assignment = self.assignment_by_type.get(kind)
+            field = self.fields[field_name]
+            field.label_from_instance = lambda version: version.title
+            if self.questionnaires_locked:
+                field.queryset = QuestionnaireVersion.objects.filter(pk=assignment.questionnaire_version_id) if assignment else QuestionnaireVersion.objects.none()
+                field.disabled = True
+                field.required = False
+            else:
+                field.queryset = QuestionnaireVersion.objects.filter(evaluator_type=kind, status="published").order_by("-version_number")
+            if assignment:
+                self.initial[field_name] = assignment.questionnaire_version_id
         # Evaluation periods are strictly semester-end cycles.
         self.fields["semester"].choices = self.ALLOWED_SEMESTER_CHOICES
         if getattr(self.instance, "pk", None):
@@ -999,11 +1047,11 @@ class EvaluationPeriodForm(forms.ModelForm):
         if not value:
             return value
 
-        if not re.fullmatch(r"\d{4}-\d{4}", value):
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{4}", value):
             raise ValidationError("Academic year must be in YYYY-YYYY format (e.g. 2025-2026).")
 
         start_year, end_year = value.split("-")
-        if int(end_year) != int(start_year) + 1:
+        if int(start_year) < 1000 or int(end_year) != int(start_year) + 1:
             raise ValidationError("Academic year must be consecutive (e.g. 2025-2026).")
 
         return value
@@ -1021,8 +1069,8 @@ class EvaluationPeriodForm(forms.ModelForm):
         if semester and semester not in dict(self.ALLOWED_SEMESTER_CHOICES):
             self.add_error("semester", "Only 1st and 2nd semester periods are allowed.")
 
-        if not academic_year:
-            self.add_error("academic_year", "Academic year is required (e.g. 2025-2026).")
+        if not academic_year and "academic_year" not in self.errors:
+            self.add_error("academic_year", "Academic year is required (e.g. 2026-2027).")
 
         if academic_year and semester in dict(self.ALLOWED_SEMESTER_CHOICES):
             duplicate_qs = EvaluationPeriod.objects.filter(
@@ -1038,9 +1086,34 @@ class EvaluationPeriodForm(forms.ModelForm):
                     f"{semester_label} period for AY {academic_year} already exists.",
                 )
 
+        from .view_helpers.questionnaires import questionnaire_version_errors
+        for kind in ("student", "supervisor"):
+            name = f"{kind}_questionnaire"
+            selected = cleaned_data.get(name)
+            if self.questionnaires_locked and name in self.data:
+                original = self.initial.get(name)
+                if str(self.data.get(name) or "") != str(original or ""):
+                    self.add_error(name, "Questionnaires cannot change while the period is open or after submissions exist.")
+            if selected and (not self.questionnaires_locked or cleaned_data.get("is_open")):
+                for error in questionnaire_version_errors(selected, kind):
+                    self.add_error(name, error)
+            if cleaned_data.get("is_open") and not selected and name not in self.errors:
+                self.add_error(name, "Select a published questionnaire before opening this period.")
         return cleaned_data
 
-    def save(self, commit=True):
+    @transaction.atomic
+    def save(self, commit=True, actor=None):
+        if not commit:
+            raise ValueError("Save the period and questionnaire assignments together with commit=True.")
+        if self.instance.pk:
+            current = EvaluationPeriod.objects.select_for_update().get(pk=self.instance.pk)
+            locked = current.is_open or Feedback.objects.filter(period=current).exists()
+            if locked:
+                current_ids = dict(current.questionnaire_assignments.values_list("evaluator_type", "questionnaire_version_id"))
+                for kind in ("student", "supervisor"):
+                    chosen = self.cleaned_data.get(f"{kind}_questionnaire")
+                    if (chosen.pk if chosen else None) != current_ids.get(kind):
+                        raise ValidationError("Questionnaire selections are locked. Reload the period and try again.")
         obj = super().save(commit=False)
         semester = (self.cleaned_data.get("semester") or "").strip()
         academic_year = (self.cleaned_data.get("academic_year") or "").strip()
@@ -1049,6 +1122,20 @@ class EvaluationPeriodForm(forms.ModelForm):
         obj.name = self._generated_period_name(semester, academic_year)
         if commit:
             obj.save()
+        for kind in ("student", "supervisor"):
+            version = self.cleaned_data.get(f"{kind}_questionnaire")
+            if version:
+                assignment = EvaluationPeriodQuestionnaire.objects.filter(evaluation_period=obj, evaluator_type=kind).first()
+                if not assignment:
+                    EvaluationPeriodQuestionnaire.objects.create(evaluation_period=obj, evaluator_type=kind,
+                        questionnaire_version=version, assigned_by=actor)
+                elif assignment.questionnaire_version_id != version.pk:
+                    assignment.questionnaire_version = version
+                    assignment.assigned_by = actor
+                    assignment.assigned_at = timezone.now()
+                    assignment.save(update_fields=["questionnaire_version", "assigned_by", "assigned_at"])
+        from .view_helpers.questionnaires import ensure_period_questionnaire_assignments
+        ensure_period_questionnaire_assignments(obj, actor)
         return obj
 
 

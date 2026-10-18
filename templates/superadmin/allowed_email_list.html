@@ -84,6 +84,138 @@
     width: min(700px, 100%);
   }
 
+  #resend-account-modal .edit-modal-card {
+    width: min(470px, 100%);
+    padding: 16px 18px;
+  }
+
+  #delete-authorized-email-modal .edit-modal-card {
+    width: min(470px, 100%);
+    padding: 16px 18px;
+  }
+
+  #resend-account-modal .edit-modal-head {
+    margin-bottom: 10px;
+  }
+
+  #resend-account-modal .resend-modal-header {
+    margin: -16px -18px 14px;
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 16px 16px 0 0;
+    background: #f7eefa;
+  }
+
+  #delete-authorized-email-modal .delete-modal-header {
+    margin: -16px -18px 14px;
+    padding: 11px 18px;
+    border-bottom: 1px solid rgba(129, 0, 123, 0.14);
+    border-radius: 16px 16px 0 0;
+    background: #f7eefa;
+  }
+
+  .resend-modal-title-group {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .resend-modal-title-icon {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--p);
+  }
+
+  .resend-modal-title-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .delete-modal-title-icon {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #fff;
+    color: #b42318;
+  }
+
+  .delete-modal-title-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  #delete-authorized-email-title {
+    color: #111827;
+    font-size: 21px;
+  }
+
+  .delete-confirm-message {
+    margin: 0 0 20px;
+    color: #111827;
+    line-height: 1.5;
+  }
+
+  .delete-modal-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .delete-modal-note svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    margin-top: 1px;
+  }
+
+  #resend-account-title {
+    color: #111827;
+    font-size: 21px;
+  }
+
+  .resend-confirm-message {
+    margin: 0 0 20px;
+    color: #111827;
+    line-height: 1.5;
+  }
+
+  .resend-password-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .resend-password-note svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    margin-top: 1px;
+  }
+
+  #resend-account-modal .edit-actions {
+    margin-top: 16px;
+  }
+
+  #delete-authorized-email-modal .edit-actions {
+    margin-top: 16px;
+  }
+
   .edit-modal-head {
     display: flex;
     align-items: center;
@@ -242,6 +374,119 @@
 
   #userManagementModal .modal-content {
     max-height: calc(100vh - 3.5rem);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+  }
+
+  #userManagementModal .modal-dialog {
+    width: calc(100% - 32px);
+    max-width: 640px;
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  #userManagementModal .modal-header {
+    padding: 16px;
+  }
+
+  #userManagementModal .modal-body {
+    padding: 16px;
+  }
+
+  #userManagementModal .modal-footer {
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 16px 16px;
+    border-top: 0;
+  }
+
+  #userManagementForm > .modal-body > .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+  }
+
+  #userManagementForm > .modal-body > .row > div {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  #userManagementForm > .modal-body > .row > .col-12 {
+    grid-column: 1 / -1;
+  }
+
+  #userManagementModal .form-label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  #userManagementModal .form-control,
+  #userManagementModal .form-select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  #userManagementModal .form-select {
+    font-size: 13px;
+  }
+
+  #userManagementModal .modal-body h6 {
+    color: #5a0056;
+    border-color: #dec7e2 !important;
+  }
+
+  @media (max-width: 575.98px) {
+    #userManagementForm > .modal-body > .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #userManagementForm > .modal-body > .row > .col-12 {
+      grid-column: 1;
+    }
+  }
+
+  #userManagementModal .user-management-modal-header {
+    position: relative;
+    border-bottom: 0;
+    border-radius: var(--bs-modal-border-radius) var(--bs-modal-border-radius) 0 0;
+    background: #f2e8f3;
+  }
+
+  #userManagementModal .user-management-modal-header > div {
+    padding-right: 42px;
+  }
+
+  #userManagementModal .user-management-modal-header .edit-modal-title,
+  #userManagementModal .user-management-modal-header .edit-modal-hint {
+    color: #5a0056;
+  }
+
+  #userManagementModal .user-management-modal-header .edit-modal-hint {
+    margin-bottom: 0;
+  }
+
+  #userManagementModal .user-management-modal-header .edit-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    color: #5a0056;
+    border-color: #dec7e2;
+    flex-shrink: 0;
+  }
+
+  #userManagementModal .user-management-modal-header .edit-modal-close:hover {
+    background: #e7d7ea;
   }
 
   #userManagementForm {
@@ -451,14 +696,29 @@
               {% if r.allowed_type == "student" and r.is_registered_live %}
               <form method="post" action="{% url 'allowed_email_resend_account' r.pk %}" class="m-0 js-resend-account-form">
                 {% csrf_token %}
-                <button class="icon-btn view" type="submit" title="Resend account details">
+                <button
+                  class="icon-btn view js-open-modal js-open-resend-modal"
+                  type="button"
+                  data-modal-target="resend-account-modal"
+                  data-recipient="{{ r.email|escape }}"
+                  title="Resend account details"
+                  aria-label="Resend account details to {{ r.email }}"
+                >
                   <i data-lucide="send"></i>
                 </button>
               </form>
               {% endif %}
-              <a class="icon-btn delete" href="{% url 'allowed_email_delete' r.pk %}" title="Delete">
+              <button
+                class="icon-btn delete js-open-modal js-open-delete-modal"
+                type="button"
+                data-modal-target="delete-authorized-email-modal"
+                data-delete-url="{% url 'allowed_email_delete' r.pk %}"
+                data-email="{{ r.email|escape }}"
+                title="Delete"
+                aria-label="Delete {{ r.email }}"
+              >
                 <i data-lucide="trash-2"></i>
-              </a>
+              </button>
             </div>
           </td>
         </tr>
@@ -587,22 +847,79 @@ secretary@bisu.edu.ph,admin</pre>
   </div>
 </div>
 
+<div class="edit-modal" id="delete-authorized-email-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-authorized-email-title">
+    <div class="edit-modal-head delete-modal-header">
+      <div class="resend-modal-title-group">
+        <span class="delete-modal-title-icon" aria-hidden="true"><i data-lucide="trash-2"></i></span>
+        <h3 class="edit-modal-title" id="delete-authorized-email-title">Delete User Record?</h3>
+      </div>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+
+    <p class="delete-confirm-message">
+      Remove the authorized email entry for
+      <span class="fw-semibold text-break" id="delete-authorized-email-value" aria-live="polite"></span>?
+    </p>
+
+    <p class="delete-modal-note">
+      <i data-lucide="info" aria-hidden="true"></i>
+      <span>A registered account and its data will remain in the system.</span>
+    </p>
+
+    <form method="post" id="delete-authorized-email-form">
+      {% csrf_token %}
+      <div class="edit-actions">
+        <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+        <button class="btn btn-danger" type="submit">Delete Record</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="edit-modal" id="resend-account-modal" aria-hidden="true">
+  <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="resend-account-title">
+    <div class="edit-modal-head resend-modal-header">
+      <div class="resend-modal-title-group">
+        <span class="resend-modal-title-icon" aria-hidden="true"><i data-lucide="key-round"></i></span>
+        <h3 class="edit-modal-title" id="resend-account-title">Resend Login Credentials?</h3>
+      </div>
+      <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
+    </div>
+
+    <p class="resend-confirm-message">
+      Generate a new temporary password and send the login credentials to
+      <span class="fw-semibold text-break" id="resend-account-recipient" aria-live="polite"></span>?
+    </p>
+
+    <p class="resend-password-note">
+      <i data-lucide="info" aria-hidden="true"></i>
+      <span>The student's current password will be replaced, even if email delivery fails.</span>
+    </p>
+
+    <div class="edit-actions">
+      <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirm-resend-account-button">Resend Credentials</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal fade" id="userManagementModal" tabindex="-1" aria-labelledby="userManagementModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <form method="post" id="userManagementForm" class="js-user-management-form">
         {% csrf_token %}
-        <div class="modal-header">
+        <div class="modal-header user-management-modal-header">
           <div>
-            <h5 class="modal-title text-primary fw-bold" id="userManagementModalLabel">User Information</h5>
-            <div class="small text-secondary" id="userManagementModalHint">Review user registration and profile details.</div>
+            <h5 class="modal-title fw-bold edit-modal-title" id="userManagementModalLabel">User Information</h5>
+            <div class="small edit-modal-hint" id="userManagementModalHint">Review user registration and profile details.</div>
           </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="edit-modal-close" data-bs-dismiss="modal" aria-label="Close">&times;</button>
         </div>
         <div class="modal-body">
           <div class="row g-3">
             <div class="col-12">
-              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Account Information</h6>
+              <h6 class="fw-bold border-bottom pb-2 mb-0">Account Information</h6>
             </div>
             <div class="col-md-6 col-xl-4">
               <label class="form-label" for="um-email">Email</label>
@@ -638,7 +955,7 @@ secretary@bisu.edu.ph,admin</pre>
             </div>
 
             <div class="col-12 mt-4">
-              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Personal Information</h6>
+              <h6 class="fw-bold border-bottom pb-2 mb-0">Personal Information</h6>
             </div>
             <div class="col-md-4">
               <label class="form-label" for="um-first-name">First Name</label>
@@ -654,7 +971,7 @@ secretary@bisu.edu.ph,admin</pre>
             </div>
 
             <div class="col-12 mt-4 js-role-field js-institution-field">
-              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Institutional Information</h6>
+              <h6 class="fw-bold border-bottom pb-2 mb-0">Institutional Information</h6>
             </div>
             <div class="col-md-4 js-role-field js-institution-field">
               <label class="form-label" for="um-college">College</label>
@@ -679,7 +996,7 @@ secretary@bisu.edu.ph,admin</pre>
             </div>
 
             <div class="col-12 mt-4 js-role-field js-assignment-heading">
-              <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">Assignment Information</h6>
+              <h6 class="fw-bold border-bottom pb-2 mb-0">Assignment Information</h6>
             </div>
             <div class="col-md-4 js-role-field js-student-field">
               <label class="form-label" for="um-student-id">Student ID</label>
@@ -702,7 +1019,6 @@ secretary@bisu.edu.ph,admin</pre>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-primary" id="userManagementEditButton">Edit</button>
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="userManagementCloseButton">Close</button>
           <button type="button" class="btn btn-outline-secondary d-none" id="userManagementCancelButton">Cancel</button>
           <button type="submit" class="btn btn-primary d-none" id="userManagementSaveButton">Save Changes</button>
         </div>
@@ -841,6 +1157,16 @@ secretary@bisu.edu.ph,admin</pre>
       });
     });
 
+    document.querySelectorAll(".js-open-delete-modal").forEach((button) => {
+      button.addEventListener("click", function () {
+        const form = document.getElementById("delete-authorized-email-form");
+        const email = document.getElementById("delete-authorized-email-value");
+        if (!form || !email) return;
+        form.action = button.dataset.deleteUrl || "";
+        email.textContent = button.dataset.email || "this authorized email";
+      });
+    });
+
     modals.forEach((modal) => {
       modal.addEventListener("click", function (event) {
         if (event.target === modal) {
@@ -874,7 +1200,6 @@ secretary@bisu.edu.ph,admin</pre>
     const title = document.getElementById("userManagementModalLabel");
     const hint = document.getElementById("userManagementModalHint");
     const editButton = document.getElementById("userManagementEditButton");
-    const closeButton = document.getElementById("userManagementCloseButton");
     const cancelButton = document.getElementById("userManagementCancelButton");
     const saveButton = document.getElementById("userManagementSaveButton");
 
@@ -1039,7 +1364,7 @@ secretary@bisu.edu.ph,admin</pre>
         hint.textContent = isEdit ? "Update authorized email and account details." : "Review user registration and profile details.";
       }
 
-      Array.from(form.querySelectorAll("input, select")).forEach((field) => {
+      Object.values(fields).forEach((field) => {
         field.disabled = true;
       });
       fields.registeredStatus.disabled = true;
@@ -1067,7 +1392,6 @@ secretary@bisu.edu.ph,admin</pre>
       fields.lastName.required = fields.username.required;
 
       editButton.classList.toggle("d-none", isEdit || !canEdit);
-      closeButton.classList.toggle("d-none", isEdit);
       cancelButton.classList.toggle("d-none", !isEdit);
       saveButton.classList.toggle("d-none", !isEdit);
     };
@@ -1133,14 +1457,35 @@ secretary@bisu.edu.ph,admin</pre>
     initializeUserManagementModal();
   }
 
-  document.querySelectorAll(".js-resend-account-form").forEach((form) => {
-    form.addEventListener("submit", function (event) {
-      const ok = window.confirm("Resend account details? This will reset the student's temporary password.");
-      if (!ok) {
-        event.preventDefault();
+  let activeResendForm = null;
+  const resendRecipient = document.getElementById("resend-account-recipient");
+  const confirmResendButton = document.getElementById("confirm-resend-account-button");
+
+  document.querySelectorAll(".js-open-resend-modal").forEach((button) => {
+    button.addEventListener("click", function () {
+      activeResendForm = button.closest(".js-resend-account-form");
+      if (resendRecipient) {
+        resendRecipient.textContent = button.dataset.recipient || "Student's registered email";
+      }
+      if (confirmResendButton) {
+        confirmResendButton.disabled = false;
+        confirmResendButton.textContent = "Resend Credentials";
       }
     });
   });
+
+  if (confirmResendButton) {
+    confirmResendButton.addEventListener("click", function () {
+      if (!activeResendForm) return;
+      confirmResendButton.disabled = true;
+      confirmResendButton.textContent = "Sending...";
+      if (typeof activeResendForm.requestSubmit === "function") {
+        activeResendForm.requestSubmit();
+      } else {
+        activeResendForm.submit();
+      }
+    });
+  }
 </script>
 {% endblock %}
 
