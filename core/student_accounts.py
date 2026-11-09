@@ -64,7 +64,7 @@ def _send_emailjs_account_email(full_name, username, student_email, temporary_pa
     try:
         validate_email(student_email)
     except ValidationError as exc:
-        raise ValueError("The student's registered email address is invalid; no email was sent.") from exc
+        raise ValueError("The registered email address is invalid; no email was sent.") from exc
     login_parts = urlparse(login_url)
     if login_parts.scheme not in {"http", "https"} or not login_parts.netloc:
         raise ValueError("SYSTEM_BASE_URL must provide an absolute login URL for EmailJS emails.")
@@ -131,7 +131,7 @@ def _send_emailjs_account_email(full_name, username, student_email, temporary_pa
                 if name in exc.response.headers
             }
             logger.warning(
-                "EmailJS rejected student account email: status=%s headers=%s response=%s",
+                "EmailJS rejected account email: status=%s headers=%s response=%s",
                 exc.response.status_code,
                 diagnostic_headers,
                 response_body[:300] or "<empty>",
@@ -256,6 +256,41 @@ def send_student_account_email(user, temporary_password, request=None):
         user.email,
         temporary_password,
         _student_account_login_url(request),
+    )
+
+
+def send_user_account_email(user, temporary_password, request=None):
+    """Send generic login credentials for a newly created non-student account."""
+    login_url = _student_account_login_url(request)
+    delivery_mode = getattr(settings, "EMAIL_DELIVERY_MODE", "file").strip().lower()
+    if delivery_mode == "emailjs":
+        _send_emailjs_account_email(
+            user.get_full_name(),
+            user.username,
+            user.email,
+            temporary_password,
+            login_url,
+        )
+        return
+    if delivery_mode != "file":
+        raise ValueError("EMAIL_DELIVERY_MODE must be 'file' or 'emailjs'.")
+
+    message = (
+        f"Hello {user.get_full_name() or user.username},\n\n"
+        "Your BISU Teacher Evaluation System account has been created.\n\n"
+        f"Login: {login_url}\n"
+        f"Username: {user.username}\n"
+        f"Email: {user.email}\n"
+        f"Temporary password: {temporary_password}\n\n"
+        "Please change your password after logging in.\n"
+    )
+    send_mail(
+        "BISU TES account details",
+        message,
+        getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@localhost"),
+        [user.email],
+        fail_silently=False,
+        connection=_local_student_email_connection(),
     )
 
 

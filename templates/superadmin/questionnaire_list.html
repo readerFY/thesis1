@@ -1,4 +1,4 @@
-{% extends "superadmin/base_superadmin.html" %} {% block title %}Questionnaire | BISU TES{% endblock %} {% block content %}
+{% extends questionnaire_base_template|default:"superadmin/base_superadmin.html" %} {% block title %}Questionnaire | BISU TES{% endblock %} {% block content %}
 <style>
   .questionnaire-heading {
     margin: 0 0 10px;
@@ -255,6 +255,7 @@
   <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
     <div>
       <h2 class="questionnaire-heading">Questionnaire</h2>
+      <div class="muted small mt-1">Published questionnaires are shared across colleges. Superadmin selects the questionnaire versions used for each evaluation period.</div>
       <div class="muted">
         {{ questionnaire_version.title }} · {{ questionnaire_version.get_status_display }}
       </div>
@@ -294,7 +295,7 @@
     <input type="hidden" name="type" value="{{ current_type }}" />
     <label class="edit-label" for="questionnaire-version-select">Version</label>
     <div class="version-picker-row">
-    <select class="form-select" id="questionnaire-version-select" name="version" onchange="this.form.submit()">
+    <select class="form-select" id="questionnaire-version-select" name="version" data-submit-on-change>
       {% if questionnaire_version.status == "draft" %}
       <option value="{{ questionnaire_version.pk }}" selected>{{ questionnaire_version.title }} - Draft</option>
       {% endif %}
@@ -336,7 +337,6 @@
           <th>Verification Guide</th>
           {% endif %}
           <th>Status</th>
-          <th>Updated</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -360,7 +360,6 @@
             </span>
             {% endif %}
           </td>
-          <td>{{ r.updated_at }}</td>
           <td>
             <div style="display: flex; gap: 6px">
               {% if can_edit_questionnaire %}
@@ -388,7 +387,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="{% if current_type == 'supervisor' %}7{% else %}6{% endif %}" class="text-secondary">No questionnaire items yet.</td>
+          <td colspan="{% if current_type == 'supervisor' %}6{% else %}5{% endif %}" class="text-secondary">No questionnaire items yet.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -745,7 +744,7 @@
 {% endfor %}
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const openButtons = Array.from(document.querySelectorAll(".js-open-edit"));
     const modals = Array.from(document.querySelectorAll(".edit-modal"));

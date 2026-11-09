@@ -297,7 +297,7 @@
       <div class="faculty-search-box">
         <input type="text" name="q" value="{{ q }}" placeholder="Search faculty name..." />
       </div>
-      <select class="faculty-course-filter" name="course" onchange="this.form.submit()">
+      <select class="faculty-course-filter" name="course" data-submit-on-change>
         <option value="" {% if not course_filter %}selected{% endif %}>All Courses</option>
         {% for course in course_options %}
         <option value="{{ course.id }}" {% if course_filter == course.id|stringformat:"s" %}selected{% endif %}>

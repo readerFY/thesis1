@@ -1,4 +1,4 @@
-<script>
+<script nonce="{{ csp_nonce }}">
 (() => {
   const url = "{% url 'questionnaire_version_preview' 0 %}";
   document.querySelectorAll('.js-questionnaire-select').forEach(select => {

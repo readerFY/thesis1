@@ -1,4 +1,12 @@
 (function () {
+  // Delegated handler also supports filters inserted after the page loads.
+  document.addEventListener("change", function (event) {
+    const select = event.target.closest("select[data-submit-on-change]");
+    if (select && select.form) {
+      select.form.requestSubmit();
+    }
+  });
+
   function addClasses(selector, classes) {
     document.querySelectorAll(selector).forEach(function (element) {
       element.classList.add.apply(element.classList, classes);

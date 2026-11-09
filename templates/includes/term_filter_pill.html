@@ -6,7 +6,7 @@
   <input type="hidden" name="teacher" value="{{ selected_teacher.id }}" />
   {% endif %}
   <span>{{ term_filter_label|default:"Period:" }}</span>
-  <select class="form-select form-select-sm" name="period" onchange="this.form.submit()">
+  <select class="form-select form-select-sm" name="period" data-submit-on-change>
     {% if period_filter_options %}
     {% for p in period_filter_options %}
     <option value="{{ p.id }}" {% if period_filter_selected_id == p.id|stringformat:'s' or selected_period_id == p.id|stringformat:'s' %}selected{% endif %}>

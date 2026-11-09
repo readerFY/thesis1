@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>No Role | BISU TES</title>
     {% include "includes/bootstrap5_assets.html" %}
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script nonce="{{ csp_nonce }}" src="https://unpkg.com/lucide@latest"></script>
     <style>
       :root {
         --bisu-purple: #81007b;
@@ -78,7 +78,7 @@
       </section>
     </main>
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
       document.addEventListener("DOMContentLoaded", function () {
         if (window.lucide) {
           lucide.createIcons();

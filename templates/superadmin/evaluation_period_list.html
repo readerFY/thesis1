@@ -308,8 +308,8 @@
             {% endif %}
           </td>
           <td>
-            <div>SET: {% if r.student_questionnaire_version %}<a class="period-questionnaire-link" href="{% url 'questionnaire_list' %}?type=student&amp;version={{ r.student_questionnaire_version.pk }}">{{ r.student_questionnaire_version.title }} (v{{ r.student_questionnaire_version.version_number }})</a>{% else %}<span class="text-danger">Not assigned</span>{% endif %}</div>
-            <div>SEF: {% if r.supervisor_questionnaire_version %}<a class="period-questionnaire-link" href="{% url 'questionnaire_list' %}?type=supervisor&amp;version={{ r.supervisor_questionnaire_version.pk }}">{{ r.supervisor_questionnaire_version.title }} (v{{ r.supervisor_questionnaire_version.version_number }})</a>{% else %}<span class="text-danger">Not assigned</span>{% endif %}</div>
+            <div>SET: {% if r.student_questionnaire_version %}<a class="period-questionnaire-link" href="{% url 'questionnaire_list' %}?type=student&amp;version={{ r.student_questionnaire_version.pk }}">{{ r.student_questionnaire_version.title }}</a>{% else %}<span class="text-danger">Not assigned</span>{% endif %}</div>
+            <div>SEF: {% if r.supervisor_questionnaire_version %}<a class="period-questionnaire-link" href="{% url 'questionnaire_list' %}?type=supervisor&amp;version={{ r.supervisor_questionnaire_version.pk }}">{{ r.supervisor_questionnaire_version.title }}</a>{% else %}<span class="text-danger">Not assigned</span>{% endif %}</div>
           </td>
           <td>
             {% if r.is_open %}
@@ -461,7 +461,7 @@
 </div>
 {% endfor %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
     const modals = Array.from(document.querySelectorAll(".edit-modal"));
@@ -514,7 +514,7 @@
 {% include "superadmin/includes/period_form_script.html" %}
 {% if open_period_modal %}
 {{ open_period_modal|json_script:"open-period-modal" }}
-<script>
+<script nonce="{{ csp_nonce }}">
 (() => {
   const modal = document.getElementById(JSON.parse(document.getElementById('open-period-modal').textContent));
   if (!modal) return;

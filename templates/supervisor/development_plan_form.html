@@ -388,7 +388,7 @@
   </form>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".annex-d-form textarea").forEach(function (textarea) {
       textarea.classList.add("form-control");

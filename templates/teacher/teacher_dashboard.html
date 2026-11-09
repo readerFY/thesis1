@@ -483,7 +483,7 @@ BISU TES{% endblock %} {% block content %}
 {{ performance_trend_set_values|json_script:"teacher-performance-trend-set-values" }}
 {{ performance_trend_sef_values|json_script:"teacher-performance-trend-sef-values" }}
 {{ performance_trend_overall_values|json_script:"teacher-performance-trend-overall-values" }}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const shell = document.querySelector(".comment-scroll-shell");
     if (!shell || shell.classList.contains("is-single")) return;
@@ -505,8 +505,8 @@ BISU TES{% endblock %} {% block content %}
     window.addEventListener("resize", setReadableCommentSpeed);
   })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     if (typeof Chart === "undefined") return;
 

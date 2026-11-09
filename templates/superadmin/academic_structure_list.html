@@ -56,5 +56,5 @@
   </div>
 </section>
 <dialog class="academic-modal" id="academic-modal" aria-labelledby="academic-modal-title"><div id="academic-modal-content"></div></dialog>
-<script defer src="{% static 'core/js/academic_structure.js' %}"></script>
+<script nonce="{{ csp_nonce }}" defer src="{% static 'core/js/academic_structure.js' %}"></script>
 {% endblock %}

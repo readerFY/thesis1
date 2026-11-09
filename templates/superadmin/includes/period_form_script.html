@@ -1,4 +1,4 @@
-<script>
+<script nonce="{{ csp_nonce }}">
 (() => {
   document.querySelectorAll('.js-academic-year').forEach(input => {
     const error = input.closest('[data-period-field]')?.querySelector('.js-period-error');

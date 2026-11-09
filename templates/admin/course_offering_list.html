@@ -1292,7 +1292,7 @@
     {% endfor %}
   {% endfor %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const scrollStorageKey = "courseOfferingScrollPosition";
     const scrollMaxAgeMs = 2 * 60 * 1000;

@@ -674,7 +674,6 @@
                 data-role="{{ r.allowed_type|default:''|escape }}"
                 data-role-label="{{ r.get_allowed_type_display|default:''|escape }}"
                 data-supervisor-type="{{ r.user_supervisor_type|default:''|escape }}"
-                data-username="{{ r.user_username|default:''|escape }}"
                 data-first-name="{{ r.user_first_name|default:''|escape }}"
                 data-middle-name="{{ r.user_middle_name|default:''|escape }}"
                 data-last-name="{{ r.user_last_name|default:''|escape }}"
@@ -693,7 +692,7 @@
               >
                 <i data-lucide="eye"></i>
               </button>
-              {% if r.allowed_type == "student" and r.is_registered_live %}
+              {% if r.is_registered_live %}
               <form method="post" action="{% url 'allowed_email_resend_account' r.pk %}" class="m-0 js-resend-account-form">
                 {% csrf_token %}
                 <button
@@ -894,7 +893,7 @@ secretary@bisu.edu.ph,admin</pre>
 
     <p class="resend-password-note">
       <i data-lucide="info" aria-hidden="true"></i>
-      <span>The student's current password will be replaced, even if email delivery fails.</span>
+      <span>The account's current password will be replaced, even if email delivery fails.</span>
     </p>
 
     <div class="edit-actions">
@@ -919,6 +918,30 @@ secretary@bisu.edu.ph,admin</pre>
         <div class="modal-body">
           <div class="row g-3">
             <div class="col-12">
+              <h6 class="fw-bold border-bottom pb-2 mb-0">Personal Information</h6>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-first-name">First Name</label>
+              <input class="form-control" id="um-first-name" type="text" name="first_name" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-middle-name">Middle Name</label>
+              <input class="form-control" id="um-middle-name" type="text" name="middle_name" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="um-last-name">Last Name</label>
+              <input class="form-control" id="um-last-name" type="text" name="last_name" />
+            </div>
+
+            <div class="col-md-4 js-role-field js-student-field">
+              <label class="form-label" for="um-student-id">Student ID</label>
+              <input class="form-control" id="um-student-id" type="text" name="student_id" />
+            </div>
+            <div class="col-md-4 js-role-field js-faculty-field">
+              <label class="form-label" for="um-faculty-id">Faculty ID</label>
+              <input class="form-control" id="um-faculty-id" type="text" name="faculty_id" />
+            </div>
+            <div class="col-12 mt-4">
               <h6 class="fw-bold border-bottom pb-2 mb-0">Account Information</h6>
             </div>
             <div class="col-md-6 col-xl-4">
@@ -941,10 +964,6 @@ secretary@bisu.edu.ph,admin</pre>
               <label class="form-label" for="um-registered-at">Registered At</label>
               <input class="form-control" id="um-registered-at" type="text" readonly disabled />
             </div>
-            <div class="col-md-6 col-xl-4">
-              <label class="form-label" for="um-username">Username</label>
-              <input class="form-control" id="um-username" type="text" name="username" />
-            </div>
             <div class="col-md-6 col-xl-4 js-role-field js-supervisor-field">
               <label class="form-label" for="um-supervisor-type">Supervisor Type</label>
               <select class="form-select" id="um-supervisor-type" name="supervisor_type">
@@ -952,22 +971,6 @@ secretary@bisu.edu.ph,admin</pre>
                 <option value="chairperson">Chairperson</option>
                 <option value="dean">Dean</option>
               </select>
-            </div>
-
-            <div class="col-12 mt-4">
-              <h6 class="fw-bold border-bottom pb-2 mb-0">Personal Information</h6>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label" for="um-first-name">First Name</label>
-              <input class="form-control" id="um-first-name" type="text" name="first_name" />
-            </div>
-            <div class="col-md-4">
-              <label class="form-label" for="um-middle-name">Middle Name</label>
-              <input class="form-control" id="um-middle-name" type="text" name="middle_name" />
-            </div>
-            <div class="col-md-4">
-              <label class="form-label" for="um-last-name">Last Name</label>
-              <input class="form-control" id="um-last-name" type="text" name="last_name" />
             </div>
 
             <div class="col-12 mt-4 js-role-field js-institution-field">
@@ -998,14 +1001,7 @@ secretary@bisu.edu.ph,admin</pre>
             <div class="col-12 mt-4 js-role-field js-assignment-heading">
               <h6 class="fw-bold border-bottom pb-2 mb-0">Assignment Information</h6>
             </div>
-            <div class="col-md-4 js-role-field js-student-field">
-              <label class="form-label" for="um-student-id">Student ID</label>
-              <input class="form-control" id="um-student-id" type="text" name="student_id" />
-            </div>
-            <div class="col-md-4 js-role-field js-faculty-field">
-              <label class="form-label" for="um-faculty-id">Faculty ID</label>
-              <input class="form-control" id="um-faculty-id" type="text" name="faculty_id" />
-            </div>
+
             <div class="col-md-4 js-role-field js-faculty-field">
               <label class="form-label" for="um-faculty-rank">Faculty Rank</label>
               <select id="um-faculty-rank" class="form-select" name="faculty_rank">
@@ -1026,7 +1022,7 @@ secretary@bisu.edu.ph,admin</pre>
     </div>
   </div>
 </div>
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const openButtons = Array.from(document.querySelectorAll(".js-open-modal"));
     const modals = Array.from(document.querySelectorAll(".edit-modal"));
@@ -1208,7 +1204,6 @@ secretary@bisu.edu.ph,admin</pre>
       role: document.getElementById("um-role"),
       registeredStatus: document.getElementById("um-registered-status"),
       registeredAt: document.getElementById("um-registered-at"),
-      username: document.getElementById("um-username"),
       supervisorType: document.getElementById("um-supervisor-type"),
       firstName: document.getElementById("um-first-name"),
       middleName: document.getElementById("um-middle-name"),
@@ -1338,7 +1333,7 @@ secretary@bisu.edu.ph,admin</pre>
         node.classList.toggle("d-none", role !== "supervisor");
       });
       form.querySelectorAll(".js-assignment-heading").forEach((node) => {
-        node.classList.toggle("d-none", !isStudent && !isFacultyRole);
+        node.classList.toggle("d-none", !isFacultyRole);
       });
     };
 
@@ -1359,7 +1354,7 @@ secretary@bisu.edu.ph,admin</pre>
       } else if (isEdit && !isRegistered && role === "student") {
         hint.textContent = "This email is not yet registered. Only Email and Role can be edited until the user signs up.";
       } else if (isEdit && !isRegistered) {
-        hint.textContent = "No linked account yet. Set Username, First Name, and Last Name to create an account for this role.";
+        hint.textContent = "No linked account yet. Set First Name and Last Name to create an account for this role.";
       } else {
         hint.textContent = isEdit ? "Update authorized email and account details." : "Review user registration and profile details.";
       }
@@ -1373,7 +1368,6 @@ secretary@bisu.edu.ph,admin</pre>
       if (isEdit) {
         fields.email.disabled = false;
         fields.role.disabled = false;
-        fields.username.disabled = lockUnregisteredStudentProfile;
         fields.firstName.disabled = lockUnregisteredStudentProfile;
         fields.middleName.disabled = lockUnregisteredStudentProfile;
         fields.lastName.disabled = lockUnregisteredStudentProfile;
@@ -1387,9 +1381,9 @@ secretary@bisu.edu.ph,admin</pre>
       }
 
       fields.supervisorType.required = isEdit && role === "supervisor";
-      fields.username.required = isEdit && !isRegistered && ["teacher", "admin", "supervisor", "superadmin"].includes(role);
-      fields.firstName.required = fields.username.required;
-      fields.lastName.required = fields.username.required;
+      const needsAccountDetails = isEdit && !isRegistered && ["teacher", "admin", "supervisor", "superadmin"].includes(role);
+      fields.firstName.required = needsAccountDetails;
+      fields.lastName.required = needsAccountDetails;
 
       editButton.classList.toggle("d-none", isEdit || !canEdit);
       cancelButton.classList.toggle("d-none", !isEdit);
@@ -1402,7 +1396,6 @@ secretary@bisu.edu.ph,admin</pre>
       fields.role.value = data.role || "";
       fields.registeredStatus.value = data.isRegistered === "1" ? "Registered" : "Not Registered";
       fields.registeredAt.value = data.registeredAt || "-";
-      fields.username.value = data.username || "";
       fields.supervisorType.value = data.supervisorType || "";
       fields.firstName.value = data.firstName || "";
       fields.middleName.value = data.middleName || "";

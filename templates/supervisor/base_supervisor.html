@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script nonce="{{ csp_nonce }}" src="https://unpkg.com/lucide@latest"></script>
     {% include "includes/bootstrap5_assets.html" %}
 
     <style>
@@ -684,6 +684,6 @@
       </div>
     </div>
 
-    <script defer src="{% static 'core/js/app_shell.js' %}"></script>
+    <script nonce="{{ csp_nonce }}" defer src="{% static 'core/js/app_shell.js' %}"></script>
   </body>
 </html>

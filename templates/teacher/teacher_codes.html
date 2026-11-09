@@ -330,7 +330,7 @@
       {% endif %}
       <div class="assigned-class-filter">
         <label for="assigned-course-filter">Course</label>
-        <select class="form-select form-select-sm" id="assigned-course-filter" name="course" onchange="this.form.submit()">
+        <select class="form-select form-select-sm" id="assigned-course-filter" name="course" data-submit-on-change>
           <option value="">All Courses</option>
           {% for course in course_filter_options %}
           <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:'s' %}selected{% endif %}>
@@ -341,7 +341,7 @@
       </div>
       <div class="assigned-class-filter">
         <label for="assigned-year-level-filter">Year Level</label>
-        <select class="form-select form-select-sm" id="assigned-year-level-filter" name="year_level" onchange="this.form.submit()">
+        <select class="form-select form-select-sm" id="assigned-year-level-filter" name="year_level" data-submit-on-change>
           <option value="">All Year Levels</option>
           {% for year_level in year_level_filter_options %}
           <option value="{{ year_level }}" {% if selected_year_level == year_level %}selected{% endif %}>
@@ -578,7 +578,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   document.addEventListener("DOMContentLoaded", function () {
     const previewModal = document.getElementById("studentImportPreviewModal");
     if (previewModal && window.bootstrap) {
@@ -587,7 +587,7 @@
   });
 </script>
 {% endif %}
-<script>
+<script nonce="{{ csp_nonce }}">
   document.addEventListener("DOMContentLoaded", function () {
     const importForm = document.querySelector(".js-confirm-student-import");
     if (importForm) {

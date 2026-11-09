@@ -7,7 +7,7 @@
 
   {% if not registered_user %}
   <div class="msg" style="margin-top: 12px; border-color: #fbbf24; background: #fffbeb">
-    This email is not yet registered. Only <b>Email</b> and <b>Role</b> can be edited until the user signs up.
+    This email is not yet registered. For supported roles, complete the personal and account information to create the account.
   </div>
   {% endif %}
 
@@ -18,82 +18,75 @@
     <div class="muted" style="color: #b91c1c; margin-bottom: 10px">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <div class="row">
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Email</label>
-        {{ form.email }}
-        {% if form.email.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.email.errors }}</div>
-        {% endif %}
-      </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Role</label>
-        {{ form.allowed_type }}
-        {% if form.allowed_type.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.allowed_type.errors }}</div>
-        {% endif %}
-      </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Supervisor Type</label>
-        {{ form.supervisor_type }}
-        {% if form.supervisor_type.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.supervisor_type.errors }}</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="row" style="margin-top: 10px">
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Username</label>
-        {{ form.username }}
-        {% if form.username.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.username.errors }}</div>
-        {% endif %}
-      </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">First Name</label>
+    <h6 class="fw-bold border-bottom pb-2 mt-3">Personal Information</h6>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.first_name.id_for_label }}">First Name</label>
         {{ form.first_name }}
-        {% if form.first_name.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.first_name.errors }}</div>
-        {% endif %}
+        <div class="text-danger small">{{ form.first_name.errors }}</div>
       </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Middle Name</label>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.middle_name.id_for_label }}">Middle Name</label>
         {{ form.middle_name }}
-        {% if form.middle_name.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.middle_name.errors }}</div>
-        {% endif %}
+        <div class="text-danger small">{{ form.middle_name.errors }}</div>
       </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Last Name</label>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last Name</label>
         {{ form.last_name }}
-        {% if form.last_name.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.last_name.errors }}</div>
-        {% endif %}
+        <div class="text-danger small">{{ form.last_name.errors }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.student_id.id_for_label }}">Student ID</label>
+        {{ form.student_id }}
+        <div class="text-danger small">{{ form.student_id.errors }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.faculty_id.id_for_label }}">Faculty ID</label>
+        {{ form.faculty_id }}
+        <div class="text-danger small">{{ form.faculty_id.errors }}</div>
       </div>
     </div>
 
-    <div class="row" style="margin-top: 10px">
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">College</label>
+    <h6 class="fw-bold border-bottom pb-2 mt-3">Account Information</h6>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
+        {{ form.email }}
+        <div class="text-danger small">{{ form.email.errors }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.allowed_type.id_for_label }}">Role</label>
+        {{ form.allowed_type }}
+        <div class="text-danger small">{{ form.allowed_type.errors }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.supervisor_type.id_for_label }}">Supervisor Type</label>
+        {{ form.supervisor_type }}
+        <div class="text-danger small">{{ form.supervisor_type.errors }}</div>
+      </div>
+    </div>
+
+    <h6 class="fw-bold border-bottom pb-2 mt-3">Institutional Information</h6>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.college.id_for_label }}">College</label>
         {{ form.college }}
-        {% if form.college.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.college.errors }}</div>
-        {% endif %}
+        <div class="text-danger small">{{ form.college.errors }}</div>
       </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Department</label>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.department.id_for_label }}">Department</label>
         {{ form.department }}
-        {% if form.department.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.department.errors }}</div>
-        {% endif %}
+        <div class="text-danger small">{{ form.department.errors }}</div>
       </div>
-      <div style="flex: 1; min-width: 250px">
-        <label class="muted" style="font-weight: 900; text-transform: uppercase; font-size: 12px">Course</label>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.course.id_for_label }}">Course</label>
         {{ form.course }}
-        {% if form.course.errors %}
-        <div class="muted" style="color: #b91c1c">{{ form.course.errors }}</div>
-        {% endif %}
+        <div class="text-danger small">{{ form.course.errors }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="{{ form.faculty_rank.id_for_label }}">Faculty Rank</label>
+        {{ form.faculty_rank }}
+        <div class="text-danger small">{{ form.faculty_rank.errors }}</div>
       </div>
     </div>
 
@@ -104,7 +97,7 @@
   </form>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const collegeSelect = document.getElementById("id_college");
     const departmentSelect = document.getElementById("id_department");

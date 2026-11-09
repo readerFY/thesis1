@@ -26,6 +26,7 @@ from .models import (
     role_label,
     set_user_roles,
 )
+from .student_accounts import make_temporary_password
 
 
 MAX_CSV_UPLOAD_SIZE = 2 * 1024 * 1024
@@ -154,6 +155,7 @@ class AllowedEmailAdminEditForm(forms.Form):
         self.profile = profile
         self.restricted_college = restricted_college
         self.created_user = None
+        self.created_temporary_password = ""
 
         initial = kwargs.get("initial", {})
         if allowed:
@@ -191,6 +193,11 @@ class AllowedEmailAdminEditForm(forms.Form):
 
         if allowed_type_choices is not None:
             self.fields["allowed_type"].choices = list(allowed_type_choices)
+
+        # Usernames are managed by the account, not this management form.
+        self.fields["username"].widget = forms.HiddenInput()
+        if self.user:
+            self.fields["username"].disabled = True
 
         if self.restricted_college:
             self.fields["college"].queryset = AcademicCollege.objects.filter(
@@ -249,7 +256,7 @@ class AllowedEmailAdminEditForm(forms.Form):
         if not self.user:
             can_provision_account = requested_role in self.PROVISIONABLE_ROLES
             if can_provision_account:
-                self.fields["username"].required = True
+                self.fields["username"].required = False
             else:
                 for field_name in ("username", "first_name", "middle_name", "last_name"):
                     self.fields[field_name].disabled = True
@@ -275,21 +282,20 @@ class AllowedEmailAdminEditForm(forms.Form):
         return email
 
     def clean_username(self):
-        username = (self.cleaned_data.get("username") or "").strip()
-        if not self.user:
-            requested_role = (self.data.get("allowed_type") or "").strip().lower()
-            if requested_role not in self.PROVISIONABLE_ROLES:
-                return username
-            if not username:
-                raise ValidationError("Username is required to create a user account.")
-            if User.objects.filter(username__iexact=username).exists():
-                raise ValidationError("This username is already used by another user.")
-            return username
-        if not username:
-            raise ValidationError("Username is required for registered accounts.")
-        if User.objects.exclude(id=self.user.id).filter(username__iexact=username).exists():
-            raise ValidationError("This username is already used by another user.")
-        return username
+        if self.user:
+            return self.user.username
+        requested_role = (self.data.get("allowed_type") or "").strip().lower()
+        if requested_role not in self.PROVISIONABLE_ROLES:
+            return ""
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        # Reserve room for suffixes and keep supported username characters.
+        base = re.sub(r"[^\w.@+-]", "", email.split("@", 1)[0])[:130] or "user"
+        candidate = base
+        suffix = 2
+        while User.objects.filter(username__iexact=candidate).exists():
+            candidate = f"{base}_{suffix}"
+            suffix += 1
+        return candidate
 
     def clean_student_id(self):
         student_id = (self.cleaned_data.get("student_id") or "").strip()
@@ -390,13 +396,14 @@ class AllowedEmailAdminEditForm(forms.Form):
             else:
                 role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 if role in self.PROVISIONABLE_ROLES:
+                    temporary_password = make_temporary_password()
                     new_user = User.objects.create(
                         username=self.cleaned_data["username"],
                         email=self.cleaned_data["email"],
                         first_name=(self.cleaned_data.get("first_name") or "").strip(),
                         last_name=(self.cleaned_data.get("last_name") or "").strip(),
                     )
-                    new_user.set_unusable_password()
+                    new_user.set_password(temporary_password)
                     new_user.save(update_fields=["password"])
 
                     profile, _ = UserProfile.objects.get_or_create(user=new_user)
@@ -427,6 +434,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                     self.allowed.save(update_fields=["is_registered"])
                     self.user = new_user
                     self.created_user = new_user
+                    self.created_temporary_password = temporary_password
 
         return self.allowed
 

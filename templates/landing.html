@@ -591,7 +591,6 @@
                 BISU-FES uses role-based dashboards so each user sees the
                 tools appropriate to their responsibilities.
               </p>
-              <a class="btn btn-bisu-outline" href="{% url 'signup_student' %}">Student Registration</a>
             </div>
             <div class="col-lg-8">
               <div class="row g-4">
@@ -657,7 +656,6 @@
             <h2 class="h6 text-white fw-bold">System</h2>
             <ul class="list-unstyled d-grid gap-2 mb-0">
               <li><a href="{% url 'login' %}">Login</a></li>
-              <li><a href="{% url 'signup_student' %}">Student Registration</a></li>
             </ul>
           </div>
         </div>
@@ -668,7 +666,7 @@
         </div>
       </div>
     </footer>
-    <script>
+    <script nonce="{{ csp_nonce }}">
       document.documentElement.classList.add("scroll-reveal-ready");
 
       document.addEventListener("DOMContentLoaded", function () {

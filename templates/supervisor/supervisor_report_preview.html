@@ -354,7 +354,7 @@
     {% endif %}
   </div>
 </div>
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const tabs = Array.from(document.querySelectorAll(".comment-filter-tab"));
     const items = Array.from(document.querySelectorAll(".js-comment-item"));

@@ -26,7 +26,25 @@ from .view_helpers.questionnaires import (
     latest_published_questionnaire_version,
     next_questionnaire_version_number,
 )
-from .view_helpers.roles import is_superadmin_role as _is_superadmin_role
+from .view_helpers.roles import (
+    is_secretary_role as _is_secretary_role,
+    is_superadmin_role as _is_superadmin_role,
+)
+
+
+def _can_manage_questionnaires(user):
+    return _is_superadmin_role(user) or _is_secretary_role(user)
+
+
+def _can_manage_draft(user, version):
+    if _is_superadmin_role(user):
+        return True
+    return bool(
+        _is_secretary_role(user)
+        and version
+        and version.status == "draft"
+        and version.created_by_id == user.pk
+    )
 
 
 def _upsert_questionnaire_set(evaluator_type, records, default_section_descriptions=None, version=None):
@@ -168,8 +186,8 @@ def questionnaire_version_preview(request, pk):
 
 @login_required
 def questionnaire_list(request):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
 
     evaluator_type = (request.GET.get("type") or "student").strip().lower()
     valid_types = {"student", "supervisor"}
@@ -197,6 +215,8 @@ def questionnaire_list(request):
             evaluator_type=evaluator_type,
             status="draft",
         ).first()
+        if active_draft and not _can_manage_draft(request.user, active_draft):
+            active_draft = None
         if active_draft:
             draft_rows = list(
                 QuestionnaireQuestion.objects.filter(
@@ -227,7 +247,13 @@ def questionnaire_list(request):
             "questionnaire_versions": versions,
             "published_template_versions": versions,
             "can_edit_questionnaire": version.status == "draft",
-            "can_delete_questionnaire_version": _questionnaire_version_can_delete(version),
+            "can_delete_questionnaire_version": _is_superadmin_role(request.user) and _questionnaire_version_can_delete(version),
+            "questionnaire_base_template": (
+                "superadmin/base_superadmin.html"
+                if _is_superadmin_role(request.user)
+                else "admin/base_admin.html"
+            ),
+            "is_secretary_questionnaire_view": _is_secretary_role(request.user),
             "active_draft": active_draft,
             "draft_rows": draft_rows,
             "open_draft_modal": request.GET.get("open_draft") == "1",
@@ -270,8 +296,8 @@ def questionnaire_load_cmo_defaults(request):
 
 @login_required
 def questionnaire_add(request):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
 
     initial_type = (request.GET.get("type") or "student").strip().lower()
     if initial_type not in {"student", "supervisor"}:
@@ -297,6 +323,8 @@ def questionnaire_add(request):
         if version.status != "draft":
             messages.error(request, "Published questionnaire versions are locked. Create a new draft before editing.")
             return redirect(_version_redirect(version))
+        if not _can_manage_draft(request.user, version):
+            raise PermissionDenied("You can only edit a draft questionnaire that you created.")
         obj.created_by = request.user
         obj.evaluator_type = version.evaluator_type
         obj.questionnaire_version = version
@@ -338,17 +366,24 @@ def questionnaire_add(request):
         {
             "active": "questionnaire",
             "form": form,
+            "questionnaire_base_template": (
+                "superadmin/base_superadmin.html"
+                if _is_superadmin_role(request.user)
+                else "admin/base_admin.html"
+            ),
         },
     )
 
 
 @login_required
 def questionnaire_edit(request, pk):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
 
     obj = get_object_or_404(QuestionnaireQuestion, pk=pk)
     version = obj.questionnaire_version
+    if not _can_manage_draft(request.user, version):
+        raise PermissionDenied("You can only edit a draft questionnaire that you created.")
     if version and version.status != "draft":
         messages.error(request, "Published questionnaire versions are locked. Create a new draft before editing.")
         return redirect(_version_redirect(version))
@@ -378,17 +413,24 @@ def questionnaire_edit(request, pk):
             "active": "questionnaire",
             "form": form,
             "question": obj,
+            "questionnaire_base_template": (
+                "superadmin/base_superadmin.html"
+                if _is_superadmin_role(request.user)
+                else "admin/base_admin.html"
+            ),
         },
     )
 
 
 @login_required
 def questionnaire_delete(request, pk):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
 
     obj = get_object_or_404(QuestionnaireQuestion, pk=pk)
     version = obj.questionnaire_version
+    if not _can_manage_draft(request.user, version):
+        raise PermissionDenied("You can only delete questions from a draft questionnaire that you created.")
     if version and version.status != "draft":
         messages.error(request, "Published questionnaire versions are locked. Create a new draft before deleting questions.")
         return redirect(_version_redirect(version))
@@ -420,18 +462,25 @@ def questionnaire_delete(request, pk):
         {
             "active": "questionnaire",
             "object": obj,
+            "questionnaire_base_template": (
+                "superadmin/base_superadmin.html"
+                if _is_superadmin_role(request.user)
+                else "admin/base_admin.html"
+            ),
         },
     )
 
 
 @login_required
 def questionnaire_version_duplicate(request, pk):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
     source = get_object_or_404(QuestionnaireVersion, pk=pk)
+    if _is_secretary_role(request.user) and source.status != "published":
+        raise PermissionDenied("Secretaries can only create drafts from published questionnaires.")
     draft = duplicate_questionnaire_version(source, actor=request.user)
     messages.success(request, f"{source.title} was duplicated as {draft.title}.")
     return redirect(_version_redirect(draft))
@@ -439,8 +488,8 @@ def questionnaire_version_duplicate(request, pk):
 
 @login_required
 def questionnaire_version_create(request):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
@@ -489,8 +538,8 @@ def _unfinished_questionnaire_draft(request, evaluator_type):
 
 @login_required
 def questionnaire_version_cancel_draft(request, pk):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
@@ -499,6 +548,8 @@ def questionnaire_version_cancel_draft(request, pk):
     if version.status != "draft":
         messages.error(request, "Only draft questionnaire versions can be cancelled.")
         return redirect(_version_redirect(version))
+    if not _can_manage_draft(request.user, version):
+        raise PermissionDenied("You can only cancel a draft questionnaire that you created.")
 
     fallback = latest_published_questionnaire_version(evaluator_type)
     try:
@@ -551,12 +602,14 @@ def questionnaire_version_delete(request, pk):
 
 @login_required
 def questionnaire_version_publish(request, pk):
-    if not _is_superadmin_role(request.user):
-        raise PermissionDenied("Only superadmin can manage questionnaires.")
+    if not _can_manage_questionnaires(request.user):
+        raise PermissionDenied("Only Superadmin and Secretaries can manage questionnaires.")
     if request.method != "POST":
         return redirect("questionnaire_list")
 
     version = get_object_or_404(QuestionnaireVersion, pk=pk)
+    if not _can_manage_draft(request.user, version):
+        raise PermissionDenied("You can only publish a draft questionnaire that you created.")
     if version.status != "draft":
         messages.info(request, "Only draft questionnaire versions can be published.")
         return redirect(_version_redirect(version))

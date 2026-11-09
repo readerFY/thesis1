@@ -819,7 +819,7 @@
 </div>
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const buttons = Array.from(document.querySelectorAll(".js-period-closed-info"));
     let activeNote = null;
@@ -946,7 +946,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("[data-instructor-avatar]").forEach(function (avatar) {
       const photo = avatar.querySelector(".instructor-avatar-image");

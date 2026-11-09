@@ -255,7 +255,12 @@ def supervisor_dashboard(request):
         key=lambda item: (item["submitted_at"] is not None, item["submitted_at"] or datetime.min),
         reverse=True,
     )
-    latest_submission = submission_history[0] if submission_history else None
+    current_period_submissions = [
+        item
+        for item in submission_history
+        if period and item["period"] and item["period"].id == period.id
+    ]
+    latest_submission = current_period_submissions[0] if current_period_submissions else None
 
     pending_pagination = _paginate(request, pending_rows, page_param="pending_page")
     history_pagination = _paginate(request, submission_history, page_param="history_page")
@@ -276,7 +281,7 @@ def supervisor_dashboard(request):
             "pending_rows": pending_pagination["rows"],
             "assigned_count": len(rows),
             "pending_count": pending_pagination["total_rows"],
-            "submission_count": len(submission_history),
+            "submission_count": len(current_period_submissions),
             "report_approval_count": report_approval_count,
             "latest_submission": latest_submission,
             "submission_history": history_pagination["rows"],

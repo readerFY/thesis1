@@ -204,7 +204,7 @@
     {% endif %}
   </section>
 </div>
-<script>
+<script nonce="{{ csp_nonce }}">
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("[data-annex-faculty-avatar]").forEach(function (avatar) {
       const photo = avatar.querySelector(".annex-faculty-photo");

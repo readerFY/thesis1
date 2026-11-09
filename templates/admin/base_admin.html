@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script nonce="{{ csp_nonce }}" src="https://unpkg.com/lucide@latest"></script>
     {% include "includes/bootstrap5_assets.html" %}
 
     <style>
@@ -438,6 +438,10 @@
             <i data-lucide="file-down" class="nav-icon"></i>
             <span class="nav-label">Faculty Reports</span>
           </a>
+          <a href="{% url 'questionnaire_list' %}" class="nav-link {% if active == 'questionnaire' %}active{% endif %}">
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span class="nav-label">Questionnaire</span>
+          </a>
         </nav>
 
         <div class="border-top mt-3 pt-3">
@@ -498,6 +502,10 @@
             <i data-lucide="file-down" class="nav-icon"></i>
             <span>Faculty Reports</span>
           </a>
+          <a href="{% url 'questionnaire_list' %}" class="nav-link {% if active == 'questionnaire' %}active{% endif %}">
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span>Questionnaire</span>
+          </a>
           <a href="{% url 'user_profile' %}" class="nav-link {% if active == 'profile' %}active{% endif %}">
             <i data-lucide="user" class="nav-icon"></i>
             <span>My Profile</span>
@@ -513,6 +521,6 @@
       </div>
     </div>
 
-    <script defer src="{% static 'core/js/app_shell.js' %}"></script>
+    <script nonce="{{ csp_nonce }}" defer src="{% static 'core/js/app_shell.js' %}"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 <form method="get" class="period-chip badge rounded-pill m-0">
   <span>{{ period_filter_label|default:"Period:" }}</span>
-  <select class="form-select form-select-sm" name="{{ period_filter_name|default:'period' }}" onchange="this.form.submit()">
+  <select class="form-select form-select-sm" name="{{ period_filter_name|default:'period' }}" data-submit-on-change>
     {% if period_filter_options %}
     {% for p in period_filter_options %}
     <option value="{{ p.id }}" {% if period_filter_selected_id == p.id|stringformat:'s' %}selected{% endif %}>

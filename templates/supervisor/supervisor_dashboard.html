@@ -898,7 +898,7 @@
     </div>
   </div>
 </div>
-<script>
+<script nonce="{{ csp_nonce }}">
   document.querySelectorAll("[data-evaluation-faculty-avatar]").forEach(function (avatar) {
     const photo = avatar.querySelector(".faculty-evaluation-photo");
     const fallback = avatar.querySelector("[data-evaluation-avatar-fallback]");

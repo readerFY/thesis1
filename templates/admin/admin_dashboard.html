@@ -399,8 +399,8 @@ TES{% endblock %} {% block content %}
 {{ top_faculty_chart_labels|json_script:"top-faculty-chart-labels" }}
 {{ top_faculty_chart_values|json_script:"top-faculty-chart-values" }}
 {{ top_faculty_chart_responses|json_script:"top-faculty-chart-responses" }}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     if (typeof Chart === "undefined") return;
 

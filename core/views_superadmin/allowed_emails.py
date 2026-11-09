@@ -17,7 +17,11 @@ from ..models import (
     UserProfile,
     user_has_role,
 )
-from ..student_accounts import make_temporary_password, send_student_account_email
+from ..student_accounts import (
+    make_temporary_password,
+    send_student_account_email,
+    send_user_account_email,
+)
 from ..view_helpers.pagination import paginate as _paginate
 from ..view_helpers.roles import is_superadmin_role as _is_superadmin_role, role_of
 
@@ -302,7 +306,22 @@ def allowed_email_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         if getattr(form, "created_user", None):
-            messages.success(request, "Authorized email updated and user account created successfully.")
+            try:
+                send_user_account_email(
+                    form.created_user,
+                    form.created_temporary_password,
+                    request=request,
+                )
+            except Exception:
+                messages.warning(
+                    request,
+                    "The account was created, but its credentials could not be emailed. Check the email configuration, then use Resend Credentials.",
+                )
+            else:
+                messages.success(
+                    request,
+                    f"Account created and login credentials sent to {form.created_user.email}.",
+                )
         elif matched_user:
             messages.success(request, "Authorized email and user profile updated successfully.")
         else:
@@ -334,8 +353,9 @@ def allowed_email_resend_account(request, pk):
     user = User.objects.filter(email__iexact=(obj.email or "").strip()).select_related("userprofile").first()
     profile = getattr(user, "userprofile", None) if user else None
 
-    if obj.allowed_type != "student" or not user or not user_has_role(user, "student"):
-        messages.error(request, "Account details can only be resent for registered student accounts.")
+    provisionable_roles = {"student", "teacher", "admin", "supervisor", "superadmin"}
+    if obj.allowed_type not in provisionable_roles or not user or not user_has_role(user, obj.allowed_type):
+        messages.error(request, "Account details can only be resent for registered user accounts.")
         return redirect("allowed_email_list")
 
     if actor_role == "admin":
@@ -349,7 +369,10 @@ def allowed_email_resend_account(request, pk):
     user.save(update_fields=["password"])
 
     try:
-        send_student_account_email(user, temporary_password, request=request)
+        if obj.allowed_type == "student":
+            send_student_account_email(user, temporary_password, request=request)
+        else:
+            send_user_account_email(user, temporary_password, request=request)
     except Exception as exc:
         messages.error(request, f"Password was reset, but the email could not be sent: {exc}")
     else:
