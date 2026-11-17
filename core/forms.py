@@ -2,7 +2,8 @@ import re
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -27,6 +28,9 @@ from .models import (
     set_user_roles,
 )
 from .student_accounts import make_temporary_password
+
+
+User = get_user_model()
 
 
 MAX_CSV_UPLOAD_SIZE = 2 * 1024 * 1024
@@ -175,11 +179,12 @@ class AllowedEmailAdminEditForm(forms.Form):
             selected_college = profile.college
             selected_department = profile.department
             selected_course = profile.course
-            initial.setdefault("middle_name", (profile.middle_name or "").strip())
             initial.setdefault("student_id", (profile.student_id or "").strip())
             initial.setdefault("faculty_id", (profile.faculty_id or "").strip())
             initial.setdefault("supervisor_type", (profile.supervisor_type or "").strip())
             initial.setdefault("faculty_rank", (profile.faculty_rank or "").strip())
+        if user:
+            initial.setdefault("middle_name", (user.middle_name or "").strip())
 
         if selected_college:
             initial.setdefault("college", selected_college)
@@ -365,11 +370,11 @@ class AllowedEmailAdminEditForm(forms.Form):
                 self.user.email = self.cleaned_data["email"]
                 self.user.username = self.cleaned_data["username"]
                 self.user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+                self.user.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
                 self.user.last_name = (self.cleaned_data.get("last_name") or "").strip()
-                self.user.save(update_fields=["email", "username", "first_name", "last_name"])
+                self.user.save(update_fields=["email", "username", "first_name", "middle_name", "last_name"])
 
                 profile, _ = UserProfile.objects.get_or_create(user=self.user)
-                profile.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
                 selected_role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 profile.student_id = self.cleaned_data.get("student_id", "") if selected_role == "student" else None
                 profile.faculty_id = self.cleaned_data.get("faculty_id", "") if selected_role in {"teacher", "supervisor"} else None
@@ -392,7 +397,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                     profile.college = None
                     profile.department = None
                     profile.course = None
-                profile.save(update_fields=["middle_name", "student_id", "faculty_id", "supervisor_type", "college", "department", "course", "faculty_rank"])
+                profile.save(update_fields=["student_id", "faculty_id", "supervisor_type", "college", "department", "course", "faculty_rank"])
             else:
                 role = (self.cleaned_data.get("allowed_type") or "").strip().lower()
                 if role in self.PROVISIONABLE_ROLES:
@@ -401,13 +406,13 @@ class AllowedEmailAdminEditForm(forms.Form):
                         username=self.cleaned_data["username"],
                         email=self.cleaned_data["email"],
                         first_name=(self.cleaned_data.get("first_name") or "").strip(),
+                        middle_name=(self.cleaned_data.get("middle_name") or "").strip(),
                         last_name=(self.cleaned_data.get("last_name") or "").strip(),
                     )
                     new_user.set_password(temporary_password)
                     new_user.save(update_fields=["password"])
 
                     profile, _ = UserProfile.objects.get_or_create(user=new_user)
-                    profile.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
                     profile.student_id = None
                     profile.faculty_id = self.cleaned_data.get("faculty_id", "") if role in {"teacher", "supervisor"} else None
                     profile.supervisor_type = self.cleaned_data.get("supervisor_type", "") if role == "supervisor" else ""
@@ -428,7 +433,7 @@ class AllowedEmailAdminEditForm(forms.Form):
                         profile.college = None
                         profile.department = None
                         profile.course = None
-                    profile.save(update_fields=["middle_name", "student_id", "faculty_id", "supervisor_type", "college", "department", "course", "faculty_rank"])
+                    profile.save(update_fields=["student_id", "faculty_id", "supervisor_type", "college", "department", "course", "faculty_rank"])
 
                     self.allowed.is_registered = True
                     self.allowed.save(update_fields=["is_registered"])
@@ -1202,10 +1207,9 @@ class UserProfileUpdateForm(forms.Form):
         if user:
             initial.setdefault("username", user.username)
             initial.setdefault("first_name", user.first_name)
+            initial.setdefault("middle_name", (user.middle_name or "").strip())
             initial.setdefault("last_name", user.last_name)
             initial.setdefault("email", user.email)
-        if profile:
-            initial.setdefault("middle_name", (profile.middle_name or "").strip())
         if role_display:
             initial["role"] = role_display
         elif user:
@@ -1246,13 +1250,11 @@ class UserProfileUpdateForm(forms.Form):
 
     def save(self):
         self.user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+        self.user.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
         self.user.last_name = (self.cleaned_data.get("last_name") or "").strip()
         self.user.username = self.cleaned_data.get("username")
         self.user.email = self.cleaned_data.get("email")
-        self.user.save(update_fields=["first_name", "last_name", "username", "email"])
-        if self.profile:
-            self.profile.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
-            self.profile.save(update_fields=["middle_name"])
+        self.user.save(update_fields=["first_name", "middle_name", "last_name", "username", "email"])
         return self.user
 
 
@@ -1491,6 +1493,7 @@ class SignUpForm(forms.ModelForm):
         user = super().save(commit=False)
         user.email = self.cleaned_data["email"].strip().lower()
         user.first_name = (self.cleaned_data.get("first_name") or "").strip()
+        user.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
         user.last_name = (self.cleaned_data.get("last_name") or "").strip()
         user.set_password(self.cleaned_data["password1"])
 
@@ -1500,7 +1503,6 @@ class SignUpForm(forms.ModelForm):
             allowed = AllowedEmail.objects.get(email__iexact=user.email)
 
             profile, _ = UserProfile.objects.get_or_create(user=user)
-            profile.middle_name = (self.cleaned_data.get("middle_name") or "").strip()
             assigned_role = (allowed.allowed_type or "").strip().lower()
             profile.supervisor_type = ""
             if assigned_role == "student":

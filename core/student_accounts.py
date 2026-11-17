@@ -9,7 +9,8 @@ from urllib.parse import urljoin, urlparse
 import httpx
 
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage, send_mail
 from django.core.mail.backends.filebased import EmailBackend as FileEmailBackend
@@ -18,6 +19,9 @@ from django.core.mail.backends.smtp import EmailBackend as SMTPEmailBackend
 
 from .models import AllowedEmail, UserProfile, assign_user_role
 from .student_email_tasks import queue_student_account_email
+
+
+User = get_user_model()
 
 
 BISU_EMAIL_DOMAIN = "bisu.edu.ph"

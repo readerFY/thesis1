@@ -8,7 +8,8 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.db import connection, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -40,6 +41,9 @@ from core.views import (
     _teacher_available_periods,
     _teacher_code_overview,
 )
+
+
+User = get_user_model()
 
 
 STUDENT_IMPORT_PREVIEW_SESSION_KEY = "teacher_student_import_preview"

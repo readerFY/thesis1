@@ -2,7 +2,8 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.db import IntegrityError
 from django.db.models import Q
 from django.http import JsonResponse
@@ -29,6 +30,9 @@ from core.views_secretary.workload import (
     _admin_workload_teachers_qs,
     _import_faculty_workload_for_period,
 )
+
+
+User = get_user_model()
 
 
 def _academic_year_sort_value(*args, **kwargs):

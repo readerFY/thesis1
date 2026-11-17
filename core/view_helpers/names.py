@@ -16,11 +16,10 @@ def formal_full_name(first_name="", middle_name="", last_name="", fallback=""):
 def formal_user_full_name(user, fallback_username=True):
     if not user:
         return ""
-    profile = getattr(user, "userprofile", None)
     fallback = (user.username or "").strip() if fallback_username else ""
     return formal_full_name(
         user.first_name,
-        getattr(profile, "middle_name", ""),
+        getattr(user, "middle_name", ""),
         user.last_name,
         fallback=fallback,
     )

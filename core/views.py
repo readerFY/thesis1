@@ -14,7 +14,8 @@ from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.db.models.deletion import ProtectedError
@@ -23,6 +24,9 @@ from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
+
+
+User = get_user_model()
 
 try:
     from PIL import Image

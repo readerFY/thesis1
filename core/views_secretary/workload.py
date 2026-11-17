@@ -4,7 +4,8 @@ import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import redirect, render
@@ -18,6 +19,9 @@ from core.view_helpers.periods import (
     sort_periods as _sort_periods,
 )
 from core.view_helpers.roles import is_secretary_role as _is_secretary_role
+
+
+User = get_user_model()
 
 
 def _admin_actor_college(*args, **kwargs):

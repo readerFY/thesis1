@@ -3,7 +3,8 @@ import io
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,6 +25,9 @@ from ..student_accounts import (
 )
 from ..view_helpers.pagination import paginate as _paginate
 from ..view_helpers.roles import is_superadmin_role as _is_superadmin_role, role_of
+
+
+User = get_user_model()
 
 
 @login_required
@@ -184,7 +188,7 @@ def allowed_email_list(request):
         row.is_registered_live = bool(matched_user)
         row.user_username = matched_user.username if matched_user else ""
         row.user_first_name = matched_user.first_name if matched_user else ""
-        row.user_middle_name = matched_profile.middle_name if matched_profile and matched_profile.middle_name else ""
+        row.user_middle_name = matched_user.middle_name if matched_user and matched_user.middle_name else ""
         row.user_last_name = matched_user.last_name if matched_user else ""
         row.user_registered_at = matched_user.date_joined if matched_user else None
         row.user_college = matched_profile.college.name if matched_profile and matched_profile.college else ""
@@ -405,14 +409,54 @@ def allowed_email_delete(request, pk):
             return redirect("allowed_email_list")
 
     if request.method == "POST":
-        obj.delete()
-        messages.success(request, "Authorized email deleted successfully.")
+        with transaction.atomic():
+            # Serialize account deactivation decisions across active superadmins.
+            active_superadmin_ids = list(
+                User.objects.select_for_update()
+                .filter(is_active=True)
+                .filter(Q(is_superuser=True) | Q(role_assignments__role__role_name="superadmin"))
+                .order_by("pk")
+                .values_list("pk", flat=True)
+                .distinct()
+            )
+            obj = get_object_or_404(AllowedEmail.objects.select_for_update(), pk=pk)
+            matches = list(
+                User.objects.select_for_update()
+                .filter(email__iexact=(obj.email or "").strip())
+                .order_by("pk")[:2]
+            )
+            if len(matches) > 1:
+                messages.error(request, "Multiple accounts use this email. Resolve the duplicate before deactivating an account.")
+                return redirect("allowed_email_list")
+            matched_user = matches[0] if matches else None
+            if matched_user:
+                if matched_user.pk == request.user.pk:
+                    messages.error(request, "You cannot deactivate your own account.")
+                    return redirect("allowed_email_list")
+                if matched_user.pk in active_superadmin_ids and len(active_superadmin_ids) <= 1:
+                    messages.error(request, "The last active superadmin cannot be deactivated.")
+                    return redirect("allowed_email_list")
+                if matched_user.is_active:
+                    matched_user.is_active = False
+                    matched_user.save(update_fields=["is_active"])
+                    messages.success(request, "Account deactivated. Its profile, evaluations, and reports have been preserved.")
+                else:
+                    messages.info(request, "This account is already deactivated.")
+                # Keep the authorization linked to the existing account so that
+                # deactivation cannot make its email available for registration.
+                if not obj.is_registered:
+                    obj.is_registered = True
+                    obj.save(update_fields=["is_registered"])
+            else:
+                obj.delete()
+                messages.success(request, "Unused authorized email removed successfully.")
         return redirect("allowed_email_list")
 
     return render(request, _admin_template_for_request(request, "allowed_email_delete.html"),
         {
             "active": "allowed",
             "object": obj,
+            "registered_user": matched_user,
         },
     )
 

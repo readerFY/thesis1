@@ -1,8 +1,7 @@
-﻿{% extends "superadmin/base_superadmin.html" %} {% block title %}Delete Authorized
-Email{%endblock %} {% block content %}
+﻿{% extends "superadmin/base_superadmin.html" %} {% block title %}{% if registered_user %}Deactivate Account{% else %}Remove Authorized Email{% endif %}{%endblock %} {% block content %}
 <div class="card mx-auto" style="max-width: 500px">
-  <h2>Delete Confirmation</h2>
-  <p class="muted">Are you sure you want to delete:</p>
+  <h2>{% if registered_user %}Deactivate Account?{% else %}Remove Authorized Email?{% endif %}</h2>
+  <p class="muted">{% if registered_user %}Deactivate this account? Login access will be blocked; its profile, evaluations, and reports will be preserved:{% else %}Remove this unused authorized email entry? No account is linked to it:{% endif %}</p>
 
   <div style="margin: 12px 0; font-weight: 900">{{ object.email }}</div>
 
@@ -10,7 +9,7 @@ Email{%endblock %} {% block content %}
     {% csrf_token %}
     <div class="row">
       <button class="btn btn-danger" type="submit">
-        Yes, Delete
+        {% if registered_user %}Yes, Deactivate{% else %}Yes, Remove{% endif %}
       </button>
       <a class="btn btn-outline-secondary" href="{% url 'allowed_email_list' %}">
         Cancel

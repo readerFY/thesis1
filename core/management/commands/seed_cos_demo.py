@@ -1,7 +1,8 @@
 from datetime import datetime
 
 from django.contrib.auth.hashers import make_password
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
@@ -25,6 +26,9 @@ from core.models import (
     set_user_roles,
 )
 from core.view_helpers.questionnaires import questionnaire_questions_for_period
+
+
+User = get_user_model()
 
 
 class Command(BaseCommand):

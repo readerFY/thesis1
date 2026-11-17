@@ -712,6 +712,7 @@
                 type="button"
                 data-modal-target="delete-authorized-email-modal"
                 data-delete-url="{% url 'allowed_email_delete' r.pk %}"
+                data-is-registered="{% if r.registered_user %}1{% else %}0{% endif %}"
                 data-email="{{ r.email|escape }}"
                 title="Delete"
                 aria-label="Delete {{ r.email }}"
@@ -851,26 +852,26 @@ secretary@bisu.edu.ph,admin</pre>
     <div class="edit-modal-head delete-modal-header">
       <div class="resend-modal-title-group">
         <span class="delete-modal-title-icon" aria-hidden="true"><i data-lucide="trash-2"></i></span>
-        <h3 class="edit-modal-title" id="delete-authorized-email-title">Delete User Record?</h3>
+        <h3 class="edit-modal-title" id="delete-authorized-email-title">Deactivate Account?</h3>
       </div>
       <button type="button" class="edit-modal-close js-modal-close" aria-label="Close">&times;</button>
     </div>
 
     <p class="delete-confirm-message">
-      Remove the authorized email entry for
+      <span id="delete-authorized-email-action">Deactivate the account for</span>
       <span class="fw-semibold text-break" id="delete-authorized-email-value" aria-live="polite"></span>?
     </p>
 
     <p class="delete-modal-note">
       <i data-lucide="info" aria-hidden="true"></i>
-      <span>A registered account and its data will remain in the system.</span>
+      <span id="delete-authorized-email-note">This blocks account access while preserving its profile, evaluations, and reports.</span>
     </p>
 
     <form method="post" id="delete-authorized-email-form">
       {% csrf_token %}
       <div class="edit-actions">
         <button type="button" class="btn btn-outline-secondary js-modal-close">Cancel</button>
-        <button class="btn btn-danger" type="submit">Delete Record</button>
+        <button class="btn btn-danger" type="submit" id="delete-authorized-email-submit">Deactivate Account</button>
       </div>
     </form>
   </div>
@@ -1160,6 +1161,13 @@ secretary@bisu.edu.ph,admin</pre>
         if (!form || !email) return;
         form.action = button.dataset.deleteUrl || "";
         email.textContent = button.dataset.email || "this authorized email";
+        const registered = button.dataset.isRegistered === "1";
+        document.getElementById("delete-authorized-email-title").textContent = registered ? "Deactivate Account?" : "Remove Authorized Email?";
+        document.getElementById("delete-authorized-email-action").textContent = registered ? "Deactivate the account for" : "Remove the unused authorized email entry for";
+        document.getElementById("delete-authorized-email-note").textContent = registered
+          ? "This blocks account access while preserving its profile, evaluations, and reports."
+          : "No account is linked to this email. Only the unused authorization entry will be removed.";
+        document.getElementById("delete-authorized-email-submit").textContent = registered ? "Deactivate Account" : "Remove Email";
       });
     });
 

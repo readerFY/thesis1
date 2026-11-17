@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -9,6 +10,9 @@ import core.views  # noqa: F401
 from core.models import AllowedEmail, Role, UserProfile, UserRole
 from core.student_accounts import provision_student_account
 from core.views_teacher.codes import _student_import_collision_lookup_sets
+
+
+User = get_user_model()
 
 
 class StudentImportBatchLookupTests(TestCase):

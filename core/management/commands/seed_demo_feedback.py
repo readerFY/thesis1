@@ -1,6 +1,7 @@
 from datetime import date, datetime
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -25,6 +26,9 @@ from core.models import (
     UserProfile,
     set_user_roles,
 )
+
+
+User = get_user_model()
 
 
 class Command(BaseCommand):

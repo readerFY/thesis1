@@ -1,4 +1,5 @@
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -12,6 +13,9 @@ from core.view_helpers.questionnaires import (
     QuestionnaireConfigurationError, ensure_period_questionnaire_assignments,
     questionnaire_assignment_errors_for_period, questionnaire_questions_for_period,
 )
+
+
+User = get_user_model()
 
 
 class PeriodQuestionnaireTests(TestCase):

@@ -11,7 +11,7 @@ def forwards_backfill_user_roles(apps, schema_editor):
     Role = apps.get_model("core", "Role")
     UserRole = apps.get_model("core", "UserRole")
     UserProfile = apps.get_model("core", "UserProfile")
-    User = apps.get_model("auth", "User")
+    User = apps.get_model(*settings.AUTH_USER_MODEL.split("."))
 
     role_map = {}
     for role_name in ROLE_VALUES:
