@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .fields import EncryptedTextField
+
 
 ROLE_NAME_CHOICES = (
     ("student", "Student"),
@@ -372,7 +374,7 @@ class Feedback(models.Model):
         on_delete=models.SET_NULL,
         related_name="feedback_entries",
     )
-    text = models.TextField()
+    text = EncryptedTextField()
     evaluator_role = models.CharField(max_length=20, choices=EVALUATOR_ROLE_CHOICES, default="student")
     total_questionnaire_score = models.PositiveIntegerField(default=0)
     computed_rating = models.FloatField(default=0.0)

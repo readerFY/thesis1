@@ -5,3 +5,4 @@ DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memor
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 COMMENT_SUMMARIES_ASYNC = False
+COMMENT_ENCRYPTION_KEYS = ("G0_iUOJ5-kCzFOCzlgX9D55tPX0O3kzpylnUk2WU-HE=",)

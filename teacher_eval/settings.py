@@ -38,6 +38,12 @@ def load_simple_env(env_path: Path) -> None:
 
 load_simple_env(BASE_DIR / '.env')
 
+# A comma-separated Fernet keyring. Keep the current encryption key first;
+# retain an old key temporarily only while rotating existing comment data.
+COMMENT_ENCRYPTION_KEYS = tuple(
+    key.strip() for key in os.getenv('COMMENT_ENCRYPTION_KEYS', '').split(',') if key.strip()
+)
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
